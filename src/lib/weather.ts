@@ -31,6 +31,7 @@ let cache: { at: number; w: Weather } | null = null;
 export function useWeather() {
   const [w, setW] = useState<Weather | null>(cache?.w ?? null);
   useEffect(() => {
+    if (import.meta.env.VITE_EMBED === '1') return;
     if (cache && Date.now() - cache.at < 20 * 60_000) return;
     fetch(URL)
       .then((r) => r.json())

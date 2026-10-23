@@ -1,3 +1,4 @@
+import { ls } from './safeStorage';
 import { useSyncExternalStore } from 'react';
 import type { Backend, LiveLocation, Meetup, Member, MemberStats } from './backend/types';
 import type { Activity, DaySummary, TrackPoint } from './tracker/types';
@@ -21,6 +22,7 @@ export interface State {
   authChecked: boolean;
   me: Member | null;
   tracking: boolean;
+  demo?: boolean;
   trackingSince?: number;
   live?: TrackPoint;
   gpsError?: string;
@@ -40,7 +42,7 @@ export interface State {
 const SETTINGS_KEY = 'mami.settings';
 function loadJSON<T>(key: string, fallback: T): T {
   try {
-    const v = localStorage.getItem(key);
+    const v = ls.get(key);
     return v ? { ...fallback, ...JSON.parse(v) } : fallback;
   } catch {
     return fallback;
@@ -77,9 +79,9 @@ export const store = {
   set(patch: Partial<State> | ((s: State) => Partial<State>)) {
     const p = typeof patch === 'function' ? patch(state) : patch;
     state = { ...state, ...p };
-    if (p.settings) localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings));
-    if (p.flags) localStorage.setItem('mami.flags', JSON.stringify(state.flags));
-    if (p.unlocked) localStorage.setItem('mami.unlocked', JSON.stringify(state.unlocked));
+    if (p.settings) ls.set(SETTINGS_KEY, JSON.stringify(state.settings));
+    if (p.flags) ls.set('mami.flags', JSON.stringify(state.flags));
+    if (p.unlocked) ls.set('mami.unlocked', JSON.stringify(state.unlocked));
     listeners.forEach((l) => l());
   },
   subscribe(l: () => void) {

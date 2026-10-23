@@ -5,6 +5,9 @@ import { difficultyColor, resort } from '../data/resort';
 import type { LiveLocation, Meetup } from '../lib/backend/types';
 import type { TrackPoint } from '../lib/tracker/types';
 
+/** Embedded builds can't load third-party tiles, so they show the vector piste map only. */
+export const TILES = import.meta.env.VITE_EMBED !== '1';
+
 export type BaseLayer = 'terrain' | 'satellite' | 'dark';
 
 const BASES: Record<BaseLayer, { url: string; attribution: string; maxZoom: number }> = {
@@ -72,6 +75,7 @@ export function MapView(props: MapViewProps) {
   useEffect(() => {
     const m = L.map(el.current!, {
       zoomControl: false,
+      zoomSnap: 0.25,
       attributionControl: true,
       maxBounds: L.latLngBounds(resort.bounds).pad(1.5),
       minZoom: 12,
@@ -124,6 +128,7 @@ export function MapView(props: MapViewProps) {
   // base layer
   useEffect(() => {
     const m = map.current!;
+    if (!TILES) return;
     const b = BASES[props.base ?? 'terrain'];
     layers.current.base && m.removeLayer(layers.current.base);
     layers.current.base = L.tileLayer(b.url, { attribution: b.attribution, maxZoom: b.maxZoom, crossOrigin: true }).addTo(m);
@@ -134,7 +139,7 @@ export function MapView(props: MapViewProps) {
   useEffect(() => {
     const m = map.current!;
     layers.current.snow && m.removeLayer(layers.current.snow);
-    if (props.snowOverlay) layers.current.snow = L.tileLayer('https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenSnowMap' }).addTo(m);
+    if (props.snowOverlay && TILES) layers.current.snow = L.tileLayer('https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenSnowMap' }).addTo(m);
   }, [props.snowOverlay]);
 
   // recorded track, coloured by speed

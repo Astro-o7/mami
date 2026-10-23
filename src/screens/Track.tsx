@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 export function Track({ openDay }: { openDay: (date: string) => void }) {
   const me = useStore((s) => s.me)!;
   const tracking = useStore((s) => s.tracking);
+  const demo = useStore((s) => s.demo);
   const since = useStore((s) => s.trackingSince);
   const live = useStore((s) => s.live);
   const activity = useStore((s) => s.activity);
@@ -56,7 +57,7 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
           <span className="muted">
             {tracking ? (
               <>
-                <span style={{ color: 'var(--good)' }}>●</span> Recording · {since ? fmtDuration(Date.now() - since) : ''}
+                <span style={{ color: 'var(--good)' }}>●</span> {demo ? 'Demo ride' : 'Recording'} · {since ? fmtDuration(Date.now() - since) : ''}
               </>
             ) : (
               'Ready when you are'
@@ -68,10 +69,24 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
             </span>
           )}
         </div>
-        {gpsError && <div className="error">{gpsError}</div>}
+        {gpsError && (
+          <div className="error">
+            {gpsError}{' '}
+            <button
+              className="link"
+              style={{ color: 'var(--ice)', fontWeight: 700 }}
+              onClick={async () => {
+                await stopTracking();
+                await startTracking({ demo: true });
+              }}
+            >
+              Try a demo ride instead
+            </button>
+          </div>
+        )}
         <div className="track-cta">
           {tracking ? (
-            <button className="btn danger block" onClick={() => stopTracking('Day saved. See you on the slopes tomorrow! ⛷️')}>
+            <button className="btn danger block" onClick={() => stopTracking(demo ? 'Demo ride ended.' : 'Day saved. See you on the slopes tomorrow! ⛷️')}>
               <IconStop width={18} /> End ski day
             </button>
           ) : (
@@ -81,8 +96,13 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
           )}
         </div>
         <div className="center muted small" style={{ marginTop: 8 }}>
-          {tracking && autoStop ? `Stops automatically at ${autoStop}` : 'Turn on in the morning, off after the last run'}
+          {tracking ? (demo ? 'A simulated skier at Zettersfeld, in real time' : autoStop ? `Stops automatically at ${autoStop}` : '') : 'Turn on in the morning, off after the last run'}
         </div>
+        {!tracking && (
+          <button className="btn sm ghost block" style={{ marginTop: 6 }} onClick={() => startTracking({ demo: true })}>
+            No snow nearby? Watch a live demo ride
+          </button>
+        )}
       </div>
 
       <Section

@@ -1,4 +1,4 @@
-import { del, get, set } from 'idb-keyval';
+import { del, get, ls, set } from './safeStorage';
 import { getBackend } from './backend';
 import { haversine } from './geo';
 import type { Meetup, MemberStats, Rsvp } from './backend/types';
@@ -6,9 +6,9 @@ import { ACHIEVEMENTS, progressFor } from './achievements';
 import { bumpFlag, dateKey, store, toast } from './store';
 import { analyzeDay, currentActivity } from './tracker/analyze';
 import { Recorder } from './tracker/recorder';
-import { simulateFixes } from './tracker/sim';
+import { noisyFix, rng, simulateFixes, skier, type SimState } from './tracker/sim';
 import { startFixSource, type FixSource } from './tracker/source';
-import type { DaySummary, TrackPoint } from './tracker/types';
+import type { DaySummary, RawFix, TrackPoint } from './tracker/types';
 
 const TRACKING_KEY = 'mami.tracking';
 const ptsKey = (d: string) => `pts:${d}`;
@@ -28,9 +28,9 @@ export async function boot() {
   const backend = await getBackend();
   store.set({ backend });
 
-  const days = ((await get('days')) as Record<string, DaySummary> | undefined) ?? {};
+  const days = (await get<Record<string, DaySummary>>('days')) ?? {};
   const todayKey = dateKey();
-  const todayPoints = ((await get(ptsKey(todayKey))) as TrackPoint[] | undefined) ?? [];
+  const todayPoints = (await get<TrackPoint[]>(ptsKey(todayKey))) ?? [];
   store.set({ days, todayKey, todayPoints });
 
   let subs: (() => void)[] = [];
@@ -44,7 +44,7 @@ export async function boot() {
     subs.push(backend.onMeetups(onMeetups));
     void publishStats();
     // resume tracking after a reload or the OS killing the tab
-    if (localStorage.getItem(TRACKING_KEY) === '1' && !store.get().tracking) void startTracking();
+    if (ls.get(TRACKING_KEY) === '1' && !store.get().tracking) void startTracking();
   });
 
   setInterval(checkSchedule, 30_000);
@@ -55,24 +55,24 @@ export async function boot() {
 
 // ---------- tracking ----------
 
-export async function startTracking() {
+export async function startTracking(opts: { demo?: boolean } = {}) {
   const s = store.get();
   if (s.tracking) return;
   rollDay();
   recorder = new Recorder();
-  localStorage.setItem(TRACKING_KEY, '1');
-  store.set({ tracking: true, trackingSince: Date.now(), gpsError: undefined });
-  source = await startFixSource(onPoint, (msg) => store.set({ gpsError: msg }));
+  if (!opts.demo) ls.set(TRACKING_KEY, '1');
+  store.set({ tracking: true, demo: !!opts.demo, trackingSince: Date.now(), gpsError: undefined });
+  source = opts.demo ? demoSource(onPoint) : await startFixSource(onPoint, (msg) => store.set({ gpsError: msg }));
   if (s.settings.keepAwake) void requestWakeLock();
 }
 
 export async function stopTracking(reason?: string) {
   source?.stop();
   source = null;
-  localStorage.removeItem(TRACKING_KEY);
+  ls.remove(TRACKING_KEY);
   await wakeLock?.release().catch(() => {});
   wakeLock = null;
-  store.set({ tracking: false, trackingSince: undefined, live: undefined, activity: 'idle' });
+  store.set({ tracking: false, demo: false, trackingSince: undefined, live: undefined, activity: 'idle' });
   await finalizeToday();
   await store.get().backend?.publishLocation(null);
   if (reason) toast('🌙', 'Tracking stopped', reason);
@@ -93,9 +93,10 @@ function onPoint(fix: Parameters<Recorder['push']>[0]) {
   }
   store.set(patch);
 
-  if (now - lastAnalyze > 15_000) {
+  if (now - lastAnalyze > (s.demo ? 5000 : 15_000)) {
     lastAnalyze = now;
     const day = analyzeDay(s.todayKey, todayPoints);
+    if (s.demo || s.days[s.todayKey]?.simulated) day.simulated = true;
     store.set((st) => ({ days: { ...st.days, [st.todayKey]: day } }));
     void checkAchievements();
   }
@@ -137,6 +138,7 @@ async function finalizeToday() {
   const s = store.get();
   if (s.todayPoints.length) {
     const day = analyzeDay(s.todayKey, s.todayPoints);
+    if (s.days[s.todayKey]?.simulated) day.simulated = true;
     store.set((st) => ({ days: { ...st.days, [s.todayKey]: day } }));
   }
   await persist();
@@ -147,7 +149,7 @@ async function finalizeToday() {
 export async function loadPoints(date: string): Promise<TrackPoint[]> {
   const s = store.get();
   if (date === s.todayKey) return s.todayPoints;
-  return ((await get(ptsKey(date))) as TrackPoint[] | undefined) ?? [];
+  return (await get<TrackPoint[]>(ptsKey(date))) ?? [];
 }
 
 /** Fills a day with a realistic simulated session so every screen can be explored at home. */
@@ -188,6 +190,19 @@ export async function clearSimulated() {
   await checkAchievements();
   await publishStats();
   toast('🧹', 'Simulated days removed');
+}
+
+/** A simulated skier in real time — lets you watch the speedometer work without GPS or snow. */
+function demoSource(onFix: (f: RawFix) => void): FixSource {
+  const g = skier(Math.floor(Math.random() * 1e6), 1.1);
+  const r = rng(Date.now() % 100_000);
+  const id = setInterval(() => {
+    let st = g.next().value as SimState;
+    // skip the lift queue so there's always something to watch
+    for (let i = 0; st.activity === 'idle' && i < 400; i++) st = g.next().value as SimState;
+    onFix(noisyFix(st, Date.now(), r));
+  }, 1000);
+  return { stop: () => clearInterval(id) };
 }
 
 async function requestWakeLock() {

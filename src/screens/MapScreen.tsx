@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import type L from 'leaflet';
-import { MapView, type BaseLayer } from '../components/MapView';
+import { MapView, TILES, type BaseLayer } from '../components/MapView';
 import { MeetupForm, SosModal } from '../components/MeetupForm';
 import { IconLayers, IconLocate, IconPlus } from '../components/icons';
 import { Avatar } from '../components/ui';
@@ -97,7 +97,7 @@ export function MapScreen() {
       )}
 
       <div className="map-overlay-right">
-        <button
+        {TILES && (<button
           className="icon-btn"
           aria-label="Map style"
           onClick={() => {
@@ -107,7 +107,7 @@ export function MapScreen() {
           }}
         >
           <IconLayers />
-        </button>
+        </button>)}
         <button
           className="icon-btn"
           aria-label="My location"

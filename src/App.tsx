@@ -3,6 +3,7 @@ import { LogoMark, Wordmark } from './brand/Logo';
 import { IconChart, IconGauge, IconMap, IconUser, IconUsers } from './components/icons';
 import { Toasts } from './components/ui';
 import { useStore } from './lib/store';
+import { ls } from './lib/safeStorage';
 import { DayDetail } from './screens/DayDetail';
 import { Group } from './screens/Group';
 import { Login } from './screens/Login';
@@ -32,14 +33,14 @@ export function App() {
   const meetups = useStore((s) => s.meetups);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [day, setDay] = useState<string | null>(null);
-  const [seen, setSeen] = useState(() => Number(localStorage.getItem('mami.seenMeetups') || 0));
+  const [seen, setSeen] = useState(() => Number(ls.get('mami.seenMeetups') || 0));
 
   useEffect(() => {
     history.replaceState(null, '', `#${tab}`);
     if (tab === 'group') {
       const now = Date.now();
       setSeen(now);
-      localStorage.setItem('mami.seenMeetups', String(now));
+      ls.set('mami.seenMeetups', String(now));
     }
   }, [tab]);
 

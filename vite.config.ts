@@ -2,10 +2,15 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// VITE_EMBED=1 builds a self-contained copy for hosts that allow no service worker or
+// third-party requests (e.g. a shared preview link): relative paths, no PWA, no tiles.
+const embed = process.env.VITE_EMBED === '1';
+
 export default defineConfig({
+  base: embed ? './' : '/',
   plugins: [
     react(),
-    VitePWA({
+    !embed && VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['logo.svg', 'apple-touch-icon.png'],
       manifest: {
