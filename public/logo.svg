@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14295C"/>
+      <stop offset="1" stop-color="#050C1E"/>
+    </linearGradient>
+    <linearGradient id="m" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8FD0FF"/>
+      <stop offset="1" stop-color="#2A5BC0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <!-- the M: two peaks of Zettersfeld -->
+  <path d="M86 396 L176 160 L256 300 L336 160 L426 396 Z" fill="url(#m)" stroke="url(#m)" stroke-width="14" stroke-linejoin="round"/>
+  <path d="M176 160 L215 228 L196 218 L180 238 L165 219 L151 228 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M336 160 L361 228 L346 218 L331 238 L314 220 L297 228 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="10" stroke-linejoin="round"/>
+  <!-- snow sparkle -->
+  <path d="M410 92 Q414 122 444 126 Q414 130 410 160 Q406 130 376 126 Q406 122 410 92 Z" fill="#FFFFFF"/>
+  <circle cx="122" cy="118" r="7" fill="#B9E2FF" opacity=".8"/>
+  <circle cx="452" cy="210" r="5" fill="#B9E2FF" opacity=".6"/>
+</svg>

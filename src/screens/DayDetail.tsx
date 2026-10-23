@@ -1,0 +1,153 @@
+import { useEffect, useMemo, useState } from 'react';
+import { MapView, speedColor } from '../components/MapView';
+import { SpeedChart } from '../components/SpeedChart';
+import { Page, PisteName, Stat } from '../components/ui';
+import { liftById } from '../data/resort';
+import { fmtDuration, fmtKm, fmtTime } from '../lib/geo';
+import { loadPoints } from '../lib/services';
+import { useStore } from '../lib/store';
+import type { DaySummary, TrackPoint } from '../lib/tracker/types';
+
+export function DayDetail({ date: initial, onBack }: { date: string; onBack: () => void }) {
+  const days = useStore((s) => s.days);
+  const livePts = useStore((s) => (s.todayKey === initial ? s.live : null));
+  const [date, setDate] = useState(initial);
+  const [points, setPoints] = useState<TrackPoint[]>([]);
+  const [runIdx, setRunIdx] = useState<number | null>(null);
+  const [scrub, setScrub] = useState<number | null>(null);
+  const day = days[date];
+
+  useEffect(() => {
+    let alive = true;
+    loadPoints(date).then((p) => alive && setPoints(p.slice()));
+    return () => {
+      alive = false;
+    };
+  }, [date, livePts?.t && Math.floor(livePts.t / 30_000)]);
+
+  const run = runIdx != null ? day?.runs[runIdx] : null;
+  const range: [number, number] | undefined = run ? [run.i0, Math.min(run.i1, points.length - 1)] : undefined;
+  const shown = useMemo(() => (range ? points.slice(range[0], range[1] + 1) : points), [points, range?.[0], range?.[1]]);
+  const segs = useMemo(() => (range ? [] : day?.segments ?? []), [day, range?.[0]]);
+  const dayList = Object.keys(days)
+    .filter((d) => days[d].runs.length || days[d].lifts.length)
+    .sort()
+    .reverse();
+
+  const maxAt = run ? run.maxAt : day?.maxAt;
+  const maxSpeed = run ? run.maxSpeed : day?.maxSpeed ?? 0;
+
+  return (
+    <Page title={new Date(date).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })} onBack={onBack}>
+      {dayList.length > 1 && (
+        <div className="chips" style={{ marginBottom: 12 }}>
+          {dayList.map((d) => (
+            <button key={d} className="chip" style={d === date ? { background: 'var(--ice)', color: '#04163a' } : undefined} onClick={() => (setDate(d), setRunIdx(null))}>
+              {new Date(d).toLocaleDateString([], { weekday: 'short', day: 'numeric' })}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="map-mini">
+        {points.length > 1 && (
+          <MapView
+            key={date}
+            track={points}
+            trackRange={range}
+            fitTrack
+            scrub={scrub != null ? shown[scrub] : null}
+            maxAt={maxAt && maxSpeed ? { ...maxAt, label: `${Math.round(maxSpeed * 3.6)} km/h` } : null}
+          />
+        )}
+        {points.length < 2 && <div className="empty">No track recorded for this day.</div>}
+      </div>
+      <div className="legend">
+        {[10, 25, 40, 55, 70].map((k) => (
+          <span key={k}>
+            <i style={{ background: speedColor(k / 3.6) }} />
+            {k}
+          </span>
+        ))}
+        <span>km/h</span>
+        <span style={{ marginLeft: 'auto' }}>
+          <i style={{ background: 'rgba(255,200,87,.35)' }} />
+          lift
+        </span>
+      </div>
+
+      <div className="card mt" style={{ padding: '12px 10px 8px' }}>
+        <div className="between" style={{ margin: '0 4px 6px' }}>
+          <b>{run ? 'Run speed' : 'Speed through the day'}</b>
+          {run && (
+            <button className="chip" onClick={() => setRunIdx(null)}>
+              Whole day ✕
+            </button>
+          )}
+        </div>
+        <SpeedChart points={shown} segments={segs} onScrub={setScrub} />
+        <div className="muted small center" style={{ marginTop: 4 }}>
+          Drag across the graph to follow yourself on the map
+        </div>
+      </div>
+
+      {day && !run && (
+        <div className="grid3 mt">
+          <Stat label="Skied" value={fmtKm(day.skiDistance)} unit="km" />
+          <Stat label="Lifts" value={fmtKm(day.liftDistance)} unit="km" />
+          <Stat label="Vertical" value={Math.round(day.vertical).toLocaleString()} unit="m" />
+          <Stat label="Top" value={Math.round(day.maxSpeed * 3.6)} unit="km/h" />
+          <Stat label="Avg" value={Math.round(day.avgSpeed * 3.6)} unit="km/h" />
+          <Stat label="Runs" value={day.runs.length} />
+        </div>
+      )}
+      {run && (
+        <div className="grid3 mt">
+          <Stat label="Distance" value={fmtKm(run.distance)} unit="km" />
+          <Stat label="Drop" value={Math.round(run.drop)} unit="m" />
+          <Stat label="Time" value={fmtDuration(run.end - run.start)} />
+        </div>
+      )}
+
+      {day && (
+        <>
+          <div className="section-title">
+            <h2>Timeline</h2>
+          </div>
+          <div className="card tight">
+            {timeline(day).map((e, i) =>
+              e.kind === 'run' ? (
+                <button key={i} className="list-item" style={{ width: '100%', textAlign: 'left', ...(runIdx === e.idx ? { background: 'rgba(124,196,255,.1)', borderRadius: 12 } : {}) }} onClick={() => setRunIdx(e.idx)}>
+                  <div style={{ width: 44 }} className="muted small num">
+                    {fmtTime(e.t)}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0, fontWeight: 700 }}>{e.piste ? <PisteName id={e.piste} /> : 'Freeride'}</div>
+                  <div className="num" style={{ fontWeight: 800 }}>
+                    {Math.round(e.speed * 3.6)}
+                    <span className="muted small"> km/h</span>
+                  </div>
+                </button>
+              ) : (
+                <div key={i} className="list-item muted small">
+                  <div style={{ width: 44 }} className="num">
+                    {fmtTime(e.t)}
+                  </div>
+                  <div>🚡 {e.name}</div>
+                </div>
+              )
+            )}
+          </div>
+        </>
+      )}
+    </Page>
+  );
+}
+
+type TL = { kind: 'run'; t: number; idx: number; piste?: string; speed: number } | { kind: 'lift'; t: number; name: string };
+function timeline(day: DaySummary): TL[] {
+  const out: TL[] = [
+    ...day.runs.map((r, idx) => ({ kind: 'run' as const, t: r.start, idx, piste: r.primary, speed: r.maxSpeed })),
+    ...day.lifts.map((l) => ({ kind: 'lift' as const, t: l.start, name: liftById.get(l.liftId)?.name ?? 'Lift' }))
+  ];
+  return out.sort((a, b) => a.t - b.t);
+}

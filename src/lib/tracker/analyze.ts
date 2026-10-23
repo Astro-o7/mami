@@ -1,0 +1,247 @@
+import { haversine } from '../geo';
+import { liftById, pisteById } from '../../data/resort';
+import type { Activity, DaySummary, LiftRide, Run, Segment, TrackPoint } from './types';
+
+const MOVING = 0.8; // m/s
+const MAX_GAP = 90_000; // don't bridge distance over gaps longer than this
+const MAX_SPEED_ACC = 20; // only trust max speed from good fixes
+
+/** Max speed that held for two consecutive fixes — kills single-sample spikes. */
+export function sustainedSpeed(pts: TrackPoint[], i: number): number {
+  const p = pts[i];
+  const q = pts[i - 1];
+  if (!q || p.acc > MAX_SPEED_ACC || q.acc > MAX_SPEED_ACC || p.t - q.t > 4000) return 0;
+  return Math.min(p.v, q.v);
+}
+
+function dist(pts: TrackPoint[], i0: number, i1: number) {
+  let d = 0;
+  for (let i = i0 + 1; i <= i1; i++) {
+    if (pts[i].t - pts[i - 1].t > MAX_GAP || pts[i].v < MOVING) continue;
+    d += haversine(pts[i - 1].lat, pts[i - 1].lng, pts[i].lat, pts[i].lng);
+  }
+  return d;
+}
+
+/** Find lift rides: stretches near one lift line that make real progress up it. */
+function findLifts(pts: TrackPoint[]): { kind: Activity; liftId?: string }[] {
+  const out: { kind: Activity; liftId?: string }[] = pts.map((p) => ({ kind: p.v < MOVING ? 'idle' : 'ski' }));
+  let i = 0;
+  while (i < pts.length) {
+    const id = pts[i].lf;
+    if (!id) {
+      i++;
+      continue;
+    }
+    // Follow the lift line while progress along it doesn't go backwards. Skiing down a piste
+    // that runs right next to the lift (e.g. Märchenwiese by the Biedner) moves *down* the line,
+    // so it ends the window instead of merging with the next ride.
+    let best = pts[i].la ?? 0;
+    let top = i; // index where the furthest progress was reached
+    let miss = 0;
+    let k = i + 1;
+    for (; k < pts.length; k++) {
+      if (pts[k].lf !== id) {
+        if (++miss > 3) break;
+        continue;
+      }
+      miss = 0;
+      const la = pts[k].la ?? 0;
+      if (la < best - 15) break;
+      if (la > best) {
+        best = la;
+        top = k;
+      }
+    }
+    // trim the queue: the ride starts at the last fix still at the starting point
+    const startLa = pts[i].la ?? 0;
+    let a = i;
+    for (let m = i; m <= top; m++) if (pts[m].lf === id && (pts[m].la ?? 0) <= startLa + 8) a = m;
+    const lift = liftById.get(id);
+    const len = lift ? haversine(lift.path[0][0], lift.path[0][1], lift.path[lift.path.length - 1][0], lift.path[lift.path.length - 1][1]) : 500;
+    const progress = best - (pts[a].la ?? 0);
+    const dur = pts[top].t - pts[a].t;
+    // Lifts go up steadily: enough progress, and no faster than a gondola.
+    if (progress > Math.max(60, len * 0.3) && dur > 25_000 && progress / (dur / 1000) < 8) {
+      for (let m = a; m <= top; m++) out[m] = { kind: 'lift', liftId: id };
+      i = top + 1;
+    } else i = Math.max(i + 1, Math.min(k, top + 1));
+  }
+
+  // Fallback for lifts we don't have geometry for: sustained steady climbing.
+  let s = 0;
+  for (let k = 1; k <= pts.length; k++) {
+    const climbing = k < pts.length && out[k].kind !== 'lift' && pts[k].alt >= pts[k - 1].alt - 1.5 && pts[k].v < 8;
+    if (!climbing) {
+      const gain = pts[k - 1].alt - pts[s].alt;
+      const dur = (pts[k - 1].t - pts[s].t) / 1000;
+      if (gain > 60 && dur > 60 && gain / dur > 0.4) {
+        // a ride cut short (e.g. recording stopped mid-lift) still sits on a known lift line
+        const hits: Record<string, number> = {};
+        for (let m = s; m < k; m++) if (pts[m].lf) hits[pts[m].lf!] = (hits[pts[m].lf!] ?? 0) + 1;
+        const [best, n] = Object.entries(hits).sort((a, b) => b[1] - a[1])[0] ?? ['unknown', 0];
+        const liftId = n >= (k - s) * 0.6 ? best : 'unknown';
+        for (let m = s; m < k; m++) out[m] = { kind: 'lift', liftId };
+      }
+      s = k;
+    }
+  }
+  return out;
+}
+
+function segmentsOf(cls: { kind: Activity }[]): Segment[] {
+  const segs: Segment[] = [];
+  for (let i = 0; i < cls.length; i++) {
+    const last = segs[segs.length - 1];
+    if (last && last.kind === cls[i].kind) last.i1 = i;
+    else segs.push({ kind: cls[i].kind, i0: i, i1: i });
+  }
+  return segs;
+}
+
+export function analyzeDay(date: string, pts: TrackPoint[]): DaySummary {
+  const sum: DaySummary = {
+    date,
+    start: pts[0]?.t ?? 0,
+    end: pts[pts.length - 1]?.t ?? 0,
+    skiDistance: 0,
+    liftDistance: 0,
+    vertical: 0,
+    maxSpeed: 0,
+    avgSpeed: 0,
+    skiTime: 0,
+    liftTime: 0,
+    runs: [],
+    lifts: [],
+    segments: [],
+    pisteCounts: {},
+    liftCounts: {},
+    bestByPiste: {}
+  };
+  if (pts.length < 2) return sum;
+
+  const cls = findLifts(pts);
+  sum.segments = segmentsOf(cls);
+
+  // Lift rides
+  for (const seg of sum.segments) {
+    if (seg.kind !== 'lift') continue;
+    const ride: LiftRide = {
+      liftId: cls[seg.i0].liftId ?? 'unknown',
+      start: pts[seg.i0].t,
+      end: pts[seg.i1].t,
+      distance: dist(pts, seg.i0, seg.i1),
+      gain: Math.max(0, pts[seg.i1].alt - pts[seg.i0].alt),
+      i0: seg.i0,
+      i1: seg.i1
+    };
+    sum.lifts.push(ride);
+    sum.liftDistance += ride.distance;
+    sum.liftTime += ride.end - ride.start;
+    sum.liftCounts[ride.liftId] = (sum.liftCounts[ride.liftId] ?? 0) + 1;
+  }
+  sum.firstLift = sum.lifts[0]?.start;
+
+  // Runs = everything between lift rides, split on long idle breaks (lunch!).
+  const bounds: [number, number][] = [];
+  let a = 0;
+  for (const seg of sum.segments) {
+    if (seg.kind === 'lift') {
+      if (seg.i0 - 1 >= a) bounds.push([a, seg.i0 - 1]);
+      a = seg.i1 + 1;
+    } else if (seg.kind === 'idle' && pts[seg.i1].t - pts[seg.i0].t > 5 * 60_000) {
+      if (seg.i0 - 1 >= a) bounds.push([a, seg.i0 - 1]);
+      a = seg.i1 + 1;
+    }
+  }
+  if (a < pts.length) bounds.push([a, pts.length - 1]);
+
+  let movingTime = 0;
+  let movingDist = 0;
+  for (const [i0, i1] of bounds) {
+    let peak = pts[i0].alt;
+    let drop = 0;
+    let maxSpeed = 0;
+    let maxI = i0;
+    let d = 0;
+    let moving = 0;
+    const pisteHits: Record<string, number> = {};
+    const pisteRange: Record<string, [number, number]> = {};
+    const best: Record<string, number> = {};
+    for (let i = i0; i <= i1; i++) {
+      const p = pts[i];
+      // vertical with 3 m hysteresis so altitude noise doesn't add up
+      if (p.alt > peak) peak = p.alt;
+      else if (peak - p.alt > 3) {
+        drop += peak - p.alt;
+        peak = p.alt;
+      }
+      // standing still only adds GPS jitter, so distance counts moving fixes only
+      if (i > i0 && p.t - pts[i - 1].t < MAX_GAP && p.v >= MOVING) {
+        d += haversine(pts[i - 1].lat, pts[i - 1].lng, p.lat, p.lng);
+        moving += p.t - pts[i - 1].t;
+      }
+      const s = sustainedSpeed(pts, i);
+      if (s > maxSpeed) {
+        maxSpeed = s;
+        maxI = i;
+      }
+      if (p.pi) {
+        pisteHits[p.pi] = (pisteHits[p.pi] ?? 0) + 1;
+        const r = (pisteRange[p.pi] ??= [Infinity, -Infinity]);
+        r[0] = Math.min(r[0], p.pa ?? 0);
+        r[1] = Math.max(r[1], p.pa ?? 0);
+        if (s > (best[p.pi] ?? 0)) best[p.pi] = s;
+      }
+    }
+    if (drop < 25 && d < 250) continue; // just shuffling around
+    const covered = Object.keys(pisteRange).filter((id) => {
+      const piste = pisteById.get(id);
+      if (!piste) return false;
+      const len = piste.path.reduce((acc, q, k) => (k ? acc + haversine(piste.path[k - 1][0], piste.path[k - 1][1], q[0], q[1]) : 0), 0);
+      return pisteRange[id][1] - pisteRange[id][0] >= len * 0.5;
+    });
+    const primary = Object.entries(pisteHits).sort((x, y) => y[1] - x[1])[0]?.[0];
+    const run: Run = {
+      start: pts[i0].t,
+      end: pts[i1].t,
+      distance: d,
+      drop,
+      maxSpeed,
+      maxAt: { t: pts[maxI].t, lat: pts[maxI].lat, lng: pts[maxI].lng },
+      avgSpeed: moving ? d / (moving / 1000) : 0,
+      primary,
+      pistes: covered.length ? covered : primary ? [primary] : [],
+      bestByPiste: best,
+      i0,
+      i1
+    };
+    sum.runs.push(run);
+    sum.skiDistance += d;
+    sum.vertical += drop;
+    sum.skiTime += moving;
+    movingTime += moving;
+    movingDist += d;
+    if (maxSpeed > sum.maxSpeed) {
+      sum.maxSpeed = maxSpeed;
+      sum.maxAt = run.maxAt;
+    }
+    for (const id of run.pistes) sum.pisteCounts[id] = (sum.pisteCounts[id] ?? 0) + 1;
+    for (const [id, v] of Object.entries(best)) {
+      if (v > (sum.bestByPiste[id]?.speed ?? 0)) sum.bestByPiste[id] = { speed: v, t: run.start };
+    }
+    sum.lastRun = run.end;
+  }
+  sum.avgSpeed = movingTime ? movingDist / (movingTime / 1000) : 0;
+  return sum;
+}
+
+/** Activity at the latest point, for the live speedometer badge. */
+export function currentActivity(pts: TrackPoint[]): Activity {
+  const tail = pts.slice(-40);
+  if (!tail.length) return 'idle';
+  const last = tail[tail.length - 1];
+  if (last.v < MOVING) return 'idle';
+  const seg = analyzeDay('', tail).segments;
+  return seg[seg.length - 1]?.kind ?? 'ski';
+}

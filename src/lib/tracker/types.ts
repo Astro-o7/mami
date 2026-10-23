@@ -1,0 +1,80 @@
+/** A raw fix as delivered by the device (Web Geolocation or the native background plugin). */
+export interface RawFix {
+  t: number;
+  lat: number;
+  lng: number;
+  alt: number | null;
+  acc: number; // horizontal accuracy, metres (1σ)
+  speed: number | null; // Doppler speed, m/s — far more accurate than position deltas
+  heading: number | null; // degrees, 0 = north
+}
+
+/** A filtered, stored point. Short keys keep a full day (~30k points) compact in IndexedDB. */
+export interface TrackPoint {
+  t: number;
+  lat: number;
+  lng: number;
+  alt: number; // smoothed altitude, m
+  v: number; // speed, m/s
+  acc: number;
+  lf?: string; // nearest lift within range
+  la?: number; // distance along that lift, m
+  pi?: string; // nearest piste within range
+  pa?: number; // distance along that piste, m
+}
+
+export type Activity = 'ski' | 'lift' | 'idle';
+
+export interface Run {
+  start: number;
+  end: number;
+  distance: number;
+  drop: number;
+  maxSpeed: number;
+  maxAt: { t: number; lat: number; lng: number };
+  avgSpeed: number;
+  primary?: string; // piste with most points
+  pistes: string[]; // pistes covered for ≥ half their length
+  bestByPiste: Record<string, number>;
+  i0: number;
+  i1: number;
+}
+
+export interface LiftRide {
+  liftId: string; // 'unknown' when detected by altitude gain only
+  start: number;
+  end: number;
+  distance: number;
+  gain: number;
+  i0: number;
+  i1: number;
+}
+
+export interface Segment {
+  kind: Activity;
+  i0: number;
+  i1: number;
+}
+
+export interface DaySummary {
+  date: string;
+  start: number;
+  end: number;
+  skiDistance: number;
+  liftDistance: number;
+  vertical: number;
+  maxSpeed: number;
+  maxAt?: { t: number; lat: number; lng: number };
+  avgSpeed: number;
+  skiTime: number;
+  liftTime: number;
+  runs: Run[];
+  lifts: LiftRide[];
+  segments: Segment[];
+  pisteCounts: Record<string, number>;
+  liftCounts: Record<string, number>;
+  bestByPiste: Record<string, { speed: number; t: number }>;
+  firstLift?: number;
+  lastRun?: number;
+  simulated?: boolean;
+}
