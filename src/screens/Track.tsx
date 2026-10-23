@@ -1,12 +1,12 @@
+import { useEffect, useState } from 'react';
 import { LogoMark } from '../brand/Logo';
 import { Speedometer } from '../components/Speedometer';
-import { IconChevron, IconPlay, IconStop } from '../components/icons';
+import { Icon } from '../components/icons';
 import { PisteName, Section, Stat } from '../components/ui';
 import { fmtDuration, fmtKm, fmtTime } from '../lib/geo';
 import { startTracking, stopTracking } from '../lib/services';
 import { useStore } from '../lib/store';
 import { useWeather, weatherIcon } from '../lib/weather';
-import { useEffect, useState } from 'react';
 
 export function Track({ openDay }: { openDay: (date: string) => void }) {
   const me = useStore((s) => s.me)!;
@@ -28,7 +28,7 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
   }, [tracking]);
 
   const hour = new Date().getHours();
-  const greet = hour < 11 ? 'Good morning' : hour < 17 ? 'Enjoy the slopes' : 'Good evening';
+  const greet = hour < 11 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const kmh = (live?.v ?? 0) * 3.6;
   const stale = live && Date.now() - live.t > 20_000;
   const acc = live?.acc;
@@ -37,35 +37,42 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
     <div className="screen">
       <div className="topbar">
         <div className="brand">
-          <LogoMark size={40} />
-          <div>
+          <LogoMark size={38} />
+          <div style={{ minWidth: 0 }}>
             <div className="eyebrow">{greet}</div>
             <h1>{me.name.split(' ')[0]}</h1>
           </div>
         </div>
         {wx && (
           <div className="chip" title="Weather at 2,000 m">
-            {weatherIcon(wx.code)} <span className="num">{Math.round(wx.temp)}°</span>
-            {wx.snowToday > 0 && <span>· ❄️ {wx.snowToday.toFixed(0)} cm</span>}
+            <Icon name={weatherIcon(wx.code)} size={16} style={{ color: 'var(--accent)' }} />
+            <span className="num" style={{ fontSize: 15 }}>{Math.round(wx.temp)}°</span>
+            {wx.snowToday > 0 && <span className="muted">· {wx.snowToday.toFixed(0)} cm new</span>}
           </div>
         )}
       </div>
 
-      <div className="card" style={{ paddingTop: 10 }}>
+      <div className="card" style={{ padding: '8px 16px 16px' }}>
         <Speedometer kmh={stale ? 0 : kmh} maxKmh={(day?.maxSpeed ?? 0) * 3.6} activity={activity} active={tracking} />
-        <div className="between small" style={{ margin: '-6px 4px 12px' }}>
-          <span className="muted">
+        <div className="between small" style={{ margin: '-4px 0 14px', minHeight: 26 }}>
+          <span className="muted flex" style={{ gap: 6 }}>
             {tracking ? (
               <>
-                <span style={{ color: 'var(--good)' }}>●</span> {demo ? 'Demo ride' : 'Recording'} · {since ? fmtDuration(Date.now() - since) : ''}
+                <i style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--good)', animation: 'pulse 1.6s infinite' }} />
+                {demo ? 'Demo ride' : 'Recording'} · <span className="num" style={{ fontSize: 14 }}>{since ? fmtDuration(Date.now() - since) : ''}</span>
+              </>
+            ) : day?.maxSpeed ? (
+              <>
+                <i style={{ width: 8, height: 8, borderRadius: '50%', border: '2px solid var(--bad)' }} /> Today’s top speed {Math.round(day.maxSpeed * 3.6)} km/h
               </>
             ) : (
               'Ready when you are'
             )}
           </span>
-          {tracking && (
+          {tracking && !demo && (
             <span className={`chip ${!acc ? '' : acc <= 10 ? 'good' : acc <= 25 ? 'warn' : 'bad'}`} style={{ padding: '3px 9px', fontSize: 11.5 }}>
-              GPS {acc ? `±${acc} m` : 'searching…'}
+              <i className="dot" />
+              <span style={{ color: 'var(--text)' }}>GPS {acc ? `±${acc} m` : 'searching'}</span>
             </span>
           )}
         </div>
@@ -73,8 +80,7 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
           <div className="error">
             {gpsError}{' '}
             <button
-              className="link"
-              style={{ color: 'var(--ice)', fontWeight: 700 }}
+              style={{ color: 'var(--accent)', fontWeight: 600 }}
               onClick={async () => {
                 await stopTracking();
                 await startTracking({ demo: true });
@@ -84,22 +90,20 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
             </button>
           </div>
         )}
-        <div className="track-cta">
-          {tracking ? (
-            <button className="btn danger block" onClick={() => stopTracking(demo ? 'Demo ride ended.' : 'Day saved. See you on the slopes tomorrow! ⛷️')}>
-              <IconStop width={18} /> End ski day
-            </button>
-          ) : (
-            <button className="btn primary block" onClick={() => startTracking()}>
-              <IconPlay width={18} /> Start ski day
-            </button>
-          )}
-        </div>
-        <div className="center muted small" style={{ marginTop: 8 }}>
-          {tracking ? (demo ? 'A simulated skier at Zettersfeld, in real time' : autoStop ? `Stops automatically at ${autoStop}` : '') : 'Turn on in the morning, off after the last run'}
+        {tracking ? (
+          <button className="btn danger block" onClick={() => stopTracking(demo ? 'Demo ride ended.' : 'Your day is saved.')}>
+            <Icon name="stop" size={18} /> {demo ? 'End demo ride' : 'End ski day'}
+          </button>
+        ) : (
+          <button className="btn primary block" onClick={() => startTracking()}>
+            <Icon name="play" size={18} /> Start ski day
+          </button>
+        )}
+        <div className="center muted small" style={{ marginTop: 10 }}>
+          {tracking ? (demo ? 'Simulated skier at Zettersfeld, in real time' : autoStop ? `Stops automatically at ${autoStop}` : 'Tap End ski day after your last run') : 'Start in the morning, stop after your last run'}
         </div>
         {!tracking && (
-          <button className="btn sm ghost block" style={{ marginTop: 6 }} onClick={() => startTracking({ demo: true })}>
+          <button className="btn sm ghost block" style={{ marginTop: 4 }} onClick={() => startTracking({ demo: true })}>
             No snow nearby? Watch a live demo ride
           </button>
         )}
@@ -110,24 +114,22 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
         action={
           day?.runs.length ? (
             <button className="link" onClick={() => openDay(todayKey)}>
-              Speed graph →
+              Speed graph <Icon name="chevron" size={14} />
             </button>
           ) : undefined
         }
       >
         <div className="grid2">
-          <Stat hero icon="⛷️" label="Skied" value={fmtKm(day?.skiDistance ?? 0)} unit="km" />
-          <Stat hero icon="🚡" label="On lifts" value={fmtKm(day?.liftDistance ?? 0)} unit="km" />
+          <Stat hero icon="ski" label="Skied" value={fmtKm(day?.skiDistance ?? 0)} unit="km" />
+          <Stat hero icon="lift" label="On lifts" value={fmtKm(day?.liftDistance ?? 0)} unit="km" />
         </div>
-        <div className="grid3 mt">
+        <div className="grid3 mt" style={{ marginTop: 8 }}>
           <Stat label="Top speed" value={Math.round((day?.maxSpeed ?? 0) * 3.6)} unit="km/h" />
           <Stat label="Vertical" value={Math.round(day?.vertical ?? 0).toLocaleString()} unit="m" />
           <Stat label="Runs" value={day?.runs.length ?? 0} />
-        </div>
-        <div className="grid3 mt">
           <Stat label="Avg speed" value={Math.round((day?.avgSpeed ?? 0) * 3.6)} unit="km/h" />
           <Stat label="Ski time" value={fmtDuration(day?.skiTime ?? 0).replace(/ \d+s$/, '')} />
-          <Stat label="Lifts" value={day?.lifts.length ?? 0} />
+          <Stat label="Lift rides" value={day?.lifts.length ?? 0} />
         </div>
       </Section>
 
@@ -138,21 +140,21 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
               .slice()
               .reverse()
               .map((r, i) => (
-                <button key={r.start} className="list-item" style={{ width: '100%', textAlign: 'left' }} onClick={() => openDay(todayKey)}>
-                  <div className="rank">{day.runs.length - i}</div>
+                <button key={r.start} className="list-item" onClick={() => openDay(todayKey)}>
+                  <span className="num muted" style={{ width: 22, fontSize: 15 }}>
+                    {day.runs.length - i}
+                  </span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 700 }}>{r.primary ? <PisteName id={r.primary} /> : 'Freeride'}</div>
+                    <div style={{ fontWeight: 600 }}>{r.primary ? <PisteName id={r.primary} /> : 'Off piste'}</div>
                     <div className="muted small">
-                      {fmtTime(r.start)} · {fmtKm(r.distance)} km · {Math.round(r.drop)} m ↓
+                      {fmtTime(r.start)} · {fmtKm(r.distance)} km · {Math.round(r.drop)} m down
                     </div>
                   </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div className="num" style={{ fontWeight: 800 }}>
-                      {Math.round(r.maxSpeed * 3.6)}
-                      <span className="muted small"> km/h</span>
-                    </div>
+                  <div className="value-cell">
+                    {Math.round(r.maxSpeed * 3.6)}
+                    <small>km/h</small>
                   </div>
-                  <IconChevron width={16} className="muted" />
+                  <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
                 </button>
               ))}
           </div>
@@ -160,18 +162,18 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
       )}
 
       {wx && (
-        <Section title="Forecast · 2,000 m">
-          <div className="card tight" style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', textAlign: 'center' }}>
+        <Section title="Forecast at 2,000 m">
+          <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', textAlign: 'center', padding: '14px 8px' }}>
             {wx.days.map((d, i) => (
-              <div key={d.date}>
-                <div className="muted small" style={{ fontWeight: 700 }}>
+              <div key={d.date} style={{ display: 'grid', justifyItems: 'center', gap: 6 }}>
+                <div className="muted small" style={{ fontWeight: 600 }}>
                   {i === 0 ? 'Today' : new Date(d.date).toLocaleDateString([], { weekday: 'short' })}
                 </div>
-                <div style={{ fontSize: 24, margin: '4px 0' }}>{weatherIcon(d.code)}</div>
-                <div className="num small" style={{ fontWeight: 800 }}>
+                <Icon name={weatherIcon(d.code)} size={24} style={{ color: 'var(--accent-2)' }} />
+                <div className="num" style={{ fontSize: 15 }}>
                   {Math.round(d.max)}° <span className="muted">{Math.round(d.min)}°</span>
                 </div>
-                {d.snow > 0 && <div className="small" style={{ color: 'var(--ice)' }}>❄️ {d.snow.toFixed(0)}cm</div>}
+                <div className="small" style={{ color: 'var(--accent)', minHeight: 18 }}>{d.snow > 0 ? `${d.snow.toFixed(0)} cm` : ''}</div>
               </div>
             ))}
           </div>

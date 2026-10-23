@@ -40,7 +40,7 @@ export function Login() {
     setBusy(true);
     try {
       if (mode === 'up') {
-        if (!name.trim()) throw new Error('Tell the group your name 🙂');
+        if (!name.trim()) throw new Error('Enter your name so the group knows who you are.');
         if (password.length < 6) throw new Error('Password needs at least 6 characters.');
         await backend.signUp(email, password, name, code);
       } else await backend.signIn(email, password);
@@ -101,7 +101,7 @@ export function Login() {
           )}
           {err && <div className="error">{err}</div>}
           <button className="btn primary block" disabled={busy} style={{ marginTop: 6 }}>
-            {busy ? 'One moment…' : mode === 'up' ? 'Let’s go skiing ⛷️' : 'Sign in'}
+            {busy ? 'One moment…' : mode === 'up' ? 'Join the group' : 'Sign in'}
           </button>
         </form>
       </div>

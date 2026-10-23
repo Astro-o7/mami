@@ -1,3 +1,4 @@
+import type { IconName } from '../components/icons';
 import { useEffect, useState } from 'react';
 
 export interface Weather {
@@ -16,14 +17,14 @@ const URL =
   '&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum' +
   '&timezone=Europe%2FVienna&forecast_days=5';
 
-export function weatherIcon(code: number) {
-  if (code === 0) return '☀️';
-  if (code <= 2) return '🌤️';
-  if (code === 3) return '☁️';
-  if (code <= 48) return '🌫️';
-  if (code <= 67 || (code >= 80 && code <= 82)) return '🌧️';
-  if (code <= 77 || code === 85 || code === 86) return '🌨️';
-  return '⛈️';
+export function weatherIcon(code: number): IconName {
+  if (code === 0) return 'sun';
+  if (code <= 2) return 'partly';
+  if (code === 3) return 'cloud';
+  if (code <= 48) return 'fog';
+  if (code <= 67 || (code >= 80 && code <= 82)) return 'cloudRain';
+  if (code <= 77 || code === 85 || code === 86) return 'cloudSnow';
+  return 'storm';
 }
 
 let cache: { at: number; w: Weather } | null = null;

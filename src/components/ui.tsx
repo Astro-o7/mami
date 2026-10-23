@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { difficultyColor, pisteById, liftById } from '../data/resort';
 import { useStore } from '../lib/store';
-import { IconBack } from './icons';
+import { Icon, IconBack, type IconName } from './icons';
 
 export function Avatar({ name, color, size }: { name: string; color: string; size?: 'lg' }) {
   const initials = name
@@ -17,11 +17,11 @@ export function Avatar({ name, color, size }: { name: string; color: string; siz
   );
 }
 
-export function Stat({ label, value, unit, hero, icon }: { label: string; value: ReactNode; unit?: string; hero?: boolean; icon?: string }) {
+export function Stat({ label, value, unit, hero, icon }: { label: string; value: ReactNode; unit?: string; hero?: boolean; icon?: IconName }) {
   return (
     <div className={`stat ${hero ? 'hero' : ''}`}>
       <div className="label">
-        {icon && <span>{icon}</span>}
+        {icon && <Icon name={icon} size={14} />}
         {label}
       </div>
       <div className="value">
@@ -61,7 +61,7 @@ export function Modal({ onClose, children }: { onClose: () => void; children: Re
   return (
     <div className="modal-bg" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <div style={{ width: 40, height: 5, borderRadius: 3, background: 'var(--line-2)', margin: '0 auto 8px' }} />
+        <div style={{ width: 36, height: 4, borderRadius: 2, background: 'var(--line-2)', margin: '0 auto 8px' }} />
         {children}
       </div>
     </div>
@@ -98,7 +98,9 @@ export function Toasts() {
     <div className="toasts">
       {toasts.slice(-3).map((t) => (
         <div className="toast" key={t.id}>
-          <div className="ico">{t.icon}</div>
+          <div className={`ico ${t.tone ?? ''}`}>
+            <Icon name={t.icon} size={18} />
+          </div>
           <div>
             <b>{t.title}</b>
             {t.body && <span>{t.body}</span>}
@@ -107,4 +109,30 @@ export function Toasts() {
       ))}
     </div>
   );
+}
+
+export function EmptyState({ icon, children }: { icon: IconName; children: ReactNode }) {
+  return (
+    <div className="empty">
+      <div className="ico-tile">
+        <Icon name={icon} size={22} />
+      </div>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+/** Activity as a status chip: coloured dot + label, no emoji. */
+export function ActivityChip({ activity, speedKmh }: { activity: 'ski' | 'lift' | 'idle'; speedKmh?: number }) {
+  const text = activity === 'ski' ? (speedKmh != null ? `Skiing · ${speedKmh} km/h` : 'Skiing') : activity === 'lift' ? 'On a lift' : 'Paused';
+  return (
+    <span className={`chip ${activity === 'ski' ? 'good' : activity === 'lift' ? 'warn' : ''}`}>
+      <i className="dot" />
+      <span style={{ color: 'var(--text)' }}>{text}</span>
+    </span>
+  );
+}
+
+export function Rank({ i }: { i: number }) {
+  return <div className={`rank r${i + 1}`}>{i + 1}</div>;
 }

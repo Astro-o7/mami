@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MapView, speedColor } from '../components/MapView';
 import { SpeedChart } from '../components/SpeedChart';
+import { Icon } from '../components/icons';
 import { Page, PisteName, Stat } from '../components/ui';
 import { liftById } from '../data/resort';
 import { fmtDuration, fmtKm, fmtTime } from '../lib/geo';
@@ -42,7 +43,7 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
       {dayList.length > 1 && (
         <div className="chips" style={{ marginBottom: 12 }}>
           {dayList.map((d) => (
-            <button key={d} className="chip" style={d === date ? { background: 'var(--ice)', color: '#04163a' } : undefined} onClick={() => (setDate(d), setRunIdx(null))}>
+            <button key={d} className={`chip ${d === date ? 'on' : ''}`} onClick={() => (setDate(d), setRunIdx(null))}>
               {new Date(d).toLocaleDateString([], { weekday: 'short', day: 'numeric' })}
             </button>
           ))}
@@ -76,19 +77,16 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
         </span>
       </div>
 
-      <div className="card mt" style={{ padding: '12px 10px 8px' }}>
-        <div className="between" style={{ margin: '0 4px 6px' }}>
-          <b>{run ? 'Run speed' : 'Speed through the day'}</b>
+      <div className="card mt" style={{ padding: '14px 12px 12px' }}>
+        <div className="between" style={{ margin: '0 2px 10px' }}>
+          <b style={{ fontWeight: 700 }}>{run ? 'Run speed' : 'Speed through the day'}</b>
           {run && (
             <button className="chip" onClick={() => setRunIdx(null)}>
-              Whole day ✕
+              Whole day <Icon name="close" size={12} />
             </button>
           )}
         </div>
         <SpeedChart points={shown} segments={segs} onScrub={setScrub} />
-        <div className="muted small center" style={{ marginTop: 4 }}>
-          Drag across the graph to follow yourself on the map
-        </div>
       </div>
 
       {day && !run && (
@@ -132,7 +130,9 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
                   <div style={{ width: 44 }} className="num">
                     {fmtTime(e.t)}
                   </div>
-                  <div>🚡 {e.name}</div>
+                  <div className="flex" style={{ gap: 8 }}>
+                    <Icon name="lift" size={15} /> {e.name}
+                  </div>
                 </div>
               )
             )}

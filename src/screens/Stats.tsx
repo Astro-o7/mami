@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Avatar, PisteName, Section, Stat } from '../components/ui';
+import { Avatar, EmptyState, PisteName, Section, Stat } from '../components/ui';
+import { Icon, type IconName } from '../components/icons';
 import { difficultyColor, liftById, pisteById, resort } from '../data/resort';
 import type { MemberStats } from '../lib/backend/types';
 import { fmtDuration, fmtKm } from '../lib/geo';
@@ -29,7 +30,7 @@ export function Stats({ openDay }: { openDay: (d: string) => void }) {
   );
 }
 
-function Ring({ value, total, size = 92, color = 'var(--ice)' }: { value: number; total: number; size?: number; color?: string }) {
+function Ring({ value, total, size = 92, color = 'var(--accent)' }: { value: number; total: number; size?: number; color?: string }) {
   const r = size / 2 - 7;
   const c = 2 * Math.PI * r;
   return (
@@ -47,12 +48,12 @@ function Bars({ rows, unit = '×' }: { rows: { id: string; label: React.ReactNod
   const max = Math.max(1, ...rows.map((r) => r.v));
   return (
     <div className="card tight">
-      {rows.length === 0 && <div className="empty small">Nothing yet — go skiing! ⛷️</div>}
+      {rows.length === 0 && <div className="empty small">Nothing recorded yet.</div>}
       {rows.map((r) => (
-        <div key={r.id} style={{ padding: '8px 2px' }}>
-          <div className="between" style={{ marginBottom: 5, fontWeight: 700, fontSize: 14 }}>
+        <div key={r.id} style={{ padding: '10px 0' }}>
+          <div className="between" style={{ marginBottom: 6, fontWeight: 600, fontSize: 14 }}>
             <span style={{ minWidth: 0 }}>{r.label}</span>
-            <span className="num muted">
+            <span className="num muted" style={{ fontSize: 15 }}>
               {r.v}
               {unit}
             </span>
@@ -81,28 +82,27 @@ function MyStats({ openDay }: { openDay: (d: string) => void }) {
 
   if (!list.length)
     return (
-      <div className="card empty mt2">
-        <div className="big">📊</div>
-        Your stats appear here after your first run. Start tracking on the Track tab, or try “Simulate a ski day” under Me.
+      <div className="card mt2">
+        <EmptyState icon="chart">Your stats appear after your first run. Start tracking on the Track tab, or open Me and choose Simulate a ski day.</EmptyState>
       </div>
     );
 
   return (
     <>
       <div className="grid2 mt2">
-        <Stat hero icon="⛷️" label="Total skied" value={fmtKm(stats.skiDistance)} unit="km" />
-        <Stat hero icon="🚡" label="Total on lifts" value={fmtKm(stats.liftDistance)} unit="km" />
-        <Stat icon="⚡" label="Top speed" value={Math.round(stats.maxSpeed * 3.6)} unit="km/h" />
-        <Stat icon="📉" label="Vertical" value={Math.round(stats.vertical).toLocaleString()} unit="m" />
-        <Stat icon="🔁" label="Runs" value={stats.runs} />
-        <Stat icon="⏱️" label="Time skiing" value={fmtDuration(stats.skiTime).replace(/ \d+s$/, '')} />
+        <Stat hero icon="ski" label="Total skied" value={fmtKm(stats.skiDistance)} unit="km" />
+        <Stat hero icon="lift" label="Total on lifts" value={fmtKm(stats.liftDistance)} unit="km" />
+        <Stat icon="bolt" label="Top speed" value={Math.round(stats.maxSpeed * 3.6)} unit="km/h" />
+        <Stat icon="descent" label="Vertical" value={Math.round(stats.vertical).toLocaleString()} unit="m" />
+        <Stat icon="repeat" label="Runs" value={stats.runs} />
+        <Stat icon="timer" label="Time skiing" value={fmtDuration(stats.skiTime).replace(/ \d+s$/, '')} />
       </div>
 
       <Section title="Piste collection">
         <div className="card flex" style={{ gap: 16 }}>
           <Ring value={skied} total={resort.pistes.length} />
           <div>
-            <div style={{ fontWeight: 800, fontSize: 17 }}>{skied === resort.pistes.length ? 'Zettersfeld complete! 🏆' : `${resort.pistes.length - skied} pistes to go`}</div>
+            <div style={{ fontWeight: 800, fontSize: 17 }}>{skied === resort.pistes.length ? 'Zettersfeld complete' : `${resort.pistes.length - skied} pistes to go`}</div>
             <div className="muted small" style={{ marginTop: 4 }}>
               {resort.pistes
                 .filter((p) => !stats.pisteCounts[p.id])
@@ -122,7 +122,7 @@ function MyStats({ openDay }: { openDay: (d: string) => void }) {
               <span className="num small" style={{ fontWeight: 800 }}>
                 {fmtKm(d.skiDistance)}
               </span>
-              <i style={{ width: '100%', height: `${(d.skiDistance / maxDayKm) * 70}%`, minHeight: 4, borderRadius: 8, background: 'linear-gradient(180deg, var(--ice-2), var(--ice))' }} />
+              <i style={{ width: '100%', height: `${(d.skiDistance / maxDayKm) * 70}%`, minHeight: 4, borderRadius: 8, background: 'var(--accent)' }} />
               <span className="muted small">{new Date(d.date).toLocaleDateString([], { weekday: 'short' })}</span>
             </button>
           ))}
@@ -139,19 +139,19 @@ function MyStats({ openDay }: { openDay: (d: string) => void }) {
       </Section>
 
       <Section title="Lifts ridden">
-        <Bars rows={Object.entries(stats.liftCounts).sort((a, b) => b[1] - a[1]).map(([id, v]) => ({ id, label: `🚡 ${liftById.get(id)?.name ?? 'Other lift'}`, v, color: '#FFC857' }))} />
+        <Bars rows={Object.entries(stats.liftCounts).sort((a, b) => b[1] - a[1]).map(([id, v]) => ({ id, label: liftById.get(id)?.name ?? 'Other lift', v, color: 'var(--warn)' }))} />
       </Section>
 
       <Section title="Personal records">
         <div className="card tight">
-          {fastest && <Record icon="⚡" label="Fastest run" value={`${Math.round(fastest.maxSpeed * 3.6)} km/h`} sub={fastest.primary ? pisteById.get(fastest.primary)?.name : undefined} />}
-          {longest && <Record icon="📏" label="Longest run" value={`${fmtKm(longest.distance)} km`} sub={longest.primary ? pisteById.get(longest.primary)?.name : undefined} />}
-          {bigDay && <Record icon="🏔️" label="Biggest day" value={`${Math.round(bigDay.vertical).toLocaleString()} m ↓`} sub={new Date(bigDay.date).toLocaleDateString([], { weekday: 'long' })} />}
+          {fastest && <Record icon="bolt" label="Fastest run" value={`${Math.round(fastest.maxSpeed * 3.6)} km/h`} sub={fastest.primary ? pisteById.get(fastest.primary)?.name : undefined} />}
+          {longest && <Record icon="ruler" label="Longest run" value={`${fmtKm(longest.distance)} km`} sub={longest.primary ? pisteById.get(longest.primary)?.name : undefined} />}
+          {bigDay && <Record icon="descent" label="Biggest day" value={`${Math.round(bigDay.vertical).toLocaleString()} m`} sub={new Date(bigDay.date).toLocaleDateString([], { weekday: 'long' })} />}
           {Object.entries(stats.bestByPiste)
             .sort((a, b) => b[1].speed - a[1].speed)
             .slice(0, 5)
             .map(([id, b]) => (
-              <Record key={id} icon="🏁" label={<PisteName id={id} />} value={`${Math.round(b.speed * 3.6)} km/h`} />
+              <Record key={id} icon="flag" label={<PisteName id={id} />} value={`${Math.round(b.speed * 3.6)} km/h`} />
             ))}
         </div>
       </Section>
@@ -159,17 +159,17 @@ function MyStats({ openDay }: { openDay: (d: string) => void }) {
   );
 }
 
-function Record({ icon, label, value, sub }: { icon: string; label: React.ReactNode; value: string; sub?: string }) {
+function Record({ icon, label, value, sub }: { icon: IconName; label: React.ReactNode; value: string; sub?: string }) {
   return (
     <div className="list-item">
-      <div style={{ fontSize: 22, width: 30, textAlign: 'center' }}>{icon}</div>
+      <div className="ico-tile">
+        <Icon name={icon} size={18} />
+      </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 700 }}>{label}</div>
+        <div style={{ fontWeight: 600 }}>{label}</div>
         {sub && <div className="muted small">{sub}</div>}
       </div>
-      <div className="num" style={{ fontWeight: 800 }}>
-        {value}
-      </div>
+      <div className="value-cell">{value}</div>
     </div>
   );
 }
@@ -201,14 +201,14 @@ function GroupStats() {
 
   return (
     <>
-      <div className="card mt2" style={{ textAlign: 'center', padding: '22px 16px', background: 'linear-gradient(160deg, rgba(124,196,255,.22), rgba(15,31,69,.85))' }}>
+      <div className="card mt2" style={{ textAlign: 'center', padding: '22px 16px' }}>
         <div className="eyebrow">Together we skied</div>
-        <div className="num" style={{ fontSize: 52, fontWeight: 800, letterSpacing: '-0.05em', lineHeight: 1.1 }}>
+        <div className="num" style={{ fontSize: 60, fontWeight: 600, lineHeight: 1.05, marginTop: 6 }}>
           {fmtKm(total)}
-          <span style={{ fontSize: 20, color: 'var(--muted)' }}> km</span>
+          <span style={{ fontSize: 18, color: 'var(--muted)', fontFamily: 'var(--font-ui)', fontWeight: 600 }}> km</span>
         </div>
         <div className="muted">
-          {home >= 100 ? `That’s further than driving home from Lienz! 🚗` : `${home.toFixed(0)}% of the drive from Lienz to Amsterdam 🚗`}
+          {home >= 100 ? 'Further than the drive home from Lienz' : `${home.toFixed(0)}% of the drive from Lienz to Amsterdam`}
         </div>
         <div className="grid3 mt2">
           <Stat label="Skiers" value={active.length} />
@@ -219,19 +219,19 @@ function GroupStats() {
 
       <Section title="Hall of fame">
         <div className="card tight">
-          {fastestPerson && <Fame icon="⚡" title="Speed king/queen" s={fastestPerson} value={`${Math.round(fastestPerson.maxSpeed * 3.6)} km/h`} me={me.uid} />}
-          {verticalPerson && <Fame icon="🏔️" title="Vertical monster" s={verticalPerson} value={`${Math.round(verticalPerson.vertical).toLocaleString()} m`} me={me.uid} />}
-          {lapPerson && <Fame icon="🔁" title="Lap machine" s={lapPerson} value={`${lapPerson.runs} runs`} me={me.uid} />}
-          {liftPerson && <Fame icon="🚡" title="Lift lover" s={liftPerson} value={`${fmtKm(liftPerson.liftDistance)} km`} me={me.uid} />}
+          {fastestPerson && <Fame icon="bolt" title="Fastest skier" s={fastestPerson} value={`${Math.round(fastestPerson.maxSpeed * 3.6)} km/h`} me={me.uid} />}
+          {verticalPerson && <Fame icon="descent" title="Most vertical" s={verticalPerson} value={`${Math.round(verticalPerson.vertical).toLocaleString()} m`} me={me.uid} />}
+          {lapPerson && <Fame icon="repeat" title="Most runs" s={lapPerson} value={`${lapPerson.runs} runs`} me={me.uid} />}
+          {liftPerson && <Fame icon="lift" title="Most lift km" s={liftPerson} value={`${fmtKm(liftPerson.liftDistance)} km`} me={me.uid} />}
         </div>
       </Section>
 
       <Section title="Fun facts">
         <div className="grid2">
-          <Stat icon="🎯" label="Avg top speed" value={Math.round(avgTop * 3.6)} unit="km/h" />
-          <Stat icon="🙋" label="You vs avg" value={`${myTop >= avgTop ? '+' : ''}${Math.round((myTop - avgTop) * 3.6)}`} unit="km/h" />
-          <Stat icon="❤️" label="Group favourite" value={<span style={{ fontSize: 16 }}>{fav ? pisteById.get(fav[0])?.name : '–'}</span>} />
-          <Stat icon="🚠" label="Lift km" value={fmtKm(sum((s) => s.liftDistance))} unit="km" />
+          <Stat icon="target" label="Avg top speed" value={Math.round(avgTop * 3.6)} unit="km/h" />
+          <Stat icon="user" label="You vs average" value={`${myTop >= avgTop ? '+' : ''}${Math.round((myTop - avgTop) * 3.6)}`} unit="km/h" />
+          <Stat icon="heart" label="Group favourite" value={<span style={{ fontSize: 16 }}>{fav ? pisteById.get(fav[0])?.name : '–'}</span>} />
+          <Stat icon="lift" label="Lift km" value={fmtKm(sum((s) => s.liftDistance))} unit="km" />
         </div>
       </Section>
 
@@ -255,18 +255,18 @@ function GroupStats() {
   );
 }
 
-function Fame({ icon, title, s, value, me }: { icon: string; title: string; s: MemberStats; value: string; me: string }) {
+function Fame({ icon, title, s, value, me }: { icon: IconName; title: string; s: MemberStats; value: string; me: string }) {
   return (
     <div className="list-item">
-      <div style={{ fontSize: 24, width: 32, textAlign: 'center' }}>{icon}</div>
+      <div className="ico-tile">
+        <Icon name={icon} size={18} />
+      </div>
       <Avatar name={s.name} color={s.color} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="muted small">{title}</div>
-        <div style={{ fontWeight: 800 }}>{s.uid === me ? 'You! 🎉' : s.name}</div>
+        <div style={{ fontWeight: 600 }}>{s.uid === me ? 'You' : s.name}</div>
       </div>
-      <div className="num" style={{ fontWeight: 800 }}>
-        {value}
-      </div>
+      <div className="value-cell">{value}</div>
     </div>
   );
 }

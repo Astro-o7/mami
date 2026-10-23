@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { LogoMark, MOTTO, Wordmark } from '../brand/Logo';
 import { Avatar, Modal, Section, Switch } from '../components/ui';
+import { Icon } from '../components/icons';
 import { resort } from '../data/resort';
 import { ACHIEVEMENTS, type Achievement } from '../lib/achievements';
 import { AVATAR_COLORS } from '../lib/backend/types';
@@ -57,7 +58,7 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
           <div className="row">
             <div className="grow">
               <div className="title">Share my location</div>
-              <div className="sub">Friends see you on the live map. Off = ghost mode 👻</div>
+              <div className="sub">Friends see you on the live map. Turn off to hide.</div>
             </div>
             <Switch
               checked={settings.shareLocation}
@@ -82,7 +83,7 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
             <Switch
               checked={settings.notifications}
               onChange={async (v) => {
-                if (v && !(await backend.enablePush())) return toast('🔕', 'Notifications blocked', 'Allow them in your browser or phone settings.');
+                if (v && !(await backend.enablePush())) return toast('bell', 'Notifications blocked', 'Allow them in your browser or phone settings.');
                 set({ notifications: v });
               }}
             />
@@ -112,7 +113,7 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
               openDay(d);
             }}
           >
-            {busy ? 'Skiing… ⛷️' : '🎿 Simulate a ski day'}
+            {busy ? 'Generating…' : 'Simulate a ski day'}
           </button>
           {hasSim && (
             <button className="btn sm ghost block mt" onClick={() => clearSimulated()}>
@@ -166,13 +167,17 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
       {detail && (
         <Modal onClose={() => setDetail(null)}>
           <div className="center">
-            <div style={{ fontSize: 64, filter: unlocked[detail.id] ? undefined : 'grayscale(1)', opacity: unlocked[detail.id] ? 1 : 0.6 }}>{detail.icon}</div>
+            <div className={`ach ${unlocked[detail.id] ? 'unlocked' : 'locked'}`} style={{ border: 0, background: 'none', padding: '4px 0 0' }}>
+              <div className="medal" style={{ width: 80, height: 80 }}>
+                <Icon name={detail.icon} size={36} />
+              </div>
+            </div>
             <h3 style={{ marginBottom: 4 }}>{detail.title}</h3>
             <div className="muted">{detail.desc}</div>
             <div className="bar mt2" style={{ height: 10 }}>
               <i style={{ width: `${(unlocked[detail.id] ? 1 : progress[detail.id] ?? 0) * 100}%` }} />
             </div>
-            <div className="small mt">{unlocked[detail.id] ? `Unlocked ${new Date(unlocked[detail.id]).toLocaleDateString([], { weekday: 'long', hour: '2-digit', minute: '2-digit' })} 🎉` : `${Math.floor((progress[detail.id] ?? 0) * 100)}% there`}</div>
+            <div className="small mt">{unlocked[detail.id] ? `Unlocked ${new Date(unlocked[detail.id]).toLocaleDateString([], { weekday: 'long', hour: '2-digit', minute: '2-digit' })}` : `${Math.floor((progress[detail.id] ?? 0) * 100)}% there`}</div>
           </div>
         </Modal>
       )}
@@ -186,12 +191,12 @@ function Medal({ a, p, onClick }: { a: Achievement; p: number; onClick: () => vo
   const c = 2 * Math.PI * r;
   return (
     <button className={`ach ${done ? 'unlocked' : 'locked'}`} onClick={onClick}>
-      <div className="medal" style={{ background: done ? 'radial-gradient(circle at 30% 30%, #2a4f96, #12285a)' : 'rgba(5,12,30,.6)' }}>
+      <div className="medal">
         <svg className="ring" viewBox="0 0 56 56">
-          <circle cx="28" cy="28" r={r} stroke="rgba(160,190,255,.12)" strokeWidth="3" fill="none" />
-          <circle cx="28" cy="28" r={r} stroke={done ? '#FFD166' : 'var(--ice)'} strokeWidth="3" fill="none" strokeLinecap="round" strokeDasharray={`${p * c} ${c}`} transform="rotate(-90 28 28)" />
+          <circle cx="28" cy="28" r={r} stroke="var(--line)" strokeWidth="2.5" fill="none" />
+          {p > 0 && <circle cx="28" cy="28" r={r} stroke={done ? 'var(--gold)' : 'var(--accent)'} strokeWidth="2.5" fill="none" strokeLinecap="round" strokeDasharray={`${p * c} ${c}`} transform="rotate(-90 28 28)" />}
         </svg>
-        <span>{a.icon}</span>
+        <Icon name={a.icon} size={24} />
       </div>
       <div className="t">{a.title}</div>
       <div className="d">{done ? a.desc : `${Math.floor(p * 100)}%`}</div>

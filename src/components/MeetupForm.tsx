@@ -3,6 +3,7 @@ import { resort } from '../data/resort';
 import { createMeetup } from '../lib/services';
 import { toast, useStore } from '../lib/store';
 import { Modal } from './ui';
+import { Icon } from './icons';
 
 const QUICK = [15, 30, 45, 60, 90];
 
@@ -41,19 +42,19 @@ export function MeetupForm({ at: preset, onClose, onPickOnMap }: { at?: [number,
     if (!spot) return;
     setBusy(true);
     await createMeetup({ kind: 'meetup', title: title.trim() || 'Meet up', place: spot.name, lat: spot.pos[0], lng: spot.pos[1], at: at(), note: note.trim() || undefined });
-    toast('📣', 'Sent to everyone', `${spot.name} at ${new Date(at()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
+    toast('megaphone', 'Sent to everyone', `${spot.name} at ${new Date(at()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`);
     onClose();
   };
 
   return (
     <Modal onClose={onClose}>
-      <h3>📣 New meetup</h3>
+      <h3>New meetup</h3>
       <label className="field">
         <span>What</span>
         <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} />
       </label>
       <div className="chips" style={{ marginBottom: 14 }}>
-        {['Meet up', 'Lunch 🍲', 'Après-ski 🍻', 'Group photo 📸', 'Last run together'].map((t) => (
+        {['Meet up', 'Lunch', 'Après-ski', 'Group photo', 'Last run together'].map((t) => (
           <button key={t} className="chip" onClick={() => setTitle(t)}>
             {t}
           </button>
@@ -65,12 +66,12 @@ export function MeetupForm({ at: preset, onClose, onPickOnMap }: { at?: [number,
         <div className="chips">
           {preset && (
             <button className="chip" style={spot?.pos === preset ? sel : undefined} onClick={() => setSpot({ name: nearestName(preset[0], preset[1]), pos: preset })}>
-              📍 Picked on map
+              <Icon name="pin" size={14} /> Picked on map
             </button>
           )}
           {live && (
             <button className="chip" style={spot?.name === 'My location' ? sel : undefined} onClick={() => setSpot({ name: 'My location', pos: [live.lat, live.lng] })}>
-              🧍 My location
+              <Icon name="locate" size={14} /> My location
             </button>
           )}
           {resort.pois.map((p) => (
@@ -80,13 +81,13 @@ export function MeetupForm({ at: preset, onClose, onPickOnMap }: { at?: [number,
           ))}
           {resort.lifts.map((l) => (
             <button key={l.id} className="chip" style={spot?.name === `${l.name} bottom` ? sel : undefined} onClick={() => setSpot({ name: `${l.name} bottom`, pos: [l.path[0][0], l.path[0][1]] })}>
-              🚡 {l.name}
+              <Icon name="lift" size={14} /> {l.name}
             </button>
           ))}
         </div>
         {onPickOnMap && (
           <button className="btn sm ghost" style={{ marginTop: 6 }} onClick={onPickOnMap}>
-            Pick a spot on the map →
+            <Icon name="map" size={16} /> Pick a spot on the map
           </button>
         )}
       </div>
@@ -108,13 +109,13 @@ export function MeetupForm({ at: preset, onClose, onPickOnMap }: { at?: [number,
         <textarea className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Table on the terrace, look for the blue hats" />
       </label>
       <button className="btn primary block" disabled={busy || !spot} onClick={send}>
-        Notify everyone 📣
+        <Icon name="megaphone" size={18} /> Notify everyone
       </button>
     </Modal>
   );
 }
 
-const sel = { background: 'var(--ice)', color: '#04163a', borderColor: 'transparent' };
+const sel = { background: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'transparent' };
 
 export function SosModal({ onClose }: { onClose: () => void }) {
   const live = useStore((s) => s.live);
@@ -127,16 +128,21 @@ export function SosModal({ onClose }: { onClose: () => void }) {
   };
   return (
     <Modal onClose={onClose}>
-      <h3>🆘 Emergency</h3>
+      <h3>
+        <span className="ico-tile" style={{ color: 'var(--bad)', background: 'rgba(248,113,113,.14)' }}>
+          <Icon name="alert" size={18} />
+        </span>
+        Emergency
+      </h3>
       <p className="muted" style={{ marginTop: -6 }}>
         In a real emergency call mountain rescue first. Then let the group know where you are.
       </p>
       <div className="grid2">
         <a className="btn danger" href="tel:140">
-          📞 140 Bergrettung
+          <Icon name="phone" size={16} /> 140 Mountain rescue
         </a>
         <a className="btn danger" href="tel:112">
-          📞 112 Emergency
+          <Icon name="phone" size={16} /> 112 Emergency
         </a>
       </div>
       <div className="card mt">
@@ -147,7 +153,7 @@ export function SosModal({ onClose }: { onClose: () => void }) {
         {live && <div className="muted small">Altitude ≈ {Math.round(live.alt)} m · ±{live.acc} m</div>}
       </div>
       <button className="btn block mt" disabled={!live || sent} onClick={alert}>
-        {sent ? '✓ Group alerted' : 'Alert the whole group with my location'}
+        {sent ? 'Group alerted' : 'Alert the whole group with my location'}
       </button>
     </Modal>
   );

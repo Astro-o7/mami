@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import type L from 'leaflet';
 import { MapView, TILES, type BaseLayer } from '../components/MapView';
 import { MeetupForm, SosModal } from '../components/MeetupForm';
-import { IconLayers, IconLocate, IconPlus } from '../components/icons';
+import { Icon, IconLayers, IconLocate, IconPlus } from '../components/icons';
 import { Avatar } from '../components/ui';
 import { resort } from '../data/resort';
 import { haversine } from '../lib/geo';
@@ -68,25 +68,28 @@ export function MapScreen() {
         <div className="chips" style={{ flex: 1 }}>
           {(
             [
-              ['all', `👥 All ${everyone.filter((l) => l.uid !== me.uid).length}`],
-              ['ski', `⛷️ ${counts.ski}`],
-              ['lift', `🚡 ${counts.lift}`],
-              ['idle', `☕ ${counts.idle}`]
+              ['all', 'users', `All ${everyone.filter((l) => l.uid !== me.uid).length}`],
+              ['ski', 'ski', `${counts.ski}`],
+              ['lift', 'lift', `${counts.lift}`],
+              ['idle', 'pause', `${counts.idle}`]
             ] as const
-          ).map(([k, label]) => (
-            <button key={k} className="chip" style={{ background: filter === k ? 'var(--ice)' : 'rgba(10,22,49,.85)', color: filter === k ? '#04163a' : undefined, backdropFilter: 'blur(10px)' }} onClick={() => setFilter(k)}>
-              {label}
+          ).map(([k, icon, label]) => (
+            <button key={k} className={`chip ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)} aria-label={k === 'all' ? 'Everyone' : k === 'ski' ? 'Skiing' : k === 'lift' ? 'On a lift' : 'Paused'}>
+              <Icon name={icon} size={15} />
+              <span className="num" style={{ fontSize: 14 }}>{label}</span>
             </button>
           ))}
         </div>
-        <button className="icon-btn sos" onClick={() => setSos(true)}>
+        <button className="icon-btn sos" aria-label="Emergency" onClick={() => setSos(true)}>
           SOS
         </button>
       </div>
 
       {picking && (
         <div style={{ position: 'absolute', top: 'calc(64px + var(--safe-t))', left: 12, right: 12, zIndex: 500 }} className="toast">
-          <div className="ico">👆</div>
+          <div className="ico">
+            <Icon name="pin" size={18} />
+          </div>
           <div className="grow">
             <b>Tap the map to choose the meetup spot</b>
           </div>
@@ -115,7 +118,7 @@ export function MapScreen() {
         >
           <IconLocate />
         </button>
-        <button className="icon-btn" aria-label="New meetup" style={{ background: 'var(--ice)', color: '#04163a', border: 0 }} onClick={() => setForm(true)}>
+        <button className="icon-btn accent" aria-label="New meetup" onClick={() => setForm(true)}>
           <IconPlus />
         </button>
       </div>
@@ -125,7 +128,7 @@ export function MapScreen() {
         <button className="between" onClick={() => setOpen((o) => !o)} style={{ width: '100%', textAlign: 'left' }}>
           <div>
             <b>{counts.ski + counts.lift + counts.idle} friends on the mountain</b>
-            <div className="muted small">{share ? (live ? 'You’re visible to the group' : 'Start tracking to appear on the map') : '👻 Ghost mode — you’re hidden'}</div>
+            <div className="muted small">{share ? (live ? 'You’re visible to the group' : 'Start tracking to appear on the map') : 'Location sharing is off, so you’re hidden'}</div>
           </div>
           <span className="chip">{open ? 'Hide' : 'List'}</span>
         </button>
@@ -145,7 +148,7 @@ export function MapScreen() {
                 <div className="grow" style={{ flex: 1 }}>
                   <div style={{ fontWeight: 700 }}>{l.name}</div>
                   <div className="muted small">
-                    {l.activity === 'ski' ? `⛷️ ${Math.round(l.speed * 3.6)} km/h` : l.activity === 'lift' ? '🚡 On a lift' : '☕ Taking a break'}
+                    {l.activity === 'ski' ? `Skiing · ${Math.round(l.speed * 3.6)} km/h` : l.activity === 'lift' ? 'On a lift' : 'Taking a break'}
                   </div>
                 </div>
                 {l.dist != null && <div className="muted small num">{l.dist > 1000 ? `${(l.dist / 1000).toFixed(1)} km` : `${Math.round(l.dist)} m`}</div>}

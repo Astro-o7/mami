@@ -1,4 +1,5 @@
 import { ls } from './safeStorage';
+import type { IconName } from '../components/icons';
 import { useSyncExternalStore } from 'react';
 import type { Backend, LiveLocation, Meetup, Member, MemberStats } from './backend/types';
 import type { Activity, DaySummary, TrackPoint } from './tracker/types';
@@ -12,7 +13,8 @@ export interface Settings {
 
 export interface Toast {
   id: number;
-  icon: string;
+  icon: IconName;
+  tone?: 'bad' | 'gold';
   title: string;
   body?: string;
 }
@@ -95,8 +97,8 @@ export function useStore<T>(sel: (s: State) => T): T {
 }
 
 let toastId = 0;
-export function toast(icon: string, title: string, body?: string, ms = 4500) {
-  const t = { id: ++toastId, icon, title, body };
+export function toast(icon: IconName, title: string, body?: string, ms = 4500, tone?: Toast['tone']) {
+  const t: Toast = { id: ++toastId, icon, title, body, tone };
   store.set((s) => ({ toasts: [...s.toasts, t] }));
   setTimeout(() => store.set((s) => ({ toasts: s.toasts.filter((x) => x.id !== t.id) })), ms);
 }

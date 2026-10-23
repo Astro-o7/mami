@@ -75,7 +75,7 @@ export async function stopTracking(reason?: string) {
   store.set({ tracking: false, demo: false, trackingSince: undefined, live: undefined, activity: 'idle' });
   await finalizeToday();
   await store.get().backend?.publishLocation(null);
-  if (reason) toast('🌙', 'Tracking stopped', reason);
+  if (reason) toast('moon', 'Tracking stopped', reason);
 }
 
 function onPoint(fix: Parameters<Recorder['push']>[0]) {
@@ -176,7 +176,7 @@ export async function simulateDay() {
   await persist();
   await checkAchievements();
   await publishStats();
-  toast('🎿', 'Simulated ski day added', `${day.runs.length} runs · ${(day.skiDistance / 1000).toFixed(1)} km`);
+  toast('ski', 'Simulated ski day added', `${day.runs.length} runs · ${(day.skiDistance / 1000).toFixed(1)} km`);
   return key;
 }
 
@@ -189,7 +189,7 @@ export async function clearSimulated() {
   await set('days', days);
   await checkAchievements();
   await publishStats();
-  toast('🧹', 'Simulated days removed');
+  toast('check', 'Simulated days removed');
 }
 
 /** A simulated skier in real time — lets you watch the speedometer work without GPS or snow. */
@@ -268,8 +268,8 @@ async function checkAchievements() {
   if (!fresh.length) return;
   const unlocked = { ...s.unlocked };
   for (const a of fresh) unlocked[a.id] = Date.now();
-  if (fresh.length <= 2) for (const a of fresh) toast(a.icon, `Achievement unlocked: ${a.title}`, a.desc, 6000);
-  else toast('🏆', `${fresh.length} achievements unlocked!`, fresh.map((a) => `${a.icon} ${a.title}`).join(' · '), 7000);
+  if (fresh.length <= 2) for (const a of fresh) toast(a.icon, `Achievement unlocked: ${a.title}`, a.desc, 6000, 'gold');
+  else toast('trophy', `${fresh.length} achievements unlocked`, fresh.map((a) => a.title).join(' · '), 7000, 'gold');
   store.set({ unlocked });
   navigator.vibrate?.([60, 40, 60]);
 }
@@ -298,10 +298,10 @@ function onMeetups(meetups: Meetup[]) {
     if (seenMeetups.has(m.id)) continue;
     seenMeetups.add(m.id);
     if (m.by === me?.uid) continue;
-    const when = new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const title = m.kind === 'sos' ? `🆘 ${m.byName} needs help` : `📍 ${m.byName}: ${m.title}`;
+    const when = new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    const title = m.kind === 'sos' ? `${m.byName} needs help` : `${m.byName}: ${m.title}`;
     const body = m.kind === 'sos' ? `${m.place} — open Mami to see where` : `${m.place} at ${when}`;
-    toast(m.kind === 'sos' ? '🆘' : '📍', title, body, 9000);
+    toast(m.kind === 'sos' ? 'alert' : 'pin', title, body, 9000, m.kind === 'sos' ? 'bad' : undefined);
     navigator.vibrate?.(m.kind === 'sos' ? [300, 100, 300, 100, 300] : [120, 60, 120]);
     if (settings.notifications && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
       new Notification(title, { body, icon: '/icon-192.png', tag: m.id });
@@ -332,14 +332,14 @@ function checkSchedule() {
     const since = s.trackingSince ? new Date(s.trackingSince) : now;
     const stopAt = new Date(now);
     stopAt.setHours(h, m, 0, 0);
-    if (now >= stopAt && since < stopAt) void stopTracking(`Auto-stopped at ${s.settings.autoStop}. Great day! ⛷️`);
+    if (now >= stopAt && since < stopAt) void stopTracking(`Auto-stopped at ${s.settings.autoStop}. Great day on the mountain.`);
   }
   // 10-minute meetup reminders
   for (const m of s.meetups) {
     const mins = (m.at - Date.now()) / 60_000;
     if (m.rsvp[s.me?.uid ?? ''] === 'yes' && mins > 0 && mins <= 10 && !reminded.has(m.id)) {
       reminded.add(m.id);
-      toast('⏰', `${m.title} in ${Math.ceil(mins)} min`, m.place, 9000);
+      toast('clock', `${m.title} in ${Math.ceil(mins)} min`, m.place, 9000);
       navigator.vibrate?.([200, 100, 200]);
     }
   }

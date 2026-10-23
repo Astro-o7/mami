@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MeetupForm } from '../components/MeetupForm';
-import { IconPlus } from '../components/icons';
-import { Avatar, PisteName, Section } from '../components/ui';
+import { Icon } from '../components/icons';
+import { Avatar, EmptyState, Rank, Section } from '../components/ui';
 import { resort } from '../data/resort';
 import type { Meetup, MemberStats } from '../lib/backend/types';
 import { fmtKm } from '../lib/geo';
@@ -10,11 +10,11 @@ import { dateKey, useStore } from '../lib/store';
 
 type Board = 'speed' | 'distance' | 'vertical' | 'runs' | 'lift';
 const BOARDS: { id: Board; label: string; val: (s: MemberStats) => number; fmt: (v: number) => string }[] = [
-  { id: 'speed', label: '⚡ Top speed', val: (s) => s.maxSpeed, fmt: (v) => `${Math.round(v * 3.6)} km/h` },
-  { id: 'distance', label: '⛷️ Distance', val: (s) => s.skiDistance, fmt: (v) => `${fmtKm(v)} km` },
-  { id: 'vertical', label: '📉 Vertical', val: (s) => s.vertical, fmt: (v) => `${Math.round(v).toLocaleString()} m` },
-  { id: 'runs', label: '🔁 Runs', val: (s) => s.runs, fmt: (v) => `${v}` },
-  { id: 'lift', label: '🚡 Lift km', val: (s) => s.liftDistance, fmt: (v) => `${fmtKm(v)} km` }
+  { id: 'speed', label: 'Top speed', val: (s) => s.maxSpeed, fmt: (v) => `${Math.round(v * 3.6)} km/h` },
+  { id: 'distance', label: 'Distance', val: (s) => s.skiDistance, fmt: (v) => `${fmtKm(v)} km` },
+  { id: 'vertical', label: 'Vertical', val: (s) => s.vertical, fmt: (v) => `${Math.round(v).toLocaleString()} m` },
+  { id: 'runs', label: 'Runs', val: (s) => s.runs, fmt: (v) => `${v}` },
+  { id: 'lift', label: 'Lift km', val: (s) => s.liftDistance, fmt: (v) => `${fmtKm(v)} km` }
 ];
 
 export function Group({ onShowMap }: { onShowMap: () => void }) {
@@ -59,15 +59,14 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
           <h1>The Group</h1>
         </div>
         <button className="btn sm primary" onClick={() => setForm(true)}>
-          <IconPlus width={16} /> Meetup
+          <Icon name="plus" size={16} /> New meetup
         </button>
       </div>
 
       <Section title="Meetups">
         {upcoming.length === 0 && (
-          <div className="card empty">
-            <div className="big">📍</div>
-            No meetups planned. Pick a spot and a time, and everyone gets a notification.
+          <div className="card">
+            <EmptyState icon="pin">No meetups planned. Pick a spot and a time, and everyone gets a notification.</EmptyState>
           </div>
         )}
         {upcoming.map((m) => (
@@ -86,7 +85,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
         </div>
         <div className="chips" style={{ marginBottom: 10 }}>
           {BOARDS.filter((x) => scope === 'all' || x.id !== 'lift').map((x) => (
-            <button key={x.id} className="chip" style={board === x.id ? { background: 'var(--ice)', color: '#04163a' } : undefined} onClick={() => setBoard(x.id)}>
+            <button key={x.id} className={`chip ${board === x.id ? 'on' : ''}`} onClick={() => setBoard(x.id)}>
               {x.label}
             </button>
           ))}
@@ -119,25 +118,23 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
               </option>
             ))}
           </select>
-          {slope.length === 0 && <div className="empty small">Nobody has been clocked here yet. Be the first! 🏁</div>}
+          {slope.length === 0 && <div className="empty small">Nobody has been clocked on this piste yet.</div>}
           {slope.slice(0, 10).map(({ s, v, t }, i) => (
             <div key={s.uid} className={`list-item ${s.uid === me.uid ? 'me-row' : ''}`}>
-              <div className={`rank r${i + 1}`}>{i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</div>
+              <Rank i={i} />
               <Avatar name={s.name} color={s.color} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 700 }}>{s.uid === me.uid ? 'You' : s.name}</div>
-                <div className="muted small">{new Date(t).toLocaleDateString([], { weekday: 'short' })} {new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                <div style={{ fontWeight: 600 }}>{s.uid === me.uid ? 'You' : s.name}</div>
+                <div className="muted small">{new Date(t).toLocaleDateString([], { weekday: 'short' })} {new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</div>
               </div>
-              <div className="num" style={{ fontWeight: 800, fontSize: 17 }}>
+              <div className="value-cell">
                 {Math.round(v * 3.6)}
-                <span className="muted small"> km/h</span>
+                <small>km/h</small>
               </div>
             </div>
           ))}
         </div>
-        <div className="muted small" style={{ margin: '8px 4px 0' }}>
-          Selected: <PisteName id={piste} />
-        </div>
+        
       </Section>
 
       {form && <MeetupForm onClose={() => setForm(false)} />}
@@ -148,42 +145,40 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
 function LeaderRow({ i, s, me, value, max, v }: { i: number; s: MemberStats; me: string; value: string; max: number; v: number }) {
   return (
     <div className={`list-item ${s.uid === me ? 'me-row' : ''}`}>
-      <div className={`rank r${i + 1}`}>{i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</div>
+      <Rank i={i} />
       <Avatar name={s.name} color={s.color} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 700 }}>{s.uid === me ? 'You' : s.name}</div>
+        <div style={{ fontWeight: 600 }}>{s.uid === me ? 'You' : s.name}</div>
         <div className="bar" style={{ marginTop: 5 }}>
-          <i style={{ width: `${max ? (v / max) * 100 : 0}%`, background: s.uid === me ? undefined : s.color }} />
+          <i style={{ width: `${max ? (v / max) * 100 : 0}%`, background: s.uid === me ? 'var(--accent)' : 'var(--surface-3)' }} />
         </div>
       </div>
-      <div className="num" style={{ fontWeight: 800, minWidth: 70, textAlign: 'right' }}>
-        {value}
-      </div>
+      <div className="value-cell" style={{ minWidth: 72 }}>{value}</div>
     </div>
   );
 }
 
 function MeetupCard({ m, me, total, onMap, onDelete }: { m: Meetup; me: string; total: number; onMap: () => void; onDelete?: () => void }) {
   const mins = Math.round((m.at - Date.now()) / 60_000);
-  const time = new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const time = new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const when = new Date(m.at).toDateString() === new Date().toDateString() ? time : `${new Date(m.at).toLocaleDateString([], { weekday: 'short' })} ${time}`;
   const yes = Object.values(m.rsvp).filter((r) => r === 'yes').length;
   const late = Object.values(m.rsvp).filter((r) => r === 'late').length;
   const mine = m.rsvp[me];
   const sos = m.kind === 'sos';
   return (
-    <div className="card" style={sos ? { borderColor: 'rgba(255,107,107,.5)', background: 'linear-gradient(180deg, rgba(229,72,77,.25), rgba(15,31,69,.8))' } : undefined}>
+    <div className="card" style={sos ? { borderColor: 'rgba(248,113,113,.45)' } : undefined}>
       <div className="between">
         <div style={{ minWidth: 0 }}>
-          <div className="eyebrow">{sos ? '🆘 Help needed' : `by ${m.by === me ? 'you' : m.byName}`}</div>
-          <div style={{ fontSize: 18, fontWeight: 800, marginTop: 2 }}>{sos ? `${m.byName} needs help` : m.title}</div>
+          <div className="eyebrow" style={sos ? { color: 'var(--bad)' } : undefined}>{sos ? 'Help needed' : `Meetup · by ${m.by === me ? 'you' : m.byName}`}</div>
+          <div style={{ fontSize: 17, fontWeight: 700, marginTop: 4 }}>{sos ? `${m.byName} needs help` : m.title}</div>
           <div className="muted">
-            📍 {m.place} · {when}
+            {m.place} · {when}
           </div>
         </div>
         <div style={{ textAlign: 'center', flex: 'none' }}>
-          <div className="num" style={{ fontSize: 26, fontWeight: 800, color: mins <= 10 ? 'var(--warn)' : 'var(--ice)' }}>
-            {mins <= 0 ? 'Now' : mins >= 12 * 60 ? '🗓️' : mins >= 60 ? `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}` : mins}
+          <div className="num" style={{ fontSize: 30, fontWeight: 600, lineHeight: 1, color: mins <= 10 ? 'var(--warn)' : 'var(--accent)' }}>
+            {mins <= 0 ? 'Now' : mins >= 12 * 60 ? <Icon name="calendar" size={24} /> : mins >= 60 ? `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}` : mins}
           </div>
           {mins > 0 && mins < 60 && <div className="muted small">min</div>}
           {mins >= 12 * 60 && <div className="muted small">{new Date(m.at).toLocaleDateString([], { weekday: 'short' })}</div>}
@@ -200,8 +195,8 @@ function MeetupCard({ m, me, total, onMap, onDelete }: { m: Meetup; me: string; 
           </div>
           <div className="flex mt">
             {(['yes', 'late', 'no'] as const).map((r) => (
-              <button key={r} className="btn sm" style={{ flex: 1, ...(mine === r ? { background: 'var(--ice)', color: '#04163a', border: 0 } : {}) }} onClick={() => rsvp(m.id, r)}>
-                {r === 'yes' ? '👍 Coming' : r === 'late' ? '⏳ Late' : '🙅 Can’t'}
+              <button key={r} className="btn sm" style={{ flex: 1, ...(mine === r ? { background: 'var(--accent)', color: 'var(--accent-ink)', border: 0 } : {}) }} onClick={() => rsvp(m.id, r)}>
+                {r === 'yes' ? 'Coming' : r === 'late' ? 'Late' : 'Can’t'}
               </button>
             ))}
           </div>

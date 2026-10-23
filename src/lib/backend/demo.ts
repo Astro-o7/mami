@@ -132,7 +132,7 @@ export function createDemoBackend(): Backend {
       kind: 'meetup',
       by: 'demo-0',
       byName: 'Sanne',
-      title: 'Lunch together 🍲',
+      title: 'Lunch together',
       place: hut.name,
       lat: hut.pos[0],
       lng: hut.pos[1],

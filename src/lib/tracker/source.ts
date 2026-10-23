@@ -29,7 +29,7 @@ export async function startFixSource(onFix: OnFix, onError: OnError): Promise<Fi
       removeWatcher(o: { id: string }): Promise<void>;
     }>('BackgroundGeolocation');
     const id = await BG.addWatcher(
-      { backgroundTitle: 'Mami is tracking your ski day', backgroundMessage: 'Snow happy together ❄️', requestPermissions: true, stale: false, distanceFilter: 0 },
+      { backgroundTitle: 'Mami is tracking your ski day', backgroundMessage: 'Snow happy together', requestPermissions: true, stale: false, distanceFilter: 0 },
       (l, e) => {
         if (e) return onError(e.message);
         if (l) onFix({ t: l.time ?? Date.now(), lat: l.latitude, lng: l.longitude, alt: l.altitude, acc: l.accuracy, speed: l.speed, heading: l.bearing });
