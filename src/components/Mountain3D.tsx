@@ -220,13 +220,17 @@ function build(
       const col = new THREE.Color(difficultyColor[p.difficulty]);
       slopeMat.set(
         p.difficulty,
-        new THREE.MeshStandardMaterial({ map: tex, emissive: col, emissiveIntensity: 0.22, roughness: 0.85, transparent: route, alphaTest: route ? 0.5 : 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 - LAYER[p.difficulty] * 2 })
+        new THREE.MeshStandardMaterial({ map: tex, emissive: col, emissiveIntensity: 0.22, roughness: 0.85, alphaTest: route ? 0.5 : 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
       );
     }
     const half = route ? 8 : 21; // groomed pistes are roughly 40 m wide
     for (const line of pisteLines(p)) {
       const geo = slopeGeometry(line, half, 2 + LAYER[p.difficulty] * 0.8);
-      if (geo) statics.add(new THREE.Mesh(geo, slopeMat.get(p.difficulty)));
+      if (!geo) continue;
+      // Overlapping slopes would z-fight, so they don't write depth and are layered by draw order instead
+      const mesh = new THREE.Mesh(geo, slopeMat.get(p.difficulty));
+      mesh.renderOrder = 1 + LAYER[p.difficulty];
+      statics.add(mesh);
     }
     const len = pathLength(p.path);
     const mid = pointAlong(p.path, len / 2);

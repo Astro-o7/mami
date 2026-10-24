@@ -156,8 +156,8 @@ const LIFT_CODES: Record<string, string> = { zettersfeldbahn: 'Z1', steinermandl
 const LIFT_KINDS: Record<string, Lift['kind']> = { faschingalm: 'chair6' };
 /** Piste numbers as on the official piste map, where OSM differs. */
 const PISTE_LABELS: Record<string, string> = { peheimabfahrt: '8a', bidneralm: '10' };
-/** Our stay, halfway up the Pannenkoeken lift. */
-const HOME: Poi = { id: 'pension-zettersfeld', name: 'Pension Zettersfeld', kind: 'home', pos: [46.86349, 12.79346] };
+/** Our stay, halfway up the Pannenkoeken lift on its left (south-west) side. */
+const HOME: Poi = { id: 'pension-zettersfeld', name: 'Pension Zettersfeld', kind: 'home', pos: [46.86312, 12.79312] };
 // Only the huts and tops people actually meet at; OSM also has peaks well off the pistes.
 const HIDDEN_POIS = new Set(['goiselemandl']);
 

@@ -90,12 +90,14 @@ export function MapView(props: MapViewProps) {
 
     const pistes = L.layerGroup();
     const labels = L.layerGroup(); // shown only when zoomed in
+    // all white casings first, so a casing never paints over a crossing piste's colour
+    const casings = L.layerGroup().addTo(pistes);
     for (const p of resort.pistes) {
       const popup = `<b>${difficultyName[p.difficulty]} ${p.label}</b>`;
       const route = p.difficulty === 'route';
       for (const path of linesOf(p)) {
         const ll = path.map((q) => [q[0], q[1]] as [number, number]);
-        const casing = L.polyline(ll, { pane: 'pistes', color: '#fff', weight: route ? 5 : 7, opacity: route ? 0.3 : 0.45 }).addTo(pistes);
+        const casing = L.polyline(ll, { pane: 'pistes', color: '#fff', weight: route ? 5 : 7, opacity: route ? 0.3 : 0.45 }).addTo(casings);
         const line = L.polyline(ll, { pane: 'pistes', color: difficultyColor[p.difficulty], weight: route ? 3 : 4.5, opacity: 0.95, dashArray: route ? '7 6' : undefined }).addTo(pistes);
         pisteLines.current.push([casing, route ? 0.3 : 0.45, p.id, 'casing'], [line, 0.95, p.id, 'line']);
         line.bindPopup(popup);
