@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { t } from '../lib/i18n';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { difficultyColor, difficultyName, resort } from '../data/resort';
+import { difficultyColor, difficultyName, pisteLines as linesOf, resort } from '../data/resort';
 import type { LiveLocation, Meetup } from '../lib/backend/types';
 import type { TrackPoint } from '../lib/tracker/types';
 import { useStore, type MapStyle } from '../lib/store';
@@ -23,7 +23,7 @@ export const tileUrl = (style: MapStyle, z: number, x: number, y: number) => `${
 /** Below this zoom the map stays calm: no piste numbers or lift names. */
 const LABEL_ZOOM = 15;
 
-const POI_ICON: Record<string, IconName> = { hut: 'food', lift: 'lift', park: 'park', kids: 'kids', summit: 'peak', meet: 'pin' };
+const POI_ICON: Record<string, IconName> = { hut: 'food', lift: 'lift', park: 'park', kids: 'kids', summit: 'peak', meet: 'pin', home: 'home' };
 const GREY = '#6b7a99';
 
 /** Speed → colour ramp used for recorded tracks (slow ice blue → fast hot pink). */
@@ -91,14 +91,18 @@ export function MapView(props: MapViewProps) {
     const pistes = L.layerGroup();
     const labels = L.layerGroup(); // shown only when zoomed in
     for (const p of resort.pistes) {
-      const ll = p.path.map((q) => [q[0], q[1]] as [number, number]);
-      const casing = L.polyline(ll, { pane: 'pistes', color: '#fff', weight: 6, opacity: 0.45 }).addTo(pistes);
-      const line = L.polyline(ll, { pane: 'pistes', color: difficultyColor[p.difficulty], weight: 3.5, opacity: 0.95, dashArray: p.difficulty === 'route' ? '8 6' : undefined }).addTo(pistes);
-      pisteLines.current.push([casing, 0.45, p.id, 'casing'], [line, 0.95, p.id, 'line']);
       const popup = `<b>${difficultyName[p.difficulty]} ${p.label}</b>`;
-      line.bindPopup(popup);
+      const route = p.difficulty === 'route';
+      for (const path of linesOf(p)) {
+        const ll = path.map((q) => [q[0], q[1]] as [number, number]);
+        const casing = L.polyline(ll, { pane: 'pistes', color: '#fff', weight: route ? 5 : 7, opacity: route ? 0.3 : 0.45 }).addTo(pistes);
+        const line = L.polyline(ll, { pane: 'pistes', color: difficultyColor[p.difficulty], weight: route ? 3 : 4.5, opacity: 0.95, dashArray: route ? '7 6' : undefined }).addTo(pistes);
+        pisteLines.current.push([casing, route ? 0.3 : 0.45, p.id, 'casing'], [line, 0.95, p.id, 'line']);
+        line.bindPopup(popup);
+      }
+      const ll = p.path.map((q) => [q[0], q[1]] as [number, number]);
       const mid = ll[Math.floor(ll.length / 2)];
-      L.marker(mid, { icon: L.divIcon({ className: '', html: `<div class="piste-no" style="background:${difficultyColor[p.difficulty]}">${p.label}</div>`, iconSize: [20, 20] }), pane: 'labels' })
+      L.marker(mid, { icon: L.divIcon({ className: '', html: `<div class="piste-no${route ? ' route' : ''}" style="background:${difficultyColor[p.difficulty]}"><span>${p.label}</span></div>`, iconSize: [20, 20] }), pane: 'labels' })
         .bindPopup(popup)
         .addTo(labels);
     }
@@ -113,7 +117,11 @@ export function MapView(props: MapViewProps) {
       L.marker(mid, { pane: 'labels', interactive: false, icon: L.divIcon({ className: '', html: `<span class="lift-tag">${l.name.replace(' lift', '')}</span>`, iconSize: [0, 0] }) }).addTo(labels);
     }
     for (const poi of resort.pois) {
-      L.marker(poi.pos, { pane: 'labels', icon: L.divIcon({ className: '', html: `<div class="poi-pin">${iconHtml(POI_ICON[poi.kind], 12)}</div>`, iconSize: [20, 20] }) })
+      const html =
+        poi.kind === 'home'
+          ? `<div class="home-pin">${iconHtml('home', 13)}<span>${poi.name}</span></div>`
+          : `<div class="poi-pin">${iconHtml(POI_ICON[poi.kind], 12)}</div>`;
+      L.marker(poi.pos, { pane: 'labels', zIndexOffset: poi.kind === 'home' ? 500 : 0, icon: L.divIcon({ className: '', html, iconSize: [20, 20], iconAnchor: [10, 10] }) })
         .bindPopup(`<b>${poi.name}</b>`)
         .addTo(pistes);
     }

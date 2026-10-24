@@ -18,7 +18,12 @@ export interface Piste {
   name: string;
   difficulty: Difficulty;
   path: LatLngAlt[]; // top → bottom
+  /** side arms and alternative lines of the same piste, also top → bottom */
+  branches?: LatLngAlt[][];
 }
+
+/** The main line plus every branch. */
+export const pisteLines = (p: Piste): LatLngAlt[][] => [p.path, ...(p.branches ?? [])];
 
 export interface Lift {
   id: string;
@@ -32,7 +37,7 @@ export interface Lift {
 export interface Poi {
   id: string;
   name: string;
-  kind: 'hut' | 'lift' | 'park' | 'kids' | 'summit' | 'meet';
+  kind: 'hut' | 'lift' | 'park' | 'kids' | 'summit' | 'meet' | 'home';
   pos: [number, number];
 }
 
@@ -146,8 +151,13 @@ const NICKNAMES: Record<string, string> = {
   schoberkopfl: 'Anker lift',
   bidner: 'Pannenkoeken lift'
 };
+/** Lift codes on the official Lienzer Bergbahnen piste map. */
+const LIFT_CODES: Record<string, string> = { zettersfeldbahn: 'Z1', steinermandl: 'Z2', bidner: 'Z3', schoberkopfl: 'Z4', wartschenbrunn: 'Z6', faschingalm: 'Z7' };
+const LIFT_KINDS: Record<string, Lift['kind']> = { faschingalm: 'chair6' };
 /** Piste numbers as on the official piste map, where OSM differs. */
-const PISTE_LABELS: Record<string, string> = { 'osthang-umfahrung': '2a', peheimabfahrt: '8a', pflugumfahrung: '4a', stieglerschuss: '5' };
+const PISTE_LABELS: Record<string, string> = { peheimabfahrt: '8a', bidneralm: '10' };
+/** Our stay, halfway up the Pannenkoeken lift. */
+const HOME: Poi = { id: 'pension-zettersfeld', name: 'Pension Zettersfeld', kind: 'home', pos: [46.86349, 12.79346] };
 // Only the huts and tops people actually meet at; OSM also has peaks well off the pistes.
 const HIDDEN_POIS = new Set(['goiselemandl']);
 
@@ -155,10 +165,17 @@ function withGroupNames(r: Resort): Resort {
   return {
     ...r,
     pistes: r.pistes
-      .map((p) => ({ ...p, label: PISTE_LABELS[p.id] ?? String(p.number) }))
+      .map((p) => {
+        const label = PISTE_LABELS[p.id] ?? p.label ?? String(p.number);
+        return { ...p, label, number: parseInt(label) };
+      })
       .sort((a, b) => parseInt(a.label) - parseInt(b.label) || a.label.localeCompare(b.label)),
-    lifts: r.lifts.map((l) => (NICKNAMES[l.id] ? { ...l, official: l.name, name: NICKNAMES[l.id] } : l)),
-    pois: r.pois.filter((p) => !HIDDEN_POIS.has(p.id))
+    lifts: r.lifts.map((l) => ({
+      ...l,
+      kind: LIFT_KINDS[l.id] ?? l.kind,
+      ...(NICKNAMES[l.id] ? { official: `${LIFT_CODES[l.id] ? LIFT_CODES[l.id] + ' · ' : ''}${l.name}`, name: NICKNAMES[l.id] } : {})
+    })),
+    pois: [HOME, ...r.pois.filter((p) => !HIDDEN_POIS.has(p.id))]
   };
 }
 
@@ -169,7 +186,7 @@ export const difficultyColor: Record<Difficulty, string> = {
   blue: '#2F7DF6',
   red: '#E5484D',
   black: '#0B0F19',
-  route: '#F5A524'
+  route: '#E5484D' // the ski route is drawn red and dashed, like on the piste map
 };
 
 export const pisteById = new Map(resort.pistes.map((p) => [p.id, p]));

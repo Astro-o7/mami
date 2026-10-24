@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { difficultyColor, resort } from '../data/resort';
+import { difficultyColor, pisteLines, resort } from '../data/resort';
 import type { LiveLocation, Meetup } from '../lib/backend/types';
 import { gridHeight, loadDem, toGrid, type Dem } from '../lib/dem';
 import { pathLength, pointAlong, projectOnPath } from '../lib/geo';
@@ -193,27 +193,95 @@ function build(
   sideGeo.computeVertexNormals();
   scene.add(new THREE.Mesh(sideGeo, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1 })));
 
-  // ---- pistes as ribbons draped on the slope ----
+  // ---- pistes as groomed slopes lying on the terrain ----
+  // Heights come from the faceted mesh itself (not the smooth grid) so the slopes sit exactly on it.
+  const surface = (lat: number, lng: number) => {
+    const fi = Math.min(GRID - 1e-6, Math.max(0, ((CROP.n - lat) / (CROP.n - CROP.s)) * GRID));
+    const fj = Math.min(GRID - 1e-6, Math.max(0, ((lng - CROP.w) / (CROP.e - CROP.w)) * GRID));
+    const i = Math.floor(fi);
+    const j = Math.floor(fj);
+    const fy = fi - i;
+    const fx = fj - j;
+    const y00 = verts[i][j].y;
+    const y01 = verts[i][j + 1].y;
+    const y10 = verts[i + 1][j].y;
+    const y11 = verts[i + 1][j + 1].y;
+    return fx + fy <= 1 ? y00 + fx * (y01 - y00) + fy * (y10 - y00) : y11 + (1 - fx) * (y10 - y11) + (1 - fy) * (y01 - y11);
+  };
   const statics = new THREE.Group();
   scene.add(statics);
-  const pistePaths = resort.pistes.map((p) => p.path);
+  const pistePaths = resort.pistes.flatMap(pisteLines);
+  const slopeMat = new Map<string, THREE.Material>();
+  const LAYER: Record<string, number> = { blue: 0, red: 1, route: 1.5, black: 2 }; // stacking where slopes overlap
   for (const p of resort.pistes) {
-    const len = pathLength(p.path);
-    const pts: THREE.Vector3[] = [];
-    for (let d = 0; d <= len; d += 18) {
-      const [lat, lng] = pointAlong(p.path, d);
-      if (inCrop(lat, lng)) pts.push(toWorld(lat, lng, 6));
+    const route = p.difficulty === 'route';
+    if (!slopeMat.has(p.difficulty)) {
+      const tex = slopeTexture(difficultyColor[p.difficulty], route);
+      const col = new THREE.Color(difficultyColor[p.difficulty]);
+      slopeMat.set(
+        p.difficulty,
+        new THREE.MeshStandardMaterial({ map: tex, emissive: col, emissiveIntensity: 0.22, roughness: 0.85, transparent: route, alphaTest: route ? 0.5 : 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 - LAYER[p.difficulty] * 2 })
+      );
     }
-    if (pts.length < 2) continue;
-    const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, p.difficulty === 'route' ? 6 : 9, 5, false);
-    const col = new THREE.Color(difficultyColor[p.difficulty]);
-    statics.add(new THREE.Mesh(tube, new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, roughness: 0.6 })));
+    const half = route ? 8 : 21; // groomed pistes are roughly 40 m wide
+    for (const line of pisteLines(p)) {
+      const geo = slopeGeometry(line, half, 2 + LAYER[p.difficulty] * 0.8);
+      if (geo) statics.add(new THREE.Mesh(geo, slopeMat.get(p.difficulty)));
+    }
+    const len = pathLength(p.path);
     const mid = pointAlong(p.path, len / 2);
     if (inCrop(mid[0], mid[1])) {
-      const label = pisteSprite(p.label ?? String(p.number), difficultyColor[p.difficulty]);
+      const label = pisteSprite(p.label ?? String(p.number), difficultyColor[p.difficulty], route);
       label.position.copy(toWorld(mid[0], mid[1], 55));
       statics.add(label);
     }
+  }
+
+  /** A strip `half` metres either side of the line, five vertices across so it drapes over the facets. */
+  function slopeGeometry(line: [number, number, number][], half: number, lift: number) {
+    const centre: { lat: number; lng: number; d: number }[] = [];
+    const len = pathLength(line);
+    for (let d = 0; d <= len + 0.1; d += 9) {
+      const [lat, lng] = pointAlong(line, Math.min(d, len));
+      if (inCrop(lat, lng)) centre.push({ lat, lng, d });
+    }
+    if (centre.length < 2) return null;
+    const ACROSS = 5;
+    const pos: number[] = [];
+    const uv: number[] = [];
+    const idx: number[] = [];
+    centre.forEach((c, k) => {
+      const a = centre[Math.max(0, k - 1)];
+      const b = centre[Math.min(centre.length - 1, k + 1)];
+      // direction in metres, then the perpendicular in lat/lng
+      const dx = (b.lng - a.lng) * mLng;
+      const dz = (b.lat - a.lat) * mLat;
+      const l = Math.hypot(dx, dz) || 1;
+      const nx = -dz / l;
+      const nz = dx / l;
+      // taper the ends so slopes don't stop in a hard square
+      const taper = Math.min(1, 0.45 + Math.min(c.d, len - c.d) / 40);
+      for (let q = 0; q < ACROSS; q++) {
+        const off = (q / (ACROSS - 1) - 0.5) * 2 * half * taper;
+        const lat = c.lat + (nz * off) / mLat;
+        const lng = c.lng + (nx * off) / mLng;
+        pos.push((lng - lng0) * mLng, surface(lat, lng) + lift * EXAG, -(lat - lat0) * mLat);
+        uv.push(q / (ACROSS - 1), c.d / 36);
+      }
+      if (k > 0) {
+        for (let q = 0; q < ACROSS - 1; q++) {
+          const p0 = (k - 1) * ACROSS + q;
+          const p1 = k * ACROSS + q;
+          idx.push(p0, p1, p0 + 1, p0 + 1, p1, p1 + 1);
+        }
+      }
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
   }
 
   // ---- lifts: cable, pylons, stations, name ----
@@ -260,6 +328,20 @@ function build(
     cap.position.set(g.x, g.y + 29, g.z);
     cap.rotation.y = Math.PI / 4;
     statics.add(house, cap);
+  }
+
+  // ---- our stay ----
+  for (const poi of resort.pois.filter((p) => p.kind === 'home' && inCrop(p.pos[0], p.pos[1]))) {
+    const g = toWorld(poi.pos[0], poi.pos[1]);
+    const house = new THREE.Mesh(new THREE.BoxGeometry(40, 26, 30), new THREE.MeshStandardMaterial({ color: 0xf3e6cf, roughness: 0.9 }));
+    house.position.set(g.x, g.y + 13, g.z);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(34, 22, 4), new THREE.MeshStandardMaterial({ color: 0x7cc4ff, emissive: 0x7cc4ff, emissiveIntensity: 0.25, roughness: 0.7 }));
+    cap.position.set(g.x, g.y + 37, g.z);
+    cap.rotation.y = Math.PI / 4;
+    const tag = homeSprite(poi.name);
+    tag.position.copy(toWorld(poi.pos[0], poi.pos[1], 95));
+    tag.renderOrder = 12; // our stay stays readable over piste numbers
+    statics.add(house, cap, tag);
   }
 
   // ---- forest: instanced pines below the tree line, kept off the pistes ----
@@ -388,10 +470,18 @@ function canvasSprite(w: number, h: number, draw: (ctx: CanvasRenderingContext2D
   return s;
 }
 
-function pisteSprite(label: string, color: string) {
+function pisteSprite(label: string, color: string, diamond = false) {
   return canvasSprite(64, 44, (ctx) => {
     ctx.fillStyle = color;
-    roundRect(ctx, 4, 4, 56, 36, 10);
+    if (diamond) {
+      // the ski route's number sits in a red diamond, as on the piste map
+      ctx.beginPath();
+      ctx.moveTo(32, 1);
+      ctx.lineTo(53, 22);
+      ctx.lineTo(32, 43);
+      ctx.lineTo(11, 22);
+      ctx.closePath();
+    } else roundRect(ctx, 4, 4, 56, 36, 10);
     ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,.9)';
     ctx.lineWidth = 3;
@@ -402,6 +492,61 @@ function pisteSprite(label: string, color: string) {
     ctx.textBaseline = 'middle';
     ctx.fillText(label, 32, 23);
   }, 0.021);
+}
+
+function homeSprite(text: string) {
+  const w = Math.max(120, text.length * 12 + 46);
+  return canvasSprite(w, 38, (ctx) => {
+    ctx.fillStyle = '#7cc4ff';
+    roundRect(ctx, 2, 2, w - 4, 34, 17);
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // little house
+    ctx.strokeStyle = '#06162f';
+    ctx.lineWidth = 2.4;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(12, 20);
+    ctx.lineTo(21, 12);
+    ctx.lineTo(30, 20);
+    ctx.moveTo(15, 18);
+    ctx.lineTo(15, 27);
+    ctx.lineTo(27, 27);
+    ctx.lineTo(27, 18);
+    ctx.stroke();
+    ctx.fillStyle = '#06162f';
+    ctx.font = '800 16px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 37, 20);
+  }, (w / 38) * 0.013);
+}
+
+/** Groomed-snow texture for a slope: the piste colour with corduroy lines and bright edges. Dashed for the ski route. */
+function slopeTexture(color: string, dashed: boolean) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  if (dashed) {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 64, 40);
+  } else {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillStyle = 'rgba(255,255,255,.16)';
+    for (let x = 10; x < 54; x += 6) ctx.fillRect(x, 0, 2, 64); // corduroy
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    ctx.fillRect(0, 0, 4, 64);
+    ctx.fillRect(60, 0, 4, 64);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
 }
 
 function textSprite(text: string, bg: string, fg: string) {

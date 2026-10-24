@@ -240,9 +240,11 @@ export function analyzeDay(date: string, pts: TrackPoint[]): DaySummary {
       }
       if (p.pi) {
         pisteHits[p.pi] = (pisteHits[p.pi] ?? 0) + 1;
-        const r = (pisteRange[p.pi] ??= [Infinity, -Infinity]);
-        r[0] = Math.min(r[0], p.pa ?? 0);
-        r[1] = Math.max(r[1], p.pa ?? 0);
+        if (p.pa != null) {
+          const r = (pisteRange[p.pi] ??= [Infinity, -Infinity]);
+          r[0] = Math.min(r[0], p.pa);
+          r[1] = Math.max(r[1], p.pa);
+        }
         if (s > (best[p.pi] ?? 0)) best[p.pi] = s;
       }
     }

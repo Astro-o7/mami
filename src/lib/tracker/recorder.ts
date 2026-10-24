@@ -1,5 +1,5 @@
 import { haversine, projectOnPath } from '../geo';
-import { resort } from '../../data/resort';
+import { pisteLines, resort } from '../../data/resort';
 import { Kalman2D } from './kalman';
 import type { RawFix, TrackPoint } from './types';
 
@@ -21,12 +21,15 @@ export function tagPoint(p: TrackPoint): TrackPoint {
   }
   best = PISTE_RANGE;
   for (const s of resort.pistes) {
-    const pr = projectOnPath(p.lat, p.lng, s.path);
-    if (pr.dist < best) {
-      best = pr.dist;
-      p.pi = s.id;
-      p.pa = pr.along;
-    }
+    // `pa` is progress along the main line; on a side branch it stays unset
+    pisteLines(s).forEach((line, k) => {
+      const pr = projectOnPath(p.lat, p.lng, line);
+      if (pr.dist < best) {
+        best = pr.dist;
+        p.pi = s.id;
+        p.pa = k === 0 ? pr.along : undefined;
+      }
+    });
   }
   return p;
 }
