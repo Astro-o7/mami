@@ -11,6 +11,8 @@ export const TREATS: { id: string; name: [string, string]; emoji: string }[] = [
   { id: 'kaiserschmarrn', name: ['Kaiserschmarrn', 'Kaiserschmarrn'], emoji: '🥞' },
   { id: 'germknodel', name: ['Germknödel', 'Germknödel'], emoji: '🥟' },
   { id: 'strudel', name: ['Apfelstrudel', 'Apfelstrudel'], emoji: '🥧' },
+  { id: 'currywurst', name: ['Currywurst', 'Currywurst'], emoji: '🌭' },
+  { id: 'tosti', name: ['Toastie', 'Tosti'], emoji: '🥪' },
   { id: 'gluhwein', name: ['Glühwein', 'Glühwein'], emoji: '🍷' },
   { id: 'beer', name: ['Beer', 'Biertje'], emoji: '🍺' }
 ];

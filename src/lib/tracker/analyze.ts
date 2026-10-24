@@ -328,6 +328,14 @@ export function currentActivity(pts: TrackPoint[]): Activity {
   const tail = pts.slice(-40);
   if (!tail.length) return 'idle';
   const last = tail[tail.length - 1];
+  // Steady progress up a lift line over the last 40 s. The day analysis wants a third of the lift
+  // before it calls something a ride, which a long chair only reaches minutes in.
+  if (last.lf) {
+    const on = tail.filter((p) => p.lf === last.lf && last.t - p.t <= 40_000);
+    const gain = (last.la ?? 0) - (on[0]?.la ?? 0);
+    const secs = on.length ? (last.t - on[0].t) / 1000 : 0;
+    if (on.length >= 5 && secs >= 15 && gain > 30 && gain / secs > 0.8 && gain / secs < 8) return 'lift';
+  }
   if (last.v < MOVING) return 'idle';
   const seg = analyzeDay('', tail).segments;
   return seg[seg.length - 1]?.kind ?? 'ski';

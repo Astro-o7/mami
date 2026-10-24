@@ -9,7 +9,6 @@ import { fmtKm, fmtRace, fmtTime } from '../lib/geo';
 import { rsvp } from '../lib/services';
 import { ls } from '../lib/safeStorage';
 import { hutName, liftBuddies, TREATS } from '../lib/fun';
-import { armGhost } from '../lib/ghost';
 import { BingoCard, BingoStandings, PhotoWall, VoteCard } from '../components/Games';
 import { dateKey, useStore } from '../lib/store';
 
@@ -210,11 +209,6 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                     <div style={{ fontWeight: 600 }}>{s.uid === me.uid ? t('You', 'Jij') : s.name}</div>
                     <div className="muted small">{new Date(at).toLocaleDateString([], { weekday: 'short' })} {fmtTime(at)}</div>
                   </div>
-                  {slopeBy === 'time' && (
-                    <button className="chip" style={{ padding: '4px 9px' }} onClick={() => armGhost({ piste, uid: s.uid, name: s.uid === me.uid ? t('your best', 'je eigen record') : s.name.split(' ')[0], ms: v })} aria-label={t('Ghost race', 'Ghost race')}>
-                      <Icon name="ghost" size={14} /> {t('Race', 'Race')}
-                    </button>
-                  )}
                   <div className="value-cell">
                     {slopeBy === 'time' ? (
                       fmtRace(v)
@@ -227,7 +221,6 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                   </div>
                 </div>
               ))}
-              {slopeBy === 'time' && slope.length > 0 && <div className="muted small" style={{ padding: '4px 4px 8px' }}>{t('Race: ski against that time, with voice updates on the way down.', 'Race: skie tegen die tijd, met gesproken updates onderweg.')}</div>}
             </div>
           </Section>
 

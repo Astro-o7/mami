@@ -43,27 +43,20 @@ describe('hut visits', () => {
   });
 });
 
-describe('ghost race', async () => {
-  const { armGhost, ghostStep } = await import('./ghost');
-  const { store } = await import('./store');
+
+describe('live activity', async () => {
+  const { currentActivity } = await import('./tracker/analyze');
+  const { tagPoint } = await import('./tracker/recorder');
+  const { liftById } = await import('../data/resort');
   const { pathLength, pointAlong } = await import('./geo');
 
-  it('starts at the top, tracks the gap and finishes', () => {
-    const piste = resort.pistes.find((p) => p.id === 'mittelhang')!;
-    const len = pathLength(piste.path);
-    armGhost({ piste: piste.id, uid: 'x', name: 'Sanne', ms: 200_000 });
-    // ski it at a steady pace that takes 150 s over the timed stretch: 50 s faster than the ghost
-    const pace = (len * 0.76) / 150; // m/s
-    let t = 0;
-    for (let d = 0; d <= len; d += 5) {
-      const [lat, lng] = pointAlong(piste.path, d);
-      ghostStep({ t, lat, lng, alt: 2000, v: pace, acc: 5 });
-      t += (5 / pace) * 1000;
-      if (d > len * 0.5 && d < len * 0.52) expect(store.get().ghost!.gap!).toBeGreaterThan(10_000);
+  it('says "lift" a minute into a long chair ride', () => {
+    const lift = liftById.get('steinermandl')!;
+    const pts: TrackPoint[] = [];
+    for (let s = 0; s <= 60; s++) {
+      const [lat, lng] = pointAlong(lift.path, Math.min(pathLength(lift.path), s * 4.5));
+      pts.push(tagPoint({ t: s * 1000, lat, lng, alt: 1850 + s * 1.5, v: 4.5, acc: 5 }));
     }
-    const g = store.get().ghost!;
-    expect(g.phase).toBe('done');
-    expect(Math.abs(g.result! - 150_000)).toBeLessThan(6000);
-    expect(g.gap!).toBeGreaterThan(40_000);
+    expect(currentActivity(pts)).toBe('lift');
   });
 });

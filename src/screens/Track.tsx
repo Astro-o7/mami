@@ -4,14 +4,13 @@ import { LogoMark } from '../brand/Logo';
 import { Speedometer } from '../components/Speedometer';
 import { Icon } from '../components/icons';
 import { PisteName, Stat } from '../components/ui';
-import { liftById, pisteById, resort } from '../data/resort';
-import { fmtDuration, fmtKm, fmtRace, haversine } from '../lib/geo';
+import { liftById, resort } from '../data/resort';
+import { fmtDuration, fmtKm, fmtRace, fmtTime, haversine, pathLength } from '../lib/geo';
 import { addTreat, startTracking, stopTracking } from '../lib/services';
 import { store, useStore } from '../lib/store';
 import { challengeFor } from '../lib/challenges';
 import { useWeather, weatherIcon } from '../lib/weather';
 import { hutName, TREATS } from '../lib/fun';
-import { clearGhost } from '../lib/ghost';
 import { pickPhoto } from '../lib/photos';
 import { jumpHeight } from '../lib/airtime';
 
@@ -41,6 +40,7 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
   const kmh = (live?.v ?? 0) * 3.6;
   const stale = live && Date.now() - live.t > 20_000;
   const acc = live?.acc;
+  const onLift = tracking && !standby && activity === 'lift' && !!live?.lf;
 
   return (
     <div className="screen">
@@ -66,6 +66,9 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
         </div>
       </div>
 
+      {onLift ? (
+        <LiftView />
+      ) : (
       <div className="card" style={{ padding: '8px 16px 16px' }}>
         <Speedometer kmh={stale ? 0 : kmh} maxKmh={(day?.maxSpeed ?? 0) * 3.6} activity={activity} active={tracking} />
         <div className="between small" style={{ margin: '-4px 0 14px', minHeight: 26 }}>
@@ -138,9 +141,9 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
           </button>
         )}
       </div>
+      )}
 
-      {tracking && live && <NowLine />}
-      <GhostCard />
+      {tracking && live && !onLift && <NowLine />}
 
       <div className="grid3" style={{ marginTop: 10 }}>
         <Stat label={t('Skied', 'Geskied')} value={fmtKm(day?.skiDistance ?? 0)} unit="km" />
@@ -234,42 +237,6 @@ function ChallengeCard() {
   );
 }
 
-/** Live ghost race: who's ahead, or what to do to start. */
-function GhostCard() {
-  const g = useStore((s) => s.ghost);
-  if (!g) return null;
-  const p = pisteById.get(g.piste);
-  const ahead = (g.gap ?? 0) >= 0;
-  return (
-    <div className="card" style={{ marginTop: 10, padding: '12px 14px', borderColor: 'rgba(124,196,255,.4)' }}>
-      <div className="flex" style={{ gap: 12 }}>
-        <div className="ico-tile">
-          <Icon name="ghost" size={18} />
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="muted small flex" style={{ gap: 6 }}>
-            {t('Ghost race', 'Ghost race')} · <PisteName id={g.piste} size="sm" /> · {fmtRace(g.ms)}
-          </div>
-          <div style={{ fontWeight: 700 }}>
-            {g.phase === 'waiting' && t(`Ski ${p?.label} from the top to start`, `Skie ${p?.label} vanaf de top om te starten`)}
-            {g.phase === 'racing' && t(`Racing ${g.name}`, `Race tegen ${g.name}`)}
-            {g.phase === 'done' && (ahead ? t(`You beat ${g.name}!`, `Je verslaat ${g.name}!`) : t(`${g.name} wins`, `${g.name} wint`))}
-          </div>
-        </div>
-        {g.phase !== 'waiting' && g.gap != null && (
-          <div className="ghost-gap" style={{ color: ahead ? 'var(--good)' : 'var(--bad)' }}>
-            {ahead ? '−' : '+'}
-            {(Math.abs(g.gap) / 1000).toFixed(1)}
-          </div>
-        )}
-        <button className="btn sm ghost" onClick={clearGhost} aria-label={t('Stop the race', 'Stop de race')}>
-          <Icon name="close" size={16} />
-        </button>
-      </div>
-    </div>
-  );
-}
-
 /** Jumps today, when airtime is switched on. */
 function AirCard() {
   const on = useStore((s) => s.settings.airtime);
@@ -322,5 +289,229 @@ function TreatsCard() {
         ))}
       </div>
     </div>
+  );
+}
+
+const EIFFEL = 330;
+
+/**
+ * On a lift there's nothing to see on a speedometer, so the Ski screen turns into this:
+ * the run you just did (race time against the crew, records, fun numbers) and what's next.
+ */
+function LiftView() {
+  const live = useStore((s) => s.live)!;
+  const me = useStore((s) => s.me)!;
+  const day = useStore((s) => s.days[s.todayKey]);
+  const days = useStore((s) => s.days);
+  const stats = useStore((s) => s.stats);
+  const meetups = useStore((s) => s.meetups);
+  const autoStop = useStore((s) => s.settings.autoStop);
+  const tally = useStore((s) => s.tally[s.todayKey]) ?? {};
+  const since = useStore((s) => s.trackingSince);
+  const lift = liftById.get(live.lf!)!;
+  const liftLen = pathLength(lift.path);
+  const progress = Math.min(1, Math.max(0, (live.la ?? 0) / liftLen));
+  const minsLeft = Math.max(0, Math.round(((1 - progress) * liftLen) / Math.max(live.v, 2.5) / 60));
+  const top = lift.path[lift.path.length - 1][2];
+
+  const runs = day?.runs ?? [];
+  const run = runs[runs.length - 1];
+  const fresh = run && Date.now() - run.end < 25 * 60_000;
+  const others = stats.filter((s) => s.uid !== me.uid);
+
+  // race time for the run, against the crew's best times on that piste
+  const timed = run ? Object.entries(run.timeByPiste ?? {}).sort((a, b) => (a[0] === run.primary ? -1 : b[0] === run.primary ? 1 : a[1] - b[1]))[0] : undefined;
+  let race: { piste: string; ms: number; rank: number; of: number; leader?: { name: string; ms: number }; pb: boolean; prev?: number; board: { name: string; ms: number; me?: boolean }[] } | undefined;
+  if (timed) {
+    const [piste, ms] = timed;
+    const crew: { name: string; ms: number; me?: boolean }[] = others.filter((s) => s.bestTimeByPiste?.[piste]).map((s) => ({ name: s.name.split(' ')[0], ms: s.bestTimeByPiste![piste].ms }));
+    let prev: number | undefined;
+    for (const d of Object.values(days)) for (const r of d.runs) if (r.start !== run.start && r.timeByPiste?.[piste] != null) prev = Math.min(prev ?? Infinity, r.timeByPiste[piste]);
+    const board = [...crew, { name: t('You', 'Jij'), ms, me: true }].sort((a, b) => a.ms - b.ms);
+    const leader = crew.sort((a, b) => a.ms - b.ms)[0];
+    race = { piste, ms, rank: board.findIndex((b) => b.me) + 1, of: board.length, leader, pb: prev == null || ms < prev, prev, board };
+  }
+  const speedRank = run ? runs.filter((r) => r.maxSpeed > run.maxSpeed).length + 1 : 0;
+
+  const next = meetups.filter((m) => m.at > Date.now() && m.kind === 'meetup').sort((a, b) => a.at - b.at)[0];
+  const lunched = day?.huts?.length ? [...new Set(day.huts.map((h) => hutName(h.id)))].join(', ') : null;
+  const hour = new Date().getHours() + new Date().getMinutes() / 60;
+  const hutVotes = new Map<string, number>();
+  for (const s of stats) for (const [id, n] of Object.entries(s.huts ?? {})) hutVotes.set(id, (hutVotes.get(id) ?? 0) + n);
+  const crewHut = [...hutVotes.entries()].sort((a, b) => b[1] - a[1])[0];
+  const treats = TREATS.filter((x) => tally[x.id]);
+  const stopIn = (() => {
+    if (!autoStop) return null;
+    const [h, m] = autoStop.split(':').map(Number);
+    const end = new Date().setHours(h, m, 0, 0) - Date.now();
+    return end > 0 ? end : null;
+  })();
+  const kmRank = (() => {
+    const today = stats.filter((s) => s.today?.date === day?.date && (s.today?.skiDistance ?? 0) > 0).sort((a, b) => b.today!.skiDistance - a.today!.skiDistance);
+    const i = today.findIndex((s) => s.uid === me.uid);
+    return i < 0 ? null : { n: i + 1, of: today.length };
+  })();
+
+  return (
+    <>
+      <div className="card lift-head">
+        <div className="between">
+          <div className="flex" style={{ gap: 10 }}>
+            <div className="ico-tile">
+              <Icon name="lift" size={18} />
+            </div>
+            <div>
+              <div className="muted small">{t('Riding', 'In de')}</div>
+              <b style={{ fontSize: 17 }}>{lift.name}</b>
+            </div>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div className="num" style={{ fontSize: 22 }}>{minsLeft < 1 ? t('almost', 'bijna') : `~${minsLeft} min`}</div>
+            <div className="muted small">
+              {t('to', 'naar')} {Math.round(top).toLocaleString()} m
+            </div>
+          </div>
+        </div>
+        <div className="bar" style={{ marginTop: 12 }}>
+          <i style={{ width: `${progress * 100}%` }} />
+        </div>
+        <div className="muted small" style={{ marginTop: 8 }}>
+          <i style={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', background: 'var(--good)', marginRight: 6 }} />
+          {t('Recording', 'Opnemen')} · {since ? fmtDuration(Date.now() - since) : ''}
+        </div>
+      </div>
+
+      {fresh && run ? (
+        <div className="card" style={{ marginTop: 10 }}>
+          <div className="between">
+            <div className="eyebrow">{t('Your last run', 'Je laatste afdaling')}</div>
+            {run.primary ? <PisteName id={run.primary} /> : <span className="muted small">{t('off piste', 'buiten de piste')}</span>}
+          </div>
+
+          {race ? (
+            <div className={`race-box ${race.rank === 1 && race.of > 1 ? 'gold' : ''}`}>
+              <div className="between">
+                <div>
+                  <div className="muted small">
+                    {t('Race time', 'Racetijd')} {race.piste !== run.primary && <PisteName id={race.piste} size="sm" />}
+                  </div>
+                  <div className="num" style={{ fontSize: 40, lineHeight: 1.05 }}>{fmtRace(race.ms)}</div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div className="num" style={{ fontSize: 30, color: race.rank === 1 ? 'var(--gold)' : 'var(--text)' }}>#{race.rank}</div>
+                  <div className="muted small">
+                    {t('of', 'van')} {race.of}
+                  </div>
+                </div>
+              </div>
+              <div style={{ marginTop: 6, fontWeight: 700 }}>
+                {race.rank === 1 && race.of > 1
+                  ? t('Crew record! 🏆', 'Crewrecord! 🏆')
+                  : race.leader
+                    ? t(`${((race.ms - race.leader.ms) / 1000).toFixed(1)} s behind ${race.leader.name}`, `${((race.ms - race.leader.ms) / 1000).toFixed(1).replace('.', ',')} s achter ${race.leader.name}`)
+                    : t('First time on the board', 'Eerste tijd op het bord')}
+                {race.pb && race.prev != null && <span style={{ color: 'var(--good)' }}> · {t('personal best', 'persoonlijk record')}</span>}
+                {!race.pb && race.prev != null && <span className="muted"> · {t(`your best ${fmtRace(race.prev)}`, `je record ${fmtRace(race.prev)}`)}</span>}
+              </div>
+              <div className="race-board">
+                {race.board.slice(0, 3).map((b, i) => (
+                  <span key={i} className={b.me ? 'me' : ''}>
+                    {i + 1}. {b.name} <b>{fmtRace(b.ms)}</b>
+                  </span>
+                ))}
+                {race.rank > 3 && (
+                  <span className="me">
+                    {race.rank}. {t('You', 'Jij')} <b>{fmtRace(race.ms)}</b>
+                  </span>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="muted small" style={{ margin: '8px 0 2px' }}>{t('Not a full top-to-bottom run, so no race time this time.', 'Geen volledige afdaling van boven naar beneden, dus deze keer geen racetijd.')}</div>
+          )}
+
+          <div className="grid3" style={{ marginTop: 10 }}>
+            <Stat label={t('Top', 'Top')} value={Math.round(run.maxSpeed * 3.6)} unit="km/h" />
+            <Stat label={t('Avg', 'Gem.')} value={Math.round(run.avgSpeed * 3.6)} unit="km/h" />
+            <Stat label={t('Drop', 'Daling')} value={Math.round(run.drop)} unit="m" />
+          </div>
+          <div className="fun-facts">
+            <span>{runs.length === 1 ? t('⚡ First run of the day', '⚡ Eerste afdaling van vandaag') : speedRank === 1 ? t('⚡ Fastest run of the day', '⚡ Snelste afdaling van vandaag') : t(`⚡ #${speedRank} of ${runs.length} runs today on speed`, `⚡ #${speedRank} van ${runs.length} afdalingen vandaag op snelheid`)}</span>
+            <span>
+              📏 {fmtKm(run.distance)} km {t('in', 'in')} {fmtDuration(run.end - run.start)}
+            </span>
+            {run.drop > 60 && <span>🗼 {t(`${(run.drop / EIFFEL).toFixed(1)}× the Eiffel Tower down`, `${(run.drop / EIFFEL).toFixed(1).replace('.', ',')}× de Eiffeltoren naar beneden`)}</span>}
+          </div>
+        </div>
+      ) : (
+        <div className="card muted small" style={{ marginTop: 10 }}>
+          {t('Your first run of the day starts at the top. Have fun!', 'Je eerste afdaling van de dag begint boven. Veel plezier!')}
+        </div>
+      )}
+
+      <div className="card tight" style={{ marginTop: 10 }}>
+        <div className="list-item">
+          <div className="ico-tile">
+            <Icon name="chart" size={18} />
+          </div>
+          <div style={{ flex: 1 }}>
+            <div className="muted small">{t('Today so far', 'Vandaag tot nu toe')}</div>
+            <b>
+              {fmtKm(day?.skiDistance ?? 0)} km · {Math.round(day?.vertical ?? 0).toLocaleString()} m · {runs.length} {runs.length === 1 ? t('run', 'afdaling') : t('runs', 'afdalingen')}
+            </b>
+          </div>
+          {kmRank && <span className="chip" style={{ padding: '3px 9px' }}>#{kmRank.n}/{kmRank.of} km</span>}
+        </div>
+        {next && (
+          <div className="list-item">
+            <div className="ico-tile">
+              <Icon name="pin" size={18} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="muted small">{t('Next meetup', 'Volgende afspraak')}</div>
+              <b>
+                {next.title} · {next.place}
+              </b>
+            </div>
+            <span className="num" style={{ fontSize: 16 }}>
+              {fmtTime(next.at)}
+              <div className="muted small" style={{ textAlign: 'right' }}>
+                {t('in', 'over')} {fmtDuration(next.at - Date.now())}
+              </div>
+            </span>
+          </div>
+        )}
+        <div className="list-item">
+          <div className="ico-tile">
+            <Icon name="food" size={18} />
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="muted small">{t('Lunch', 'Lunch')}</div>
+            <b>
+              {lunched
+                ? `${t('Had lunch at', 'Geluncht bij')} ${lunched}`
+                : hour < 11
+                  ? t('Not yet, it’s still early', 'Nog niet, het is nog vroeg')
+                  : t('Not yet', 'Nog niet')}
+              {!lunched && crewHut && hour >= 11 ? ` · ${t('crew favourite', 'crewfavoriet')}: ${hutName(crewHut[0])}` : ''}
+            </b>
+            {treats.length > 0 && <div className="muted small">{treats.map((x) => `${x.emoji} ${tally[x.id]}`).join('  ')}</div>}
+          </div>
+        </div>
+        {stopIn && (
+          <div className="list-item">
+            <div className="ico-tile">
+              <Icon name="sunset" size={18} />
+            </div>
+            <div style={{ flex: 1 }}>
+              <div className="muted small">{t('Day ends', 'Einde van de dag')}</div>
+              <b>
+                {autoStop} · {t('still', 'nog')} {fmtDuration(stopIn)}
+              </b>
+            </div>
+          </div>
+        )}
+      </div>
+    </>
   );
 }

@@ -6,7 +6,6 @@ import { liftById, resort } from '../data/resort';
 import type { Meetup, MemberStats, Rsvp, SharedTrack, Vote } from './backend/types';
 import { startAirtime } from './airtime';
 import { bingoLines, bingoTicks } from './fun';
-import { ghostStep } from './ghost';
 import { ACHIEVEMENTS, progressFor } from './achievements';
 import { challengeFor } from './challenges';
 import { bumpFlag, dateKey, store, toast } from './store';
@@ -156,9 +155,10 @@ function onPoint(fix: Parameters<Recorder['push']>[0]) {
   if (now - lastActivity > 4000) {
     patch.activity = currentActivity(todayPoints);
     lastActivity = now;
+    // boarding a lift: analyse right away so the lift screen shows the run you just finished
+    if (patch.activity === 'lift' && s.activity !== 'lift') lastAnalyze = 0;
   }
   store.set(patch);
-  ghostStep(p);
 
   if (now - lastAnalyze > (s.demo ? 5000 : 15_000)) {
     lastAnalyze = now;

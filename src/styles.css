@@ -364,7 +364,6 @@ button.piste-badge.on { border-color: #fff; }
 .bingo-sq.on { background: linear-gradient(160deg, rgba(245, 200, 106, 0.28), rgba(245, 200, 106, 0.1)); border-color: rgba(245, 200, 106, 0.6); color: var(--text); }
 .bingo-sq.on svg { position: absolute; top: 4px; right: 4px; color: var(--gold); }
 .bingo-sq .auto-ico { position: absolute; top: 4px; right: 4px; color: var(--faint); }
-.ghost-gap { font: 600 34px/1 var(--font-num); }
 .treat-btn { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line); flex: 1; min-width: 0; }
 .treat-btn span:first-child { font-size: 22px; }
 .treat-btn b { font: 600 14px/1 var(--font-num); }
@@ -372,3 +371,9 @@ button.piste-badge.on { border-color: #fff; }
 .replay-bar input[type='range'] { width: 100%; accent-color: var(--accent); }
 .wrapped-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; max-width: 320px; margin: 10px auto; }
 .wrapped-photos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; border: 2px solid rgba(255, 255, 255, 0.8); }
+.race-box { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: var(--bg-2); border: 1px solid var(--line); }
+.race-box.gold { background: linear-gradient(160deg, rgba(245, 200, 106, 0.22), rgba(245, 200, 106, 0.06)); border-color: rgba(245, 200, 106, 0.55); }
+.race-board { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.race-board b { font-family: var(--font-num); font-weight: 600; color: var(--text); }
+.race-board .me { color: var(--accent); }
+.fun-facts { display: grid; gap: 4px; margin-top: 10px; font-size: 13px; color: var(--muted); }

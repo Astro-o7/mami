@@ -25,17 +25,6 @@ export interface Jump {
   lng?: number;
 }
 
-/** Racing a crew member's best time on one piste, called out by voice. */
-export interface Ghost {
-  piste: string;
-  uid: string;
-  name: string;
-  ms: number;
-  /** live state while racing */
-  phase: 'waiting' | 'racing' | 'done';
-  gap?: number; // ms, positive = you're ahead
-  result?: number; // your time, ms
-}
 
 export interface Toast {
   id: number;
@@ -75,7 +64,6 @@ export interface State {
   bingo: number[];
   /** jumps per day */
   air: Record<string, Jump[]>;
-  ghost?: Ghost;
   /** full-screen story pages */
   overlay?: { kind: 'recap'; date: string } | { kind: 'wrapped' } | { kind: 'replay'; date: string };
   /** photo open in the full-screen viewer (on top of any page) */
