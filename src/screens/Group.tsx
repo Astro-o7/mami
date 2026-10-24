@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { MeetupForm } from '../components/MeetupForm';
 import { Icon, type IconName } from '../components/icons';
 import { Avatar, EmptyState, Rank, Section } from '../components/ui';
-import { resort } from '../data/resort';
+import { difficultyColor, resort } from '../data/resort';
 import type { Meetup, MemberStats } from '../lib/backend/types';
-import { fmtKm, fmtTime } from '../lib/geo';
+import { fmtKm, fmtRace, fmtTime } from '../lib/geo';
 import { rsvp } from '../lib/services';
 import { dateKey, useStore } from '../lib/store';
 
@@ -23,6 +23,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
   const [scope, setScope] = useState<'today' | 'all'>('today');
   const [piste, setPiste] = useState(resort.pistes.find((p) => p.difficulty === 'black')?.id ?? resort.pistes[0].id);
   const [form, setForm] = useState(false);
+  const [slopeBy, setSlopeBy] = useState<'time' | 'speed'>('time');
   const [, tick] = useState(0);
   useEffect(() => {
     const id = setInterval(() => tick((n) => n + 1), 30_000);
@@ -33,10 +34,16 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
   const todayKey = dateKey();
   const value = (s: MemberStats, m: (typeof METRICS)[number]) => (scope === 'all' ? m.all(s) : s.today?.date === todayKey ? m.today(s.today) : 0);
 
-  const slope = stats
-    .filter((s) => s.bestByPiste[piste])
-    .map((s) => ({ s, v: s.bestByPiste[piste].speed, t: s.bestByPiste[piste].t }))
-    .sort((x, y) => y.v - x.v);
+  const slope =
+    slopeBy === 'time'
+      ? stats
+          .filter((s) => s.bestTimeByPiste?.[piste])
+          .map((s) => ({ s, v: s.bestTimeByPiste![piste].ms, t: s.bestTimeByPiste![piste].t }))
+          .sort((x, y) => x.v - y.v)
+      : stats
+          .filter((s) => s.bestByPiste[piste])
+          .map((s) => ({ s, v: s.bestByPiste[piste].speed, t: s.bestByPiste[piste].t }))
+          .sort((x, y) => y.v - x.v);
 
   return (
     <div className="screen">
@@ -104,16 +111,28 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
         </div>
       </Section>
 
-      <Section title="Fastest per slope">
+      <Section
+        title="Fastest per slope"
+        action={
+          <div className="seg" style={{ padding: 2 }}>
+            <button className={slopeBy === 'time' ? 'on' : ''} onClick={() => setSlopeBy('time')} style={{ padding: '5px 10px', fontSize: 12 }}>
+              Time
+            </button>
+            <button className={slopeBy === 'speed' ? 'on' : ''} onClick={() => setSlopeBy('speed')} style={{ padding: '5px 10px', fontSize: 12 }}>
+              Top speed
+            </button>
+          </div>
+        }
+      >
         <div className="card tight" style={{ paddingTop: 12 }}>
-          <select className="input" value={piste} onChange={(e) => setPiste(e.target.value)} aria-label="Piste">
+          <div className="chips" style={{ padding: '2px 0 8px', flexWrap: 'wrap' }}>
             {resort.pistes.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.number}. {p.name} ({p.difficulty === 'route' ? 'ski route' : p.difficulty})
-              </option>
+              <button key={p.id} className={`piste-badge ${p.difficulty} ${piste === p.id ? 'on' : ''}`} style={{ background: difficultyColor[p.difficulty], opacity: piste === p.id ? 1 : 0.55 }} onClick={() => setPiste(p.id)} aria-label={`${p.difficulty} ${p.label}`}>
+                {p.label}
+              </button>
             ))}
-          </select>
-          {slope.length === 0 && <div className="empty small">Nobody has been clocked on this piste yet.</div>}
+          </div>
+          {slope.length === 0 && <div className="empty small">{slopeBy === 'time' ? 'No full top-to-bottom runs on this piste yet.' : 'Nobody has been clocked on this piste yet.'}</div>}
           {slope.slice(0, 5).map(({ s, v, t }, i) => (
             <div key={s.uid} className={`list-item ${s.uid === me.uid ? 'me-row' : ''}`}>
               <Rank i={i} />
@@ -123,8 +142,14 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                 <div className="muted small">{new Date(t).toLocaleDateString([], { weekday: 'short' })} {fmtTime(t)}</div>
               </div>
               <div className="value-cell">
-                {Math.round(v * 3.6)}
-                <small>km/h</small>
+                {slopeBy === 'time' ? (
+                  fmtRace(v)
+                ) : (
+                  <>
+                    {Math.round(v * 3.6)}
+                    <small>km/h</small>
+                  </>
+                )}
               </div>
             </div>
           ))}

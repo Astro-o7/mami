@@ -21,8 +21,19 @@ export interface MemberStats {
   pisteCounts: Record<string, number>;
   liftCounts: Record<string, number>;
   bestByPiste: Record<string, { speed: number; t: number }>;
+  bestTimeByPiste?: Record<string, { ms: number; t: number }>;
   achievements: string[];
-  today?: { date: string; skiDistance: number; vertical: number; maxSpeed: number; runs: number };
+  today?: {
+    date: string;
+    skiDistance: number;
+    vertical: number;
+    maxSpeed: number;
+    runs: number;
+    firstLift?: number;
+    lastRun?: number;
+    liftCounts?: Record<string, number>;
+    challengeDone?: boolean;
+  };
   updatedAt: number;
 }
 

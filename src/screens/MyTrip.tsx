@@ -3,7 +3,7 @@ import { MapView } from '../components/MapView';
 import { Icon } from '../components/icons';
 import { EmptyState, PisteName, Section, Stat } from '../components/ui';
 import { difficultyColor, liftById, resort } from '../data/resort';
-import { fmtKm } from '../lib/geo';
+import { fmtKm, fmtRace } from '../lib/geo';
 import { lifetime } from '../lib/services';
 import { useStore } from '../lib/store';
 
@@ -69,6 +69,24 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
         )}
       </Section>
 
+      {Object.keys(stats.bestTimeByPiste ?? {}).length > 0 && (
+        <Section title="Best times">
+          <div className="card tight">
+            {resort.pistes
+              .filter((p) => stats.bestTimeByPiste?.[p.id])
+              .map((p) => (
+                <div key={p.id} className="list-item">
+                  <PisteName id={p.id} />
+                  <div style={{ flex: 1 }} className="muted small">
+                    {new Date(stats.bestTimeByPiste![p.id].t).toLocaleDateString([], { weekday: 'short' })}
+                  </div>
+                  <span className="value-cell">{fmtRace(stats.bestTimeByPiste![p.id].ms)}</span>
+                </div>
+              ))}
+          </div>
+        </Section>
+      )}
+
       <Section title="Days">
         <div className="card tight">
           {list.map((d) => (
@@ -105,8 +123,11 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
           </span>
         </div>
         {todo.length > 0 && (
-          <div className="muted small" style={{ margin: '8px 2px 0' }}>
-            Still to do: {todo.map((p) => p.name).join(', ')}
+          <div className="flex" style={{ margin: '10px 2px 0', flexWrap: 'wrap', gap: 6 }}>
+            <span className="muted small">Still to do</span>
+            {todo.map((p) => (
+              <PisteName key={p.id} id={p.id} size="sm" />
+            ))}
           </div>
         )}
       </Section>

@@ -92,3 +92,32 @@ describe('pistes alongside a lift', () => {
     expect(day.runs.length).toBe(laps);
   });
 });
+
+describe('race timer', () => {
+  it('times a full top-to-bottom run within 3%', async () => {
+    const { liftById, pisteById } = await import('../../data/resort');
+    const { pathLength, pointAlong } = await import('../geo');
+    const { noisyFix, rng, bearing } = await import('./sim');
+    const { pisteLength } = await import('./analyze');
+    const lift = liftById.get('steinermandl')!;
+    const piste = pisteById.get('mittelhang')!;
+    const r = rng(4);
+    const rec = new Recorder();
+    const pts: TrackPoint[] = [];
+    let t = Date.UTC(2026, 0, 10, 9);
+    let prev: number[] | null = null;
+    const push = (p: number[], speed: number, activity: SimState['activity']) => {
+      const heading = prev ? bearing(prev, p) : 0;
+      prev = p;
+      const q = rec.push(noisyFix({ lat: p[0], lng: p[1], alt: p[2], speed, heading, activity, where: '' }, (t += 1000), r));
+      if (q) pts.push(q);
+    };
+    for (let d = 0; d < pathLength(lift.path); d += 4.6) push(pointAlong(lift.path, d), 4.6, 'lift');
+    for (let d = 0; d < pathLength(piste.path); d += 10) push(pointAlong(piste.path, d), 10, 'ski');
+    const day = analyzeDay('x', pts);
+    const expected = (pisteLength('mittelhang') * 0.76) / 10 * 1000;
+    const got = day.bestTimeByPiste['mittelhang']?.ms;
+    expect(got).toBeDefined();
+    expect(Math.abs(got! - expected) / expected).toBeLessThan(0.03);
+  });
+});

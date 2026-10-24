@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { difficultyColor, pisteById, liftById } from '../data/resort';
+import { difficultyColor, difficultyName, pisteById, liftById } from '../data/resort';
 import { useStore } from '../lib/store';
 import { Icon, IconBack, type IconName } from './icons';
 
@@ -32,15 +32,13 @@ export function Stat({ label, value, unit, hero, icon }: { label: string; value:
   );
 }
 
-export function PisteName({ id }: { id: string }) {
+/** A piste as the crew knows it: its colour and number, like on the piste map. */
+export function PisteName({ id, size }: { id: string; size?: 'sm' | 'lg' }) {
   const p = pisteById.get(id);
   if (!p) return <span>{liftById.get(id)?.name ?? 'Off piste'}</span>;
   return (
-    <span className="flex" style={{ gap: 8 }}>
-      <i className="diff" style={{ background: difficultyColor[p.difficulty] }} />
-      <span>
-        <span className="muted num">{p.number}</span> {p.name}
-      </span>
+    <span className={`piste-badge ${p.difficulty} ${size ?? ''}`} style={{ background: difficultyColor[p.difficulty] }} aria-label={`${difficultyName[p.difficulty]} ${p.label}`} title={`${difficultyName[p.difficulty]} ${p.label}`}>
+      {p.label}
     </span>
   );
 }

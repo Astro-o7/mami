@@ -4,8 +4,12 @@ import { useSyncExternalStore } from 'react';
 import type { Backend, LiveLocation, Meetup, Member, MemberStats } from './backend/types';
 import type { Activity, DaySummary, TrackPoint } from './tracker/types';
 
+export type MapStyle = 'snow' | 'topo' | 'satellite';
+
 export interface Settings {
+  mapStyle: MapStyle;
   shareLocation: boolean;
+  autoTrack: boolean;
   autoStop: string; // "HH:MM" or ""
   keepAwake: boolean;
   notifications: boolean;
@@ -25,6 +29,8 @@ export interface State {
   me: Member | null;
   tracking: boolean;
   demo?: boolean;
+  /** auto mode, waiting for the first lift ride before recording */
+  standby?: boolean;
   trackingSince?: number;
   live?: TrackPoint;
   gpsError?: string;
@@ -39,6 +45,8 @@ export interface State {
   flags: Record<string, number>;
   unlocked: Record<string, number>; // achievement id → unlocked at
   toasts: Toast[];
+  /** full-screen story pages */
+  overlay?: { kind: 'recap'; date: string } | { kind: 'wrapped' };
 }
 
 const SETTINGS_KEY = 'mami.settings';
@@ -68,7 +76,7 @@ let state: State = {
   locations: [],
   stats: [],
   meetups: [],
-  settings: loadJSON<Settings>(SETTINGS_KEY, { shareLocation: true, autoStop: '17:30', keepAwake: false, notifications: false }),
+  settings: loadJSON<Settings>(SETTINGS_KEY, { mapStyle: 'snow', shareLocation: true, autoTrack: true, autoStop: '16:15', keepAwake: false, notifications: false }),
   flags: loadJSON<Record<string, number>>('mami.flags', {}),
   unlocked: loadJSON<Record<string, number>>('mami.unlocked', {}),
   toasts: []

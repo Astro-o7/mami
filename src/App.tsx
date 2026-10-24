@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { LogoMark, Wordmark } from './brand/Logo';
 import { IconGauge, IconMap, IconUser, IconUsers } from './components/icons';
 import { Toasts } from './components/ui';
-import { useStore } from './lib/store';
+import { store, useStore } from './lib/store';
 import { ls } from './lib/safeStorage';
 import { DayDetail } from './screens/DayDetail';
 import { Group } from './screens/Group';
@@ -10,6 +10,8 @@ import { Login } from './screens/Login';
 import { MapScreen } from './screens/MapScreen';
 import { Me } from './screens/Me';
 import { Track } from './screens/Track';
+import { Recap } from './screens/Recap';
+import { Wrapped } from './screens/Wrapped';
 
 type Tab = 'ski' | 'map' | 'crew' | 'me';
 const TABS: { id: Tab; label: string; Icon: typeof IconGauge }[] = [
@@ -29,6 +31,7 @@ export function App() {
   const me = useStore((s) => s.me);
   const tracking = useStore((s) => s.tracking);
   const meetups = useStore((s) => s.meetups);
+  const overlay = useStore((s) => s.overlay);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [day, setDay] = useState<string | null>(null);
   const [seen, setSeen] = useState(() => Number(ls.get('mami.seenMeetups') || 0));
@@ -85,7 +88,9 @@ export function App() {
           </button>
         ))}
       </nav>
+      {overlay?.kind === 'recap' && <Recap date={overlay.date} onBack={() => store.set({ overlay: undefined })} openDay={setDay} />}
       {day && <DayDetail date={day} onBack={() => setDay(null)} />}
+      {overlay?.kind === 'wrapped' && <Wrapped onClose={() => store.set({ overlay: undefined })} />}
       <Toasts />
     </div>
   );

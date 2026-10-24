@@ -90,3 +90,9 @@ export function fmtDuration(ms: number): string {
 export function fmtTime(t: number): string {
   return new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
+
+/** Race time, e.g. 1:42.3 */
+export function fmtRace(ms: number): string {
+  const s = ms / 1000;
+  return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+}

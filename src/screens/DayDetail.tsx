@@ -4,7 +4,7 @@ import { SpeedChart } from '../components/SpeedChart';
 import { Icon } from '../components/icons';
 import { Page, PisteName, Stat } from '../components/ui';
 import { liftById } from '../data/resort';
-import { fmtDuration, fmtKm, fmtTime } from '../lib/geo';
+import { fmtDuration, fmtKm, fmtRace, fmtTime } from '../lib/geo';
 import { loadPoints } from '../lib/services';
 import { useStore } from '../lib/store';
 import type { DaySummary, TrackPoint } from '../lib/tracker/types';
@@ -120,9 +120,10 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
                     {fmtTime(e.t)}
                   </div>
                   <div style={{ flex: 1, minWidth: 0, fontWeight: 700 }}>{e.piste ? <PisteName id={e.piste} /> : 'Freeride'}</div>
-                  <div className="num" style={{ fontWeight: 800 }}>
+                  {e.time != null && <span className="muted num" style={{ fontSize: 14 }}>{fmtRace(e.time)}</span>}
+                  <div className="value-cell">
                     {Math.round(e.speed * 3.6)}
-                    <span className="muted small"> km/h</span>
+                    <small>km/h</small>
                   </div>
                 </button>
               ) : (
@@ -143,10 +144,10 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
   );
 }
 
-type TL = { kind: 'run'; t: number; idx: number; piste?: string; speed: number } | { kind: 'lift'; t: number; name: string };
+type TL = { kind: 'run'; t: number; idx: number; piste?: string; speed: number; time?: number } | { kind: 'lift'; t: number; name: string };
 function timeline(day: DaySummary): TL[] {
   const out: TL[] = [
-    ...day.runs.map((r, idx) => ({ kind: 'run' as const, t: r.start, idx, piste: r.primary, speed: r.maxSpeed })),
+    ...day.runs.map((r, idx) => ({ kind: 'run' as const, t: r.start, idx, piste: r.primary, speed: r.maxSpeed, time: r.primary ? r.timeByPiste?.[r.primary] : undefined })),
     ...day.lifts.map((l) => ({ kind: 'lift' as const, t: l.start, name: liftById.get(l.liftId)?.name ?? 'Lift' }))
   ];
   return out.sort((a, b) => a.t - b.t);

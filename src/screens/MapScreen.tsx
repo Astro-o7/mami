@@ -1,12 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import type L from 'leaflet';
-import { MapView, ONLINE_TILES, type BaseLayer } from '../components/MapView';
+import { MAP_STYLES, MapView, tileUrl } from '../components/MapView';
 import { MeetupForm, SosModal } from '../components/MeetupForm';
 import { Icon } from '../components/icons';
 import { Avatar } from '../components/ui';
 import { resort } from '../data/resort';
 import { haversine } from '../lib/geo';
-import { useStore } from '../lib/store';
+import { store, useStore } from '../lib/store';
 
 export function MapScreen() {
   const me = useStore((s) => s.me)!;
@@ -15,7 +15,8 @@ export function MapScreen() {
   const live = useStore((s) => s.live);
   const myActivity = useStore((s) => s.activity);
   const share = useStore((s) => s.settings.shareLocation);
-  const [base, setBase] = useState<BaseLayer>('terrain');
+  const mapStyle = useStore((s) => s.settings.mapStyle) ?? 'snow';
+  const [layersOpen, setLayersOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const [pick, setPick] = useState<[number, number] | null>(null);
   const [form, setForm] = useState(false);
@@ -36,7 +37,6 @@ export function MapScreen() {
   return (
     <div className="screen full">
       <MapView
-        base={base}
         members={everyone}
         meUid={me.uid}
         meetups={upcoming}
@@ -74,11 +74,9 @@ export function MapScreen() {
       )}
 
       <div className="map-overlay-right">
-        {ONLINE_TILES && (
-          <button className="icon-btn" aria-label={base === 'terrain' ? 'Show satellite' : 'Show terrain'} onClick={() => setBase((b) => (b === 'terrain' ? 'satellite' : 'terrain'))}>
-            <Icon name="layers" />
-          </button>
-        )}
+        <button className="icon-btn" aria-label="Map style" onClick={() => setLayersOpen((o) => !o)}>
+          <Icon name="layers" />
+        </button>
         <button className="icon-btn" aria-label="Show me" onClick={() => (live ? map.current?.flyTo([live.lat, live.lng], 16) : map.current?.flyToBounds(resort.bounds))}>
           <Icon name="locate" />
         </button>
@@ -86,6 +84,32 @@ export function MapScreen() {
           <Icon name="plus" />
         </button>
       </div>
+
+      {layersOpen && (
+        <div className="layer-picker" role="dialog" aria-label="Map style">
+          <div className="between" style={{ marginBottom: 10 }}>
+            <b>Map style</b>
+            <button aria-label="Close" onClick={() => setLayersOpen(false)}>
+              <Icon name="close" size={18} />
+            </button>
+          </div>
+          <div className="layer-options">
+            {MAP_STYLES.map((m) => (
+              <button
+                key={m.id}
+                className={mapStyle === m.id ? 'on' : ''}
+                onClick={() => {
+                  store.set((s) => ({ settings: { ...s.settings, mapStyle: m.id } }));
+                  setLayersOpen(false);
+                }}
+              >
+                <img src={tileUrl(m.id, 14, 8773, 5771)} alt="" />
+                <span>{m.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="sheet" style={{ padding: '12px 0 12px' }}>
         <div className="between" style={{ padding: '0 16px 10px' }}>

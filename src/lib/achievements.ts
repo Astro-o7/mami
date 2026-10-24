@@ -15,6 +15,7 @@ export interface Achievement {
   day?: (d: DaySummary) => number;
   /** progress from local flags (e.g. hosted a meetup) */
   flag?: string;
+  flagTarget?: number;
 }
 
 const kmh = (ms: number) => ms * 3.6;
@@ -35,7 +36,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'all-lifts', title: 'Lift Collector', desc: `Ride all ${allLifts.length} lifts`, icon: 'lift', group: 'Explorer', lifetime: (s) => ratio(allLifts.filter((id) => (s.liftCounts[id] ?? 0) > 0).length, allLifts.length) },
   { id: 'all-blues', title: 'Blue Crew', desc: `Ski all ${blues.length} blue pistes`, icon: 'mountain', group: 'Explorer', lifetime: (s) => ratio(covered(s, blues), blues.length) },
   { id: 'all-reds', title: 'Seeing Red', desc: `Ski all ${reds.length} red pistes`, icon: 'peak', group: 'Explorer', lifetime: (s) => ratio(covered(s, reds), reds.length) },
-  { id: 'black', title: 'Into the Black', desc: 'Ski the Osthang', icon: 'descent', group: 'Explorer', lifetime: (s) => ratio(covered(s, black), black.length || 1) },
+  { id: 'black', title: 'Into the Black', desc: `Ski black ${resort.pistes.find((p) => p.difficulty === 'black')?.label ?? ''}`, icon: 'descent', group: 'Explorer', lifetime: (s) => ratio(covered(s, black), black.length || 1) },
   { id: 'every-piste', title: 'Zettersfeld Complete', desc: `Ski every piste (${allPistes.length})`, icon: 'trophy', group: 'Explorer', lifetime: (s) => ratio(covered(s, allPistes), allPistes.length) },
   { id: 'anker-5', title: 'Anker Survivor', desc: `Ride the ${lift('schoberkopfl')} 5 times without falling off`, icon: 'flag', group: 'Explorer', lifetime: (s) => ratio(s.liftCounts['schoberkopfl'] ?? 0, 5) },
   { id: 'pannenkoek', title: 'Back to Basics', desc: `Take the ${lift('bidner')} (pizza mandatory)`, icon: 'kids', group: 'Explorer', lifetime: (s) => ratio(s.liftCounts['bidner'] ?? 0, 1) },
@@ -43,6 +44,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'speed-70', title: 'Speed Demon', desc: 'Hit 70 km/h', icon: 'bolt', group: 'Speed', lifetime: (s) => ratio(kmh(s.maxSpeed), 70) },
   { id: 'early-bird', title: 'Early Bird', desc: 'First lift before 9:00', icon: 'sunrise', group: 'Endurance', day: (d) => (d.firstLift && new Date(d.firstLift).getHours() < 9 ? 1 : 0) },
   { id: 'vert-5k', title: 'Vertical Five', desc: '5,000 m down in one day', icon: 'descent', group: 'Endurance', day: (d) => ratio(d.vertical, 5000) },
+  { id: 'challenger', title: 'Challenger', desc: 'Finish 3 daily challenges', icon: 'target', group: 'Social', flag: 'challenges', flagTarget: 3 },
   { id: 'host', title: 'Gatherer', desc: 'Organise a crew meetup', icon: 'megaphone', group: 'Social', flag: 'hosted' }
 ];
 
@@ -52,7 +54,7 @@ export function progressFor(stats: MemberStats, days: DaySummary[], flags: Recor
     let p = 0;
     if (a.lifetime) p = a.lifetime(stats);
     if (a.day) p = Math.max(p, ...days.map((d) => a.day!(d)), 0);
-    if (a.flag) p = a.flag === 'rsvp3' ? ratio(flags.rsvp ?? 0, 3) : ratio(flags[a.flag] ?? 0, 1);
+    if (a.flag) p = a.flag === 'rsvp3' ? ratio(flags.rsvp ?? 0, 3) : ratio(flags[a.flag] ?? 0, a.flagTarget ?? 1);
     out[a.id] = p;
   }
   return out;

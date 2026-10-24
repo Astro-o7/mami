@@ -1,8 +1,10 @@
 import { del, get, ls, set } from './safeStorage';
 import { getBackend } from './backend';
 import { haversine } from './geo';
+import { liftById } from '../data/resort';
 import type { Meetup, MemberStats, Rsvp } from './backend/types';
 import { ACHIEVEMENTS, progressFor } from './achievements';
+import { challengeFor } from './challenges';
 import { bumpFlag, dateKey, store, toast } from './store';
 import { analyzeDay, currentActivity } from './tracker/analyze';
 import { Recorder } from './tracker/recorder';
@@ -11,6 +13,7 @@ import { startFixSource, type FixSource } from './tracker/source';
 import type { DaySummary, RawFix, TrackPoint } from './tracker/types';
 
 const TRACKING_KEY = 'mami.tracking';
+const STOPPED_KEY = 'mami.stoppedOn'; // date the user ended their day by hand
 const ptsKey = (d: string) => `pts:${d}`;
 
 let recorder = new Recorder();
@@ -20,6 +23,8 @@ let lastAnalyze = 0;
 let lastPublish = 0;
 let lastPersist = 0;
 let lastActivity = 0;
+let standbyBuf: TrackPoint[] = [];
+let lastStandbyCheck = 0;
 let lastShared: { lat: number; lng: number; activity: string } | null = null;
 
 // ---------- boot ----------
@@ -45,35 +50,58 @@ export async function boot() {
     void publishStats();
     // resume tracking after a reload or the OS killing the tab
     if (ls.get(TRACKING_KEY) === '1' && !store.get().tracking) void startTracking();
+    else maybeAutoStart();
   });
 
   setInterval(checkSchedule, 30_000);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && store.get().tracking && store.get().settings.keepAwake) void requestWakeLock();
+    if (document.visibilityState !== 'visible') return;
+    if (store.get().tracking && store.get().settings.keepAwake) void requestWakeLock();
+    maybeAutoStart();
   });
 }
 
 // ---------- tracking ----------
 
-export async function startTracking(opts: { demo?: boolean } = {}) {
+/**
+ * Auto mode: during ski hours the app listens to GPS in standby and only starts the day's
+ * recording once it sees you ride your first lift. Stopping by hand pauses it for the day.
+ */
+function maybeAutoStart() {
+  const s = store.get();
+  if (!s.me || s.tracking || !s.settings.autoTrack || ls.get(STOPPED_KEY) === dateKey()) return;
+  const now = new Date();
+  const [h, m] = (s.settings.autoStop || '16:15').split(':').map(Number);
+  const end = new Date(now);
+  end.setHours(h, m, 0, 0);
+  if (now.getHours() >= 7 && now < end) void startTracking({ standby: true });
+}
+
+export async function startTracking(opts: { demo?: boolean; standby?: boolean } = {}) {
   const s = store.get();
   if (s.tracking) return;
   rollDay();
   recorder = new Recorder();
+  standbyBuf = [];
   if (!opts.demo) ls.set(TRACKING_KEY, '1');
-  store.set({ tracking: true, demo: !!opts.demo, trackingSince: Date.now(), gpsError: undefined });
+  store.set({ tracking: true, demo: !!opts.demo, standby: !!opts.standby && !opts.demo, trackingSince: Date.now(), gpsError: undefined });
   source = opts.demo ? demoSource(onPoint) : await startFixSource(onPoint, (msg) => store.set({ gpsError: msg }));
   if (s.settings.keepAwake) void requestWakeLock();
 }
 
-export async function stopTracking(reason?: string) {
+export async function stopTracking(reason?: string, opts: { manual?: boolean } = {}) {
+  if (opts.manual) ls.set(STOPPED_KEY, dateKey());
+  standbyBuf = [];
   source?.stop();
   source = null;
   ls.remove(TRACKING_KEY);
   await wakeLock?.release().catch(() => {});
   wakeLock = null;
-  store.set({ tracking: false, demo: false, trackingSince: undefined, live: undefined, activity: 'idle' });
+  const wasDemo = store.get().demo;
+  store.set({ tracking: false, demo: false, standby: false, trackingSince: undefined, live: undefined, activity: 'idle' });
   await finalizeToday();
+  const today = store.get().days[store.get().todayKey];
+  if (today?.runs.length && !wasDemo) store.set({ overlay: { kind: 'recap', date: today.date } });
   await store.get().backend?.publishLocation(null);
   if (reason) toast('moon', 'Tracking stopped', reason);
 }
@@ -83,9 +111,13 @@ function onPoint(fix: Parameters<Recorder['push']>[0]) {
   const p = recorder.push(fix);
   if (!p) return;
   const s = store.get();
+  const now = Date.now();
+  if (s.standby) {
+    onStandbyPoint(p, now);
+    return;
+  }
   const todayPoints = s.todayPoints;
   todayPoints.push(p); // mutated in place; we publish a new state object below
-  const now = Date.now();
   const patch: Partial<typeof s> = { live: p, gpsError: undefined, todayPoints };
   if (now - lastActivity > 4000) {
     patch.activity = currentActivity(todayPoints);
@@ -98,6 +130,7 @@ function onPoint(fix: Parameters<Recorder['push']>[0]) {
     const day = analyzeDay(s.todayKey, todayPoints);
     if (s.demo || s.days[s.todayKey]?.simulated) day.simulated = true;
     store.set((st) => ({ days: { ...st.days, [st.todayKey]: day } }));
+    checkChallenge(day);
     void checkAchievements();
   }
   if (now - lastPersist > 20_000) {
@@ -116,6 +149,33 @@ function onPoint(fix: Parameters<Recorder['push']>[0]) {
     }
   }
   if (now - lastStatsPublish > 5 * 60_000) void publishStats();
+}
+
+function checkChallenge(day: DaySummary) {
+  const c = challengeFor(day.date);
+  const key = `mami.challenge.${day.date}`;
+  if (day.simulated || ls.get(key) || c.progress(day).p < 1) return;
+  ls.set(key, '1');
+  bumpFlag('challenges');
+  toast('trophy', `Challenge done: ${c.title}`, c.desc, 7000, 'gold');
+  navigator.vibrate?.([80, 40, 80, 40, 160]);
+  void publishStats();
+}
+
+/** Standby: keep the last 20 minutes and start the day once a lift ride shows up in them. */
+function onStandbyPoint(p: TrackPoint, now: number) {
+  standbyBuf.push(p);
+  while (standbyBuf.length && p.t - standbyBuf[0].t > 20 * 60_000) standbyBuf.shift();
+  store.set({ live: p, gpsError: undefined });
+  if (now - lastStandbyCheck < 10_000) return;
+  lastStandbyCheck = now;
+  const ride = analyzeDay('', standbyBuf).lifts.find((l) => l.liftId !== 'unknown' || l.gain > 80);
+  if (!ride) return;
+  const s = store.get();
+  s.todayPoints.push(...standbyBuf.slice(Math.max(0, ride.i0 - 5)));
+  standbyBuf = [];
+  store.set({ standby: false, trackingSince: ride.start, todayPoints: s.todayPoints });
+  toast('lift', 'Ski day started', `First lift: ${liftById.get(ride.liftId)?.name ?? 'a lift'}. Have fun!`);
 }
 
 /** Date changed while the app was open: close yesterday out. */
@@ -234,6 +294,7 @@ export function lifetime(): MemberStats {
     pisteCounts: {},
     liftCounts: {},
     bestByPiste: {},
+    bestTimeByPiste: {},
     achievements: Object.keys(s.unlocked),
     updatedAt: Date.now()
   };
@@ -250,9 +311,21 @@ export function lifetime(): MemberStats {
     for (const [k, v] of Object.entries(d.pisteCounts)) out.pisteCounts[k] = (out.pisteCounts[k] ?? 0) + v;
     for (const [k, v] of Object.entries(d.liftCounts)) out.liftCounts[k] = (out.liftCounts[k] ?? 0) + v;
     for (const [k, v] of Object.entries(d.bestByPiste)) if (v.speed > (out.bestByPiste[k]?.speed ?? 0)) out.bestByPiste[k] = v;
+    for (const [k, v] of Object.entries(d.bestTimeByPiste ?? {})) if (v.ms < (out.bestTimeByPiste![k]?.ms ?? Infinity)) out.bestTimeByPiste![k] = v;
   }
   const today = s.days[s.todayKey];
-  if (today) out.today = { date: today.date, skiDistance: today.skiDistance, vertical: today.vertical, maxSpeed: today.maxSpeed, runs: today.runs.length };
+  if (today)
+    out.today = {
+      date: today.date,
+      skiDistance: today.skiDistance,
+      vertical: today.vertical,
+      maxSpeed: today.maxSpeed,
+      runs: today.runs.length,
+      firstLift: today.firstLift,
+      lastRun: today.lastRun,
+      liftCounts: today.liftCounts,
+      challengeDone: challengeFor(today.date).progress(today).p >= 1
+    };
   return out;
 }
 

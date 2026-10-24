@@ -1,24 +1,22 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { difficultyColor, resort } from '../data/resort';
+import { difficultyColor, difficultyName, resort } from '../data/resort';
 import type { LiveLocation, Meetup } from '../lib/backend/types';
 import type { TrackPoint } from '../lib/tracker/types';
+import { useStore, type MapStyle } from '../lib/store';
 import { iconHtml, type IconName } from './icons';
 
-/** Embedded builds can't load third-party tiles; they rely on the bundled terrain tiles only. */
-export const ONLINE_TILES = import.meta.env.VITE_EMBED !== '1';
-
-export type BaseLayer = 'terrain' | 'satellite';
-
-// Terrain tiles for Zettersfeld ship with the app (public/tiles, fetched by the map-data workflow),
-// so the map works offline on the mountain. Satellite needs a connection.
-const LOCAL_TILES = {
-  url: `${import.meta.env.BASE_URL}tiles/{z}/{x}/{y}.png`,
-  bounds: L.latLngBounds([46.832, 12.73], [46.892, 12.812]),
-  maxNativeZoom: import.meta.env.VITE_EMBED === '1' ? 15 : 16
-};
-const SATELLITE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+// Background tiles for Zettersfeld ship with the app (public/tiles/<style>, fetched by the
+// map-data workflow), so every style works offline on the mountain.
+export const MAP_STYLES: { id: MapStyle; label: string; ext: string; attribution: string }[] = [
+  { id: 'snow', label: 'Snow', ext: 'jpg', attribution: 'Relief © Esri' },
+  { id: 'topo', label: 'Terrain', ext: 'png', attribution: '© OpenStreetMap contributors, SRTM · © OpenTopoMap (CC-BY-SA)' },
+  { id: 'satellite', label: 'Satellite', ext: 'jpg', attribution: 'Imagery © Esri' }
+];
+const TILE_BOUNDS = L.latLngBounds([46.832, 12.73], [46.892, 12.812]);
+const MAX_NATIVE = import.meta.env.VITE_EMBED === '1' ? 15 : 16;
+export const tileUrl = (style: MapStyle, z: number, x: number, y: number) => `${import.meta.env.BASE_URL}tiles/${style}/${z}/${x}/${y}.${MAP_STYLES.find((m) => m.id === style)!.ext}`;
 /** Below this zoom the map stays calm: no piste numbers or lift names. */
 const LABEL_ZOOM = 15;
 
@@ -43,7 +41,6 @@ export function speedColor(ms: number) {
 }
 
 export interface MapViewProps {
-  base?: BaseLayer;
   /** colour only these pistes; the rest turn grey (the "pistes done" view) */
   pistesDone?: Set<string>;
   track?: TrackPoint[];
@@ -61,6 +58,7 @@ export interface MapViewProps {
 }
 
 export function MapView(props: MapViewProps) {
+  const mapStyle = useStore((s) => s.settings.mapStyle) ?? 'snow';
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layers = useRef<Record<string, L.LayerGroup | L.TileLayer>>({});
@@ -94,10 +92,10 @@ export function MapView(props: MapViewProps) {
       const casing = L.polyline(ll, { pane: 'pistes', color: '#fff', weight: 6, opacity: 0.45 }).addTo(pistes);
       const line = L.polyline(ll, { pane: 'pistes', color: difficultyColor[p.difficulty], weight: 3.5, opacity: 0.95, dashArray: p.difficulty === 'route' ? '8 6' : undefined }).addTo(pistes);
       pisteLines.current.push([casing, 0.45, p.id, 'casing'], [line, 0.95, p.id, 'line']);
-      const popup = `<b>${p.number} · ${p.name}</b><br><span class="sub">${p.difficulty === 'route' ? 'Ski route' : `${p.difficulty[0].toUpperCase()}${p.difficulty.slice(1)} piste`}</span>`;
+      const popup = `<b>${difficultyName[p.difficulty]} ${p.label}</b>`;
       line.bindPopup(popup);
       const mid = ll[Math.floor(ll.length / 2)];
-      L.marker(mid, { icon: L.divIcon({ className: '', html: `<div class="piste-no" style="background:${difficultyColor[p.difficulty]}">${p.number}</div>`, iconSize: [20, 20] }), pane: 'labels' })
+      L.marker(mid, { icon: L.divIcon({ className: '', html: `<div class="piste-no" style="background:${difficultyColor[p.difficulty]}">${p.label}</div>`, iconSize: [20, 20] }), pane: 'labels' })
         .bindPopup(popup)
         .addTo(labels);
     }
@@ -134,16 +132,21 @@ export function MapView(props: MapViewProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // base layer
+  // background style (shared setting across all maps)
   useEffect(() => {
     const m = map.current!;
     layers.current.base && m.removeLayer(layers.current.base);
-    const satellite = props.base === 'satellite' && ONLINE_TILES;
-    layers.current.base = satellite
-      ? L.tileLayer(SATELLITE, { attribution: 'Imagery © Esri', maxZoom: 18 })
-      : L.tileLayer(LOCAL_TILES.url, { attribution: '© OpenStreetMap contributors, SRTM · © OpenTopoMap (CC-BY-SA)', minNativeZoom: 12, maxNativeZoom: LOCAL_TILES.maxNativeZoom, maxZoom: 18, bounds: LOCAL_TILES.bounds });
+    const st = MAP_STYLES.find((x) => x.id === mapStyle) ?? MAP_STYLES[0];
+    layers.current.base = L.tileLayer(`${import.meta.env.BASE_URL}tiles/${st.id}/{z}/{x}/{y}.${st.ext}`, {
+      attribution: st.attribution,
+      minNativeZoom: 12,
+      maxNativeZoom: MAX_NATIVE,
+      maxZoom: 18,
+      bounds: TILE_BOUNDS,
+      className: `tiles-${st.id}`
+    });
     layers.current.base.addTo(m).bringToBack();
-  }, [props.base]);
+  }, [mapStyle]);
 
   // "pistes done": skied ones in colour, the rest grey
   useEffect(() => {

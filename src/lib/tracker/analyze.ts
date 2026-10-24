@@ -1,8 +1,17 @@
-import { haversine } from '../geo';
-import { liftById, pisteById } from '../../data/resort';
+import { haversine, projectOnPath } from '../geo';
+import { liftById, pisteById, resort } from '../../data/resort';
 import type { Activity, DaySummary, LiftRide, Run, Segment, TrackPoint } from './types';
 
 const MOVING = 0.8; // m/s
+
+const lengths = new Map<string, number>();
+export function pisteLength(id: string) {
+  if (!lengths.has(id)) {
+    const piste = pisteById.get(id);
+    lengths.set(id, piste ? piste.path.reduce((acc, q, k) => (k ? acc + haversine(piste.path[k - 1][0], piste.path[k - 1][1], q[0], q[1]) : 0), 0) : 1);
+  }
+  return lengths.get(id)!;
+}
 const MAX_GAP = 90_000; // don't bridge distance over gaps longer than this
 const MAX_SPEED_ACC = 20; // only trust max speed from good fixes
 
@@ -21,6 +30,37 @@ function dist(pts: TrackPoint[], i0: number, i1: number) {
     d += haversine(pts[i - 1].lat, pts[i - 1].lng, pts[i].lat, pts[i].lng);
   }
   return d;
+}
+
+/**
+ * Race timer: time from the top 12% of a piste to its bottom 12% without leaving it.
+ * Checks every piste, because pistes share starts and finishes and the nearest-piste tag
+ * can't tell which one you're on there.
+ */
+function raceTimes(pts: TrackPoint[], i0: number, i1: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const piste of resort.pistes) {
+    const len = pisteLength(piste.id);
+    let started: number | null = null;
+    let off = 0;
+    for (let i = i0; i <= i1; i++) {
+      const p = pts[i];
+      const pr = projectOnPath(p.lat, p.lng, piste.path);
+      if (pr.dist > 40) {
+        if (++off > 5) started = null; // left the piste
+        continue;
+      }
+      off = 0;
+      if (pr.along <= len * 0.12) started = p.t;
+      else if (pr.along >= len * 0.88 && started != null) {
+        const ms = p.t - started;
+        // sanity: faster than 130 km/h average is a glitch, slower than 30 min isn't a race
+        if (ms > (len * 0.76 * 3600) / 130 && ms < 30 * 60_000 && ms < (out[piste.id] ?? Infinity)) out[piste.id] = ms;
+        started = null;
+      }
+    }
+  }
+  return out;
 }
 
 /** Find lift rides: stretches near one lift line that make real progress up it. */
@@ -127,7 +167,8 @@ export function analyzeDay(date: string, pts: TrackPoint[]): DaySummary {
     segments: [],
     pisteCounts: {},
     liftCounts: {},
-    bestByPiste: {}
+    bestByPiste: {},
+    bestTimeByPiste: {}
   };
   if (pts.length < 2) return sum;
 
@@ -206,11 +247,10 @@ export function analyzeDay(date: string, pts: TrackPoint[]): DaySummary {
       }
     }
     if (drop < 25 && d < 250) continue; // just shuffling around
+    const timeByPiste = raceTimes(pts, i0, i1);
     const covered = Object.keys(pisteRange).filter((id) => {
-      const piste = pisteById.get(id);
-      if (!piste) return false;
-      const len = piste.path.reduce((acc, q, k) => (k ? acc + haversine(piste.path[k - 1][0], piste.path[k - 1][1], q[0], q[1]) : 0), 0);
-      return pisteRange[id][1] - pisteRange[id][0] >= len * 0.5;
+      if (!pisteById.has(id)) return false;
+      return pisteRange[id][1] - pisteRange[id][0] >= pisteLength(id) * 0.5;
     });
     const primary = Object.entries(pisteHits).sort((x, y) => y[1] - x[1])[0]?.[0];
     const run: Run = {
@@ -224,6 +264,7 @@ export function analyzeDay(date: string, pts: TrackPoint[]): DaySummary {
       primary,
       pistes: covered.length ? covered : primary ? [primary] : [],
       bestByPiste: best,
+      timeByPiste,
       i0,
       i1
     };
@@ -238,6 +279,9 @@ export function analyzeDay(date: string, pts: TrackPoint[]): DaySummary {
       sum.maxAt = run.maxAt;
     }
     for (const id of run.pistes) sum.pisteCounts[id] = (sum.pisteCounts[id] ?? 0) + 1;
+    for (const [id, ms] of Object.entries(timeByPiste)) {
+      if (ms < (sum.bestTimeByPiste[id]?.ms ?? Infinity)) sum.bestTimeByPiste[id] = { ms, t: run.start };
+    }
     for (const [id, v] of Object.entries(best)) {
       if (v > (sum.bestByPiste[id]?.speed ?? 0)) sum.bestByPiste[id] = { speed: v, t: run.start };
     }

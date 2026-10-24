@@ -1,6 +1,7 @@
 import { resort } from '../../data/resort';
 import { rng, skier, type SimState } from '../tracker/sim';
 import { ACHIEVEMENTS } from '../achievements';
+import { pisteLength } from '../tracker/analyze';
 import { dateKey } from '../store';
 import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type Member, type MemberStats } from './types';
 
@@ -36,6 +37,7 @@ function fakeStats(i: number, name: string, color: string): MemberStats {
   const days = 1 + Math.floor(r() * 3);
   const pisteCounts: Record<string, number> = {};
   const bestByPiste: Record<string, { speed: number; t: number }> = {};
+  const bestTimeByPiste: Record<string, { ms: number; t: number }> = {};
   let runs = 0;
   for (const p of resort.pistes) {
     if (p.difficulty === 'black' && skill < 0.9) continue;
@@ -45,6 +47,7 @@ function fakeStats(i: number, name: string, color: string): MemberStats {
     runs += n;
     const base = { blue: 10, red: 12.5, black: 14, route: 11 }[p.difficulty];
     bestByPiste[p.id] = { speed: base * skill * (0.9 + r() * 0.35), t: Date.now() - Math.floor(r() * days * 86400_000) };
+    bestTimeByPiste[p.id] = { ms: Math.round(((pisteLength(p.id) * 0.76) / (bestByPiste[p.id].speed * 0.5)) * 1000), t: bestByPiste[p.id].t };
   }
   const liftCounts: Record<string, number> = {};
   for (const l of resort.lifts) liftCounts[l.id] = Math.floor((runs / resort.lifts.length) * (0.5 + r()));
@@ -65,8 +68,19 @@ function fakeStats(i: number, name: string, color: string): MemberStats {
     pisteCounts,
     liftCounts,
     bestByPiste,
+    bestTimeByPiste,
     achievements: [],
-    today: { date: dateKey(), skiDistance: skiDistance / days, vertical: vertical / days, maxSpeed: maxSpeed * 0.95, runs: Math.round(runs / days) },
+    today: {
+      date: dateKey(),
+      skiDistance: skiDistance / days,
+      vertical: vertical / days,
+      maxSpeed: maxSpeed * 0.95,
+      runs: Math.round(runs / days),
+      firstLift: new Date().setHours(8, 40 + Math.floor(r() * 70), 0, 0),
+      lastRun: new Date().setHours(15, 20 + Math.floor(r() * 55), 0, 0),
+      liftCounts: Object.fromEntries(Object.entries(liftCounts).map(([k, v]) => [k, Math.round(v / days)])),
+      challengeDone: r() < 0.4
+    },
     updatedAt: Date.now()
   };
   s.achievements = ACHIEVEMENTS.filter((a) => a.lifetime && a.lifetime(s) >= 1).map((a) => a.id);

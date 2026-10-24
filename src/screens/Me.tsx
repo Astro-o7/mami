@@ -41,6 +41,17 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
         </button>
       </div>
 
+      {Object.values(days).some((d) => d.runs.length) && (
+        <button className="wrapped-card" onClick={() => store.set({ overlay: { kind: 'wrapped' } })}>
+          <Icon name="sparkle" size={22} />
+          <span style={{ flex: 1, textAlign: 'left' }}>
+            <b>Your holiday Wrapped</b>
+            <span>Your trip as a story, so far</span>
+          </span>
+          <Icon name="chevron" size={18} />
+        </button>
+      )}
+
       <MyTrip openDay={openDay} />
 
       <Section title="Achievements" action={<span className="muted small num">{count} / {ACHIEVEMENTS.length}</span>}>
@@ -70,8 +81,15 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
           </div>
           <div className="row">
             <div className="grow">
-              <div className="title">Auto-stop tracking</div>
-              <div className="sub">Ends your ski day so your battery survives après-ski</div>
+              <div className="title">Start on my first lift</div>
+              <div className="sub">During ski hours Mami waits in the background and starts recording when you ride your first lift</div>
+            </div>
+            <Switch checked={settings.autoTrack} onChange={(v) => set({ autoTrack: v })} />
+          </div>
+          <div className="row">
+            <div className="grow">
+              <div className="title">Stop tracking at</div>
+              <div className="sub">Our hotel is on the mountain, so the day ends here</div>
             </div>
             <input className="input" type="time" value={settings.autoStop} onChange={(e) => set({ autoStop: e.target.value })} style={{ width: 118, height: 40 }} />
           </div>

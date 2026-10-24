@@ -12,6 +12,8 @@ export type LatLngAlt = [number, number, number];
 export interface Piste {
   id: string;
   number: number;
+  /** what the piste map shows, e.g. "2a" */
+  label?: string;
   name: string;
   difficulty: Difficulty;
   path: LatLngAlt[]; // top → bottom
@@ -138,17 +140,22 @@ function fillAltitudes(r: Resort): Resort {
 const NICKNAMES: Record<string, string> = {
   zettersfeldbahn: 'Gondola',
   steinermandl: 'Peppo lift',
-  wartschenbrunn: 'Biedner lift',
+  wartschenbrunn: 'Bidner lift',
   faschingalm: 'Fasching lift',
   schoberkopfl: 'Anker lift',
   bidner: 'Pannenkoeken lift'
 };
+/** Piste numbers as on the official piste map, where OSM differs. */
+const PISTE_LABELS: Record<string, string> = { 'osthang-umfahrung': '2a' };
 // Only the huts and tops people actually meet at; OSM also has peaks well off the pistes.
 const HIDDEN_POIS = new Set(['goiselemandl']);
 
 function withGroupNames(r: Resort): Resort {
   return {
     ...r,
+    pistes: r.pistes
+      .map((p) => ({ ...p, label: PISTE_LABELS[p.id] ?? String(p.number) }))
+      .sort((a, b) => parseInt(a.label) - parseInt(b.label) || a.label.localeCompare(b.label)),
     lifts: r.lifts.map((l) => (NICKNAMES[l.id] ? { ...l, official: l.name, name: NICKNAMES[l.id] } : l)),
     pois: r.pois.filter((p) => !HIDDEN_POIS.has(p.id))
   };
@@ -166,3 +173,6 @@ export const difficultyColor: Record<Difficulty, string> = {
 
 export const pisteById = new Map(resort.pistes.map((p) => [p.id, p]));
 export const liftById = new Map(resort.lifts.map((l) => [l.id, l]));
+
+export const pisteLabel = (id: string) => pisteById.get(id)?.label ?? '?';
+export const difficultyName: Record<Difficulty, string> = { blue: 'Blue', red: 'Red', black: 'Black', route: 'Ski route' };

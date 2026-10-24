@@ -36,6 +36,8 @@ export interface Run {
   primary?: string; // piste with most points
   pistes: string[]; // pistes covered for ≥ half their length
   bestByPiste: Record<string, number>;
+  /** top-to-bottom race time per piste in this run, ms */
+  timeByPiste: Record<string, number>;
   i0: number;
   i1: number;
 }
@@ -74,6 +76,7 @@ export interface DaySummary {
   pisteCounts: Record<string, number>;
   liftCounts: Record<string, number>;
   bestByPiste: Record<string, { speed: number; t: number }>;
+  bestTimeByPiste: Record<string, { ms: number; t: number }>;
   firstLift?: number;
   lastRun?: number;
   simulated?: boolean;

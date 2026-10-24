@@ -112,7 +112,7 @@ function* glide(from: readonly number[], to: readonly number[]): Generator<SimSt
   }
 }
 
-function bearing(a: readonly number[], b: readonly number[]) {
+export function bearing(a: readonly number[], b: readonly number[]) {
   const y = Math.sin(((b[1] - a[1]) * Math.PI) / 180) * Math.cos((b[0] * Math.PI) / 180);
   const x =
     Math.cos((a[0] * Math.PI) / 180) * Math.sin((b[0] * Math.PI) / 180) -
