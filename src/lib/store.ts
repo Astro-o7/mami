@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import type { Backend, LiveLocation, Meetup, Member, MemberStats } from './backend/types';
 import type { Activity, DaySummary, TrackPoint } from './tracker/types';
 
-export type MapStyle = 'snow' | 'topo' | 'satellite';
+export type MapStyle = 'mami' | 'snow' | 'topo' | 'satellite';
 
 export interface Settings {
   lang: 'nl' | 'en';
@@ -77,7 +77,7 @@ let state: State = {
   locations: [],
   stats: [],
   meetups: [],
-  settings: loadJSON<Settings>(SETTINGS_KEY, { lang: navigator.language?.toLowerCase().startsWith('en') ? 'en' : 'nl', mapStyle: 'snow', shareLocation: true, autoTrack: true, autoStop: '16:15', keepAwake: false, notifications: false }),
+  settings: loadJSON<Settings>(SETTINGS_KEY, { lang: navigator.language?.toLowerCase().startsWith('en') ? 'en' : 'nl', mapStyle: 'mami', shareLocation: true, autoTrack: true, autoStop: '16:15', keepAwake: false, notifications: false }),
   flags: loadJSON<Record<string, number>>('mami.flags', {}),
   unlocked: loadJSON<Record<string, number>>('mami.unlocked', {}),
   toasts: []

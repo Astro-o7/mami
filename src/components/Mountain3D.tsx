@@ -1,0 +1,498 @@
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { difficultyColor, resort } from '../data/resort';
+import type { LiveLocation, Meetup } from '../lib/backend/types';
+import { gridHeight, loadDem, toGrid, type Dem } from '../lib/dem';
+import { pathLength, pointAlong, projectOnPath } from '../lib/geo';
+import { t } from '../lib/i18n';
+import { rng } from '../lib/tracker/sim';
+
+// A stylized, low-poly diorama of Zettersfeld built from the real elevation grid.
+// World units are metres; x = east, z = south, y = up (exaggerated).
+
+const EXAG = 1.35;
+const GRID = 140; // terrain resolution (cells per side)
+// the diorama covers the ski area with a margin, not the whole valley
+const CROP = { s: 46.852, n: 46.886, w: 12.758, e: 12.82 };
+const SNOWLINE = 1930;
+
+export interface Mountain3DApi {
+  focus: (lat: number, lng: number) => void;
+  reset: () => void;
+}
+
+export function Mountain3D({ members, meUid, meetups, onReady }: { members: LiveLocation[]; meUid: string; meetups: Meetup[]; onReady?: (api: Mountain3DApi) => void }) {
+  const el = useRef<HTMLDivElement>(null);
+  const dynamic = useRef<THREE.Group | null>(null);
+  const toWorld = useRef<((lat: number, lng: number, lift?: number) => THREE.Vector3) | null>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading');
+
+  useEffect(() => {
+    let disposed = false;
+    let cleanup = () => {};
+    loadDem().then((dem) => {
+      if (disposed) return;
+      if (!dem) return setState('missing');
+      cleanup = build(el.current!, dem, dynamic, toWorld, onReady);
+      setState('ready');
+    });
+    return () => {
+      disposed = true;
+      cleanup();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // crew and meetups change often: rebuild just that group
+  useEffect(() => {
+    const g = dynamic.current;
+    const w = toWorld.current;
+    if (!g || !w) return;
+    for (const c of [...g.children]) {
+      g.remove(c);
+      disposeObject(c);
+    }
+    for (const m of members) {
+      const me = m.uid === meUid;
+      const s = badgeSprite(me ? t('You', 'Jij') : m.name.split(' ')[0], me ? '#7cc4ff' : m.color, me);
+      s.position.copy(w(m.lat, m.lng, 70));
+      g.add(s);
+    }
+    for (const m of meetups) {
+      const s = pinSprite(m.kind === 'sos' ? '#f87171' : '#7cc4ff');
+      s.position.copy(w(m.lat, m.lng, 90));
+      g.add(s);
+    }
+  }, [members, meUid, meetups, state]);
+
+  return (
+    <div className="map" ref={el} style={{ touchAction: 'none' }}>
+      {state === 'loading' && <div className="center muted" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>{t('Building the mountain…', 'De berg wordt gebouwd…')}</div>}
+      {state === 'missing' && <div className="center muted" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 24 }}>{t('The 3D model needs the elevation data. Run the map-data workflow.', 'Het 3D-model heeft hoogtedata nodig. Draai de map-data workflow.')}</div>}
+    </div>
+  );
+}
+
+function build(
+  host: HTMLDivElement,
+  dem: Dem,
+  dynamicRef: React.MutableRefObject<THREE.Group | null>,
+  toWorldRef: React.MutableRefObject<((lat: number, lng: number, lift?: number) => THREE.Vector3) | null>,
+  onReady?: (api: Mountain3DApi) => void
+) {
+  const lat0 = (CROP.s + CROP.n) / 2;
+  const lng0 = (CROP.w + CROP.e) / 2;
+  const mLat = 111_320;
+  const mLng = 111_320 * Math.cos((lat0 * Math.PI) / 180);
+  const height = (lat: number, lng: number) => {
+    const [c, r] = toGrid(dem, lat, lng);
+    return gridHeight(dem, c, r);
+  };
+  const toWorld = (lat: number, lng: number, lift = 0) => new THREE.Vector3((lng - lng0) * mLng, (height(lat, lng) + lift) * EXAG, -(lat - lat0) * mLat);
+  toWorldRef.current = toWorld;
+  const inCrop = (lat: number, lng: number) => lat >= CROP.s && lat <= CROP.n && lng >= CROP.w && lng <= CROP.e;
+
+  // ---- renderer, scene, camera ----
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  host.appendChild(renderer.domElement);
+  renderer.domElement.style.display = 'block';
+
+  const scene = new THREE.Scene();
+  scene.background = skyTexture();
+  scene.fog = new THREE.Fog(0x0d1b3d, 9000, 22000);
+  const camera = new THREE.PerspectiveCamera(38, 1, 20, 40000);
+  scene.add(new THREE.HemisphereLight(0xdce8ff, 0x23365e, 0.75));
+  // low afternoon sun from the west-southwest so ridges and gullies read clearly
+  const sun = new THREE.DirectionalLight(0xffefd6, 2.9);
+  sun.position.set(-6000, 3800, 2500);
+  scene.add(sun);
+
+  // ---- terrain: faceted low-poly mesh coloured per face ----
+  let floor = Infinity;
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const r = rng(7);
+  const verts: THREE.Vector3[][] = [];
+  for (let i = 0; i <= GRID; i++) {
+    const row: THREE.Vector3[] = [];
+    for (let j = 0; j <= GRID; j++) {
+      const lat = CROP.n - ((CROP.n - CROP.s) * i) / GRID;
+      const lng = CROP.w + ((CROP.e - CROP.w) * j) / GRID;
+      const v = toWorld(lat, lng);
+      floor = Math.min(floor, v.y);
+      row.push(v);
+    }
+    verts.push(row);
+  }
+  const base = floor - 260 * EXAG;
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const face = (p: THREE.Vector3, q: THREE.Vector3, s: THREE.Vector3) => {
+    a.subVectors(q, p);
+    b.subVectors(s, p);
+    n.crossVectors(a, b).normalize();
+    const h = (p.y + q.y + s.y) / 3 / EXAG;
+    const steep = 1 - Math.abs(n.y);
+    const jitter = (r() - 0.5) * 0.06;
+    let c: [number, number, number];
+    const snowline = SNOWLINE + (r() - 0.5) * 60;
+    if (h > snowline) c = steep > 0.5 ? [0.56, 0.62, 0.72] : [0.9, 0.93, 0.98];
+    else if (steep > 0.62) c = [0.33, 0.39, 0.48];
+    else if (h > snowline - 120) c = [0.78, 0.85, 0.92]; // patchy snow at the tree line
+    else if (h < 1150) c = [0.23, 0.38, 0.36];
+    else c = [0.19, 0.35, 0.36];
+    for (const v of [p, q, s]) {
+      positions.push(v.x, v.y, v.z);
+      colors.push(c[0] + jitter, c[1] + jitter, c[2] + jitter);
+    }
+  };
+  for (let i = 0; i < GRID; i++)
+    for (let j = 0; j < GRID; j++) {
+      const p00 = verts[i][j];
+      const p01 = verts[i][j + 1];
+      const p10 = verts[i + 1][j];
+      const p11 = verts[i + 1][j + 1];
+      face(p00, p10, p01);
+      face(p01, p10, p11);
+    }
+  const terrainGeo = new THREE.BufferGeometry();
+  terrainGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  terrainGeo.computeVertexNormals();
+  const terrain = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 }));
+  scene.add(terrain);
+
+  // ---- diorama sides: navy layers down to a flat base ----
+  const side: number[] = [];
+  const sideCol: number[] = [];
+  const top = new THREE.Color(0x2a4f96);
+  const bottom = new THREE.Color(0x0a1430);
+  const wall = (edge: THREE.Vector3[]) => {
+    for (let k = 0; k < edge.length - 1; k++) {
+      const p = edge[k];
+      const q = edge[k + 1];
+      const pb = new THREE.Vector3(p.x, base, p.z);
+      const qb = new THREE.Vector3(q.x, base, q.z);
+      for (const [v, c] of [[p, top], [pb, bottom], [q, top], [q, top], [pb, bottom], [qb, bottom]] as [THREE.Vector3, THREE.Color][]) {
+        side.push(v.x, v.y, v.z);
+        sideCol.push(c.r, c.g, c.b);
+      }
+    }
+  };
+  wall(verts[0].slice().reverse());
+  wall(verts[GRID]);
+  wall(verts.map((row) => row[0]));
+  wall(verts.map((row) => row[GRID]).reverse());
+  const sideGeo = new THREE.BufferGeometry();
+  sideGeo.setAttribute('position', new THREE.Float32BufferAttribute(side, 3));
+  sideGeo.setAttribute('color', new THREE.Float32BufferAttribute(sideCol, 3));
+  sideGeo.computeVertexNormals();
+  scene.add(new THREE.Mesh(sideGeo, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1 })));
+
+  // ---- pistes as ribbons draped on the slope ----
+  const statics = new THREE.Group();
+  scene.add(statics);
+  const pistePaths = resort.pistes.map((p) => p.path);
+  for (const p of resort.pistes) {
+    const len = pathLength(p.path);
+    const pts: THREE.Vector3[] = [];
+    for (let d = 0; d <= len; d += 18) {
+      const [lat, lng] = pointAlong(p.path, d);
+      if (inCrop(lat, lng)) pts.push(toWorld(lat, lng, 6));
+    }
+    if (pts.length < 2) continue;
+    const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, p.difficulty === 'route' ? 6 : 9, 5, false);
+    const col = new THREE.Color(difficultyColor[p.difficulty]);
+    statics.add(new THREE.Mesh(tube, new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, roughness: 0.6 })));
+    const mid = pointAlong(p.path, len / 2);
+    if (inCrop(mid[0], mid[1])) {
+      const label = pisteSprite(p.label ?? String(p.number), difficultyColor[p.difficulty]);
+      label.position.copy(toWorld(mid[0], mid[1], 55));
+      statics.add(label);
+    }
+  }
+
+  // ---- lifts: cable, pylons, stations, name ----
+  const cableMat = new THREE.MeshStandardMaterial({ color: 0x10131c, roughness: 0.5 });
+  const pylonMat = new THREE.MeshStandardMaterial({ color: 0x3a4152, roughness: 0.6 });
+  const stationMat = new THREE.MeshStandardMaterial({ color: 0xffe08a, roughness: 0.7 });
+  for (const l of resort.lifts) {
+    const pts = l.path.filter((q) => inCrop(q[0], q[1]));
+    if (pts.length < 2) continue;
+    const len = pathLength(pts);
+    const cable: THREE.Vector3[] = [];
+    for (let d = 0; d <= len; d += 40) {
+      const [lat, lng] = pointAlong(pts, d);
+      cable.push(toWorld(lat, lng, 22));
+    }
+    cable.push(toWorld(pts[pts.length - 1][0], pts[pts.length - 1][1], 22));
+    statics.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cable), cable.length * 2, 3, 4, false), cableMat));
+    for (let d = 120; d < len - 60; d += 140) {
+      const [lat, lng] = pointAlong(pts, d);
+      const g = toWorld(lat, lng);
+      const pylon = new THREE.Mesh(new THREE.CylinderGeometry(3, 4, 22 * EXAG, 5), pylonMat);
+      pylon.position.set(g.x, g.y + (11 * EXAG), g.z);
+      statics.add(pylon);
+    }
+    for (const end of [pts[0], pts[pts.length - 1]]) {
+      const station = new THREE.Mesh(new THREE.BoxGeometry(34, 22, 26), stationMat);
+      station.position.copy(toWorld(end[0], end[1], 11));
+      statics.add(station);
+    }
+    const top = pts[pts.length - 1];
+    const tag = textSprite(l.name.replace(' lift', ''), '#ffe08a', '#1a1406');
+    tag.position.copy(toWorld(top[0], top[1], 80));
+    statics.add(tag);
+  }
+
+  // ---- huts ----
+  const wood = new THREE.MeshStandardMaterial({ color: 0xc98b52, roughness: 0.9 });
+  const roof = new THREE.MeshStandardMaterial({ color: 0x7a3b2e, roughness: 0.8 });
+  for (const poi of resort.pois.filter((p) => p.kind === 'hut' && inCrop(p.pos[0], p.pos[1]))) {
+    const g = toWorld(poi.pos[0], poi.pos[1]);
+    const house = new THREE.Mesh(new THREE.BoxGeometry(30, 20, 24), wood);
+    house.position.set(g.x, g.y + 10, g.z);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(26, 18, 4), roof);
+    cap.position.set(g.x, g.y + 29, g.z);
+    cap.rotation.y = Math.PI / 4;
+    statics.add(house, cap);
+  }
+
+  // ---- forest: instanced pines below the tree line, kept off the pistes ----
+  const tree = new THREE.ConeGeometry(16, 52, 5);
+  tree.translate(0, 26, 0);
+  const treeMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.9 });
+  const MAX_TREES = 2600;
+  const forest = new THREE.InstancedMesh(tree, treeMat, MAX_TREES);
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const tint = new THREE.Color();
+  let count = 0;
+  for (let k = 0; k < MAX_TREES * 4 && count < MAX_TREES; k++) {
+    const lat = CROP.s + r() * (CROP.n - CROP.s);
+    const lng = CROP.w + r() * (CROP.e - CROP.w);
+    const h = height(lat, lng);
+    if (h > SNOWLINE - 40 - r() * 80 || h < 900) continue;
+    const slope = Math.abs(height(lat + 0.0002, lng) - height(lat - 0.0002, lng)) / 44 + Math.abs(height(lat, lng + 0.0003) - height(lat, lng - 0.0003)) / 46;
+    if (slope > 1.1) continue;
+    if (pistePaths.some((path) => projectOnPath(lat, lng, path).dist < 45)) continue;
+    if (resort.lifts.some((l) => projectOnPath(lat, lng, l.path).dist < 25)) continue;
+    const s = 0.7 + r() * 0.7;
+    const v = toWorld(lat, lng);
+    m4.compose(v, q, new THREE.Vector3(s, s * (0.9 + r() * 0.4), s));
+    forest.setMatrixAt(count, m4);
+    forest.setColorAt(count, tint.setRGB(0.1 + r() * 0.05, 0.27 + r() * 0.08, 0.26 + r() * 0.06));
+    count++;
+  }
+  forest.count = count;
+  scene.add(forest);
+
+  // ---- crew and meetups live in their own group ----
+  const dynamic = new THREE.Group();
+  scene.add(dynamic);
+  dynamicRef.current = dynamic;
+
+  // ---- camera & controls ----
+  const centre = toWorld(46.869, 12.789);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.maxPolarAngle = 1.32;
+  controls.minDistance = 700;
+  controls.maxDistance = 11000;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.35;
+  controls.addEventListener('start', () => (controls.autoRotate = false));
+  const home = () => {
+    // far enough to see the whole diorama, block edges and all
+    controls.target.set(centre.x, centre.y - 150, centre.z - 200);
+    camera.position.set(centre.x - 2000, centre.y + 3500, centre.z + 6200);
+  };
+  home();
+
+  // smooth fly-to
+  let anim: { from: THREE.Vector3; to: THREE.Vector3; cFrom: THREE.Vector3; cTo: THREE.Vector3; t0: number } | null = null;
+  const flyTo = (target: THREE.Vector3, dist = 2600) => {
+    controls.autoRotate = false;
+    const dir = camera.position.clone().sub(controls.target).normalize();
+    anim = { from: controls.target.clone(), to: target, cFrom: camera.position.clone(), cTo: target.clone().add(dir.multiplyScalar(dist)), t0: performance.now() };
+  };
+
+  const resize = () => {
+    const w = host.clientWidth || 1;
+    const h = host.clientHeight || 1;
+    renderer.setSize(w, h, false);
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  };
+  const ro = new ResizeObserver(resize);
+  ro.observe(host);
+  resize();
+
+  let raf = 0;
+  const loop = (now: number) => {
+    if (anim) {
+      const k = Math.min(1, (now - anim.t0) / 900);
+      const e = 1 - Math.pow(1 - k, 3);
+      controls.target.lerpVectors(anim.from, anim.to, e);
+      camera.position.lerpVectors(anim.cFrom, anim.cTo, e);
+      if (k >= 1) anim = null;
+    }
+    controls.update();
+    renderer.render(scene, camera);
+    raf = requestAnimationFrame(loop);
+  };
+  raf = requestAnimationFrame(loop);
+
+  onReady?.({
+    focus: (lat, lng) => flyTo(toWorld(lat, lng)),
+    reset: () => {
+      anim = null;
+      home();
+    }
+  });
+
+  return () => {
+    cancelAnimationFrame(raf);
+    ro.disconnect();
+    controls.dispose();
+    scene.traverse(disposeObject);
+    renderer.dispose();
+    renderer.domElement.remove();
+    dynamicRef.current = null;
+    toWorldRef.current = null;
+  };
+}
+
+// ---------- sprites ----------
+
+/** Labels keep the same size on screen at any zoom (sizeAttenuation off); width is a fraction of the view. */
+function canvasSprite(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, screenWidth: number) {
+  const c = document.createElement('canvas');
+  c.width = w * 2;
+  c.height = h * 2;
+  const ctx = c.getContext('2d')!;
+  ctx.scale(2, 2);
+  draw(ctx);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
+  s.scale.set(screenWidth, (screenWidth * h) / w, 1);
+  s.renderOrder = 10;
+  return s;
+}
+
+function pisteSprite(label: string, color: string) {
+  return canvasSprite(64, 44, (ctx) => {
+    ctx.fillStyle = color;
+    roundRect(ctx, 4, 4, 56, 36, 10);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.9)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.font = '700 22px "Barlow Semi Condensed", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 32, 23);
+  }, 0.021);
+}
+
+function textSprite(text: string, bg: string, fg: string) {
+  const w = Math.max(80, text.length * 13 + 24);
+  return canvasSprite(w, 34, (ctx) => {
+    ctx.fillStyle = bg;
+    roundRect(ctx, 2, 2, w - 4, 30, 8);
+    ctx.fill();
+    ctx.fillStyle = fg;
+    ctx.font = '700 17px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, w / 2, 18);
+  }, (w / 34) * 0.012);
+}
+
+function badgeSprite(name: string, color: string, me: boolean) {
+  return canvasSprite(120, 92, (ctx) => {
+    ctx.beginPath();
+    ctx.arc(60, 30, me ? 24 : 20, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#fff';
+    ctx.stroke();
+    ctx.fillStyle = '#06162f';
+    ctx.font = '800 18px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(name.slice(0, 1).toUpperCase(), 60, 31);
+    ctx.font = '700 16px "Plus Jakarta Sans", system-ui, sans-serif';
+    const w = ctx.measureText(name).width + 14;
+    ctx.fillStyle = 'rgba(8,17,42,.9)';
+    roundRect(ctx, 60 - w / 2, 60, w, 24, 6);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.fillText(name, 60, 73);
+  }, 0.05);
+}
+
+function pinSprite(color: string) {
+  return canvasSprite(60, 76, (ctx) => {
+    ctx.beginPath();
+    ctx.arc(30, 28, 22, Math.PI, 0);
+    ctx.lineTo(30, 72);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#fff';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(30, 28, 8, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+  }, 0.028);
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function skyTexture() {
+  const c = document.createElement('canvas');
+  c.width = 2;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, '#050c1e');
+  g.addColorStop(0.55, '#14295c');
+  g.addColorStop(1, '#3a5fa8');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 2, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function disposeObject(o: THREE.Object3D) {
+  const mesh = o as THREE.Mesh;
+  mesh.geometry?.dispose?.();
+  const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
+  for (const m of Array.isArray(mat) ? mat : mat ? [mat] : []) {
+    (m as THREE.SpriteMaterial).map?.dispose();
+    m.dispose();
+  }
+}
+

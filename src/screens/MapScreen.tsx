@@ -1,7 +1,12 @@
-import { useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../lib/i18n';
 import type L from 'leaflet';
 import { MAP_STYLES, MapView, tileUrl } from '../components/MapView';
+import type { Mountain3DApi } from '../components/Mountain3D';
+import { loadDem, renderRelief } from '../lib/dem';
+import { ls } from '../lib/safeStorage';
+
+const Mountain3D = lazy(() => import('../components/Mountain3D').then((m) => ({ default: m.Mountain3D })));
 import { MeetupForm, SosModal } from '../components/MeetupForm';
 import { Icon } from '../components/icons';
 import { Avatar } from '../components/ui';
@@ -18,6 +23,17 @@ export function MapScreen() {
   const share = useStore((s) => s.settings.shareLocation);
   const mapStyle = useStore((s) => s.settings.mapStyle) ?? 'snow';
   const [layersOpen, setLayersOpen] = useState(false);
+  const [view, setViewRaw] = useState<'2d' | '3d'>(() => (ls.get('mami.mapView') === '2d' ? '2d' : '3d'));
+  const setView = (v: '2d' | '3d') => {
+    ls.set('mami.mapView', v);
+    setViewRaw(v);
+  };
+  const mountain = useRef<Mountain3DApi | null>(null);
+  const [relief, setRelief] = useState<string | null>(null);
+  useEffect(() => {
+    if (layersOpen) loadDem().then((d) => d && setRelief(renderRelief(d)));
+  }, [layersOpen]);
+  const focus = (lat: number, lng: number) => (view === '3d' ? mountain.current?.focus(lat, lng) : map.current?.flyTo([lat, lng], 16));
   const [picking, setPicking] = useState(false);
   const [pick, setPick] = useState<[number, number] | null>(null);
   const [form, setForm] = useState(false);
@@ -37,7 +53,8 @@ export function MapScreen() {
 
   return (
     <div className="screen full">
-      <MapView
+      {view === '2d' ? (
+        <MapView
         members={everyone}
         meUid={me.uid}
         meetups={upcoming}
@@ -53,8 +70,21 @@ export function MapScreen() {
             : undefined
         }
       />
+      ) : (
+        <Suspense fallback={<div className="map" />}>
+          <Mountain3D members={everyone} meUid={me.uid} meetups={upcoming} onReady={(api) => (mountain.current = api)} />
+        </Suspense>
+      )}
 
-      <div className="map-overlay-top" style={{ justifyContent: 'flex-end' }}>
+      <div className="map-overlay-top" style={{ justifyContent: 'space-between' }}>
+        <div className="seg view-toggle" role="tablist" aria-label={t('Map view', 'Kaartweergave')}>
+          <button className={view === '3d' ? 'on' : ''} onClick={() => setView('3d')}>
+            3D
+          </button>
+          <button className={view === '2d' ? 'on' : ''} onClick={() => setView('2d')}>
+            2D
+          </button>
+        </div>
         <button className="icon-btn sos" aria-label={t('Emergency', 'Noodgeval')} onClick={() => setSos(true)}>
           SOS
         </button>
@@ -75,10 +105,12 @@ export function MapScreen() {
       )}
 
       <div className="map-overlay-right">
-        <button className="icon-btn" aria-label={t('Map style', 'Kaartstijl')} onClick={() => setLayersOpen((o) => !o)}>
-          <Icon name="layers" />
-        </button>
-        <button className="icon-btn" aria-label={t('Show me', 'Toon mij')} onClick={() => (live ? map.current?.flyTo([live.lat, live.lng], 16) : map.current?.flyToBounds(resort.bounds))}>
+        {view === '2d' && (
+          <button className="icon-btn" aria-label={t('Map style', 'Kaartstijl')} onClick={() => setLayersOpen((o) => !o)}>
+            <Icon name="layers" />
+          </button>
+        )}
+        <button className="icon-btn" aria-label={t('Show me', 'Toon mij')} onClick={() => (live ? focus(live.lat, live.lng) : view === '3d' ? mountain.current?.reset() : map.current?.flyToBounds(resort.bounds))}>
           <Icon name="locate" />
         </button>
         <button className="icon-btn accent" aria-label={t('New meetup', 'Nieuwe afspraak')} onClick={() => setForm(true)}>
@@ -86,7 +118,7 @@ export function MapScreen() {
         </button>
       </div>
 
-      {layersOpen && (
+      {layersOpen && view === '2d' && (
         <div className="layer-picker" role="dialog" aria-label={t('Map style', 'Kaartstijl')}>
           <div className="between" style={{ marginBottom: 10 }}>
             <b>{t('Map style', 'Kaartstijl')}</b>
@@ -104,7 +136,7 @@ export function MapScreen() {
                   setLayersOpen(false);
                 }}
               >
-                <img src={tileUrl(m.id, 14, 8773, 5771)} alt="" />
+                <img src={m.id === 'mami' ? relief ?? '' : tileUrl(m.id, 14, 8773, 5771)} alt="" style={m.id === 'mami' ? { objectPosition: '62% 38%', objectFit: 'none' } : undefined} />
                 <span>{t(...m.label)}</span>
               </button>
             ))}
@@ -120,7 +152,7 @@ export function MapScreen() {
         <div className="chips" style={{ padding: '0 16px', gap: 8 }}>
           {friends.length === 0 && <span className="muted small">{t('Nobody is on the mountain yet.', 'Nog niemand op de berg.')}</span>}
           {friends.map((l) => (
-            <button key={l.uid} className="crew-chip" onClick={() => map.current?.flyTo([l.lat, l.lng], 16)}>
+            <button key={l.uid} className="crew-chip" onClick={() => focus(l.lat, l.lng)}>
               <Avatar name={l.name} color={l.color} />
               <span style={{ display: 'grid', textAlign: 'left' }}>
                 <b>{l.name.split(' ')[0]}</b>

@@ -6,11 +6,13 @@ import { difficultyColor, difficultyName, resort } from '../data/resort';
 import type { LiveLocation, Meetup } from '../lib/backend/types';
 import type { TrackPoint } from '../lib/tracker/types';
 import { useStore, type MapStyle } from '../lib/store';
+import { loadDem, renderRelief } from '../lib/dem';
 import { iconHtml, type IconName } from './icons';
 
 // Background tiles for Zettersfeld ship with the app (public/tiles/<style>, fetched by the
 // map-data workflow), so every style works offline on the mountain.
 export const MAP_STYLES: { id: MapStyle; label: [string, string]; ext: string; attribution: string }[] = [
+  { id: 'mami', label: ['Mami', 'Mami'], ext: '', attribution: 'Relief from AWS Terrain Tiles' },
   { id: 'snow', label: ['Snow', 'Sneeuw'], ext: 'jpg', attribution: 'Relief © Esri' },
   { id: 'topo', label: ['Terrain', 'Terrein'], ext: 'png', attribution: '© OpenStreetMap contributors, SRTM · © OpenTopoMap (CC-BY-SA)' },
   { id: 'satellite', label: ['Satellite', 'Satelliet'], ext: 'jpg', attribution: 'Imagery © Esri' }
@@ -59,10 +61,10 @@ export interface MapViewProps {
 }
 
 export function MapView(props: MapViewProps) {
-  const mapStyle = useStore((s) => s.settings.mapStyle) ?? 'snow';
+  const mapStyle = useStore((s) => s.settings.mapStyle) ?? 'mami';
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
-  const layers = useRef<Record<string, L.LayerGroup | L.TileLayer>>({});
+  const layers = useRef<Record<string, L.LayerGroup | L.TileLayer | L.ImageOverlay>>({});
   const pisteLines = useRef<[L.Polyline, number, string, 'casing' | 'line'][]>([]);
   const onPick = useRef(props.onPick);
   onPick.current = props.onPick;
@@ -136,17 +138,33 @@ export function MapView(props: MapViewProps) {
   // background style (shared setting across all maps)
   useEffect(() => {
     const m = map.current!;
+    let stale = false;
     layers.current.base && m.removeLayer(layers.current.base);
     const st = MAP_STYLES.find((x) => x.id === mapStyle) ?? MAP_STYLES[0];
-    layers.current.base = L.tileLayer(`${import.meta.env.BASE_URL}tiles/${st.id}/{z}/{x}/{y}.${st.ext}`, {
-      attribution: st.attribution,
-      minNativeZoom: 12,
-      maxNativeZoom: MAX_NATIVE,
-      maxZoom: 18,
-      bounds: TILE_BOUNDS,
-      className: `tiles-${st.id}`
-    });
-    layers.current.base.addTo(m).bringToBack();
+    if (st.id === 'mami') {
+      // our own stylized relief, drawn from the elevation grid
+      loadDem().then((d) => {
+        if (stale || !d || !map.current) return;
+        layers.current.base = L.imageOverlay(renderRelief(d), [
+          [d.s, d.w],
+          [d.n, d.e]
+        ], { attribution: st.attribution, className: 'relief' });
+        layers.current.base.addTo(m).bringToBack();
+      });
+    } else {
+      layers.current.base = L.tileLayer(`${import.meta.env.BASE_URL}tiles/${st.id}/{z}/{x}/{y}.${st.ext}`, {
+        attribution: st.attribution,
+        minNativeZoom: 12,
+        maxNativeZoom: MAX_NATIVE,
+        maxZoom: 18,
+        bounds: TILE_BOUNDS,
+        className: `tiles-${st.id}`
+      });
+      layers.current.base.addTo(m).bringToBack();
+    }
+    return () => {
+      stale = true;
+    };
   }, [mapStyle]);
 
   // "pistes done": skied ones in colour, the rest grey

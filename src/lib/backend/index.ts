@@ -1,7 +1,8 @@
 import type { Backend } from './types';
 import { createDemoBackend } from './demo';
 
-export const firebaseConfigured = Boolean(import.meta.env.VITE_FIREBASE_API_KEY && import.meta.env.VITE_FIREBASE_PROJECT_ID);
+// the embedded preview build is always demo mode, which also keeps Firebase out of its bundle
+export const firebaseConfigured = import.meta.env.VITE_EMBED !== '1' && Boolean(import.meta.env.VITE_FIREBASE_API_KEY && import.meta.env.VITE_FIREBASE_PROJECT_ID);
 
 let instance: Promise<Backend> | null = null;
 

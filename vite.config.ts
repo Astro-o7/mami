@@ -49,6 +49,6 @@ export default defineConfig({
       }
     })
   ],
-  build: { chunkSizeWarningLimit: 700 },
+  build: { chunkSizeWarningLimit: 900, rollupOptions: embed ? { output: { inlineDynamicImports: true } } : {} },
   test: { environment: 'node' }
 } as any);
