@@ -15,13 +15,20 @@ for (const z of ZOOMS) {
       const file = new URL(`${y}.png`, dir);
       if (existsSync(file)) continue;
       mkdirSync(dir, { recursive: true });
-      const sub = 'abc'[(x + y) % 3];
-      const res = await fetch(`https://${sub}.tile.opentopomap.org/${z}/${x}/${y}.png`, { headers: { 'User-Agent': 'MamiSkiApp/1.0 (personal group ski app; github.com/Astro-o7/Claude-Code)' } });
-      if (!res.ok) {
-        console.warn(`tile ${z}/${x}/${y}: ${res.status}`);
-        continue;
+      let ok = false;
+      for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+        try {
+          const sub = 'abc'[(x + y + attempt) % 3];
+          const res = await fetch(`https://${sub}.tile.opentopomap.org/${z}/${x}/${y}.png`, { headers: { 'User-Agent': 'MamiSkiApp/1.0 (personal group ski app; github.com/Astro-o7/Claude-Code)' } });
+          if (!res.ok) throw new Error(String(res.status));
+          writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+          ok = true;
+        } catch (e) {
+          console.warn(`tile ${z}/${x}/${y} attempt ${attempt + 1}: ${e.message}`);
+          await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+        }
       }
-      writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+      if (!ok) continue;
       n++;
       await new Promise((r) => setTimeout(r, 150)); // be gentle with the volunteer-run tile servers
     }
