@@ -1,6 +1,6 @@
 // Builds a compact elevation grid of Zettersfeld from the free Terrarium DEM (AWS open data),
 // used for the stylized 2D relief and the 3D mountain. Run: node scripts/fetch-dem.mjs
-// Output: public/dem/zettersfeld.bin (Uint16, metres × 4, row-major from the north-west corner)
+// Output: public/dem/zettersfeld.png (lossless; red = high byte, green = low byte of metres × 4)
 //         public/dem/zettersfeld.json (bounds and size)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
@@ -47,6 +47,12 @@ for (let r = 0; r < SIZE; r++) {
   }
 }
 mkdirSync(new URL('../public/dem/', import.meta.url), { recursive: true });
-writeFileSync(new URL('../public/dem/zettersfeld.bin', import.meta.url), Buffer.from(out.buffer));
+const png = new PNG({ width: SIZE, height: SIZE });
+for (let i = 0; i < out.length; i++) {
+  png.data[i * 4] = out[i] >> 8;
+  png.data[i * 4 + 1] = out[i] & 255;
+  png.data[i * 4 + 3] = 255;
+}
+writeFileSync(new URL('../public/dem/zettersfeld.png', import.meta.url), PNG.sync.write(png));
 writeFileSync(new URL('../public/dem/zettersfeld.json', import.meta.url), JSON.stringify({ s: S, w: W, n: N, e: E, size: SIZE, scale: 4, min: Math.round(min), max: Math.round(max) }));
 console.log(`DEM ${SIZE}×${SIZE}, ${Math.round(min)}–${Math.round(max)} m`);

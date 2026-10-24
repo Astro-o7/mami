@@ -1,4 +1,4 @@
-// Elevation grid of Zettersfeld (public/dem, built by scripts/fetch-dem.mjs) plus the
+// Elevation grid of Zettersfeld (public/dem/zettersfeld.png, built by scripts/fetch-dem.mjs) plus the
 // stylized "Mami" relief drawn from it for the 2D map.
 
 export interface Dem {
@@ -19,9 +19,17 @@ export function loadDem(): Promise<Dem | null> {
     try {
       const base = import.meta.env.BASE_URL;
       const meta = await (await fetch(`${base}dem/zettersfeld.json`)).json();
-      const raw = new Uint16Array(await (await fetch(`${base}dem/zettersfeld.bin`)).arrayBuffer());
-      const data = new Float32Array(raw.length);
-      for (let i = 0; i < raw.length; i++) data[i] = raw[i] / meta.scale;
+      // heights are packed into a lossless PNG: red = high byte, green = low byte of metres × scale
+      const img = new Image();
+      img.src = `${base}dem/zettersfeld.png`;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = meta.size;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(img, 0, 0);
+      const px = ctx.getImageData(0, 0, meta.size, meta.size).data;
+      const data = new Float32Array(meta.size * meta.size);
+      for (let i = 0; i < data.length; i++) data[i] = (px[i * 4] * 256 + px[i * 4 + 1]) / meta.scale;
       return { ...meta, data } as Dem;
     } catch {
       return null;

@@ -136,7 +136,7 @@ export function MapScreen() {
                   setLayersOpen(false);
                 }}
               >
-                <img src={m.id === 'mami' ? relief ?? '' : tileUrl(m.id, 14, 8773, 5771)} alt="" style={m.id === 'mami' ? { objectPosition: '62% 38%', objectFit: 'none' } : undefined} />
+                <img src={m.id === 'mami' ? relief ?? '' : tileUrl(m.id, 14, 8773, 5771)} alt="" />
                 <span>{t(...m.label)}</span>
               </button>
             ))}
