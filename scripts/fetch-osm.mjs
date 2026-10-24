@@ -3,20 +3,25 @@
 // Writes src/data/resort.osm.json, which the app uses automatically when present.
 import { writeFileSync } from 'node:fs';
 
-const BBOX = '46.845,12.735,46.892,12.81'; // Zettersfeld ski area
+const BBOX = '46.83,12.725,46.895,12.815'; // Zettersfeld ski area incl. the valley gondola
 const query = `[out:json][timeout:90];
 (
   way["piste:type"="downhill"](${BBOX});
   relation["piste:type"="downhill"](${BBOX});
   way["aerialway"~"gondola|chair_lift|drag_lift|t-bar|j-bar|platter|rope_tow|magic_carpet|cable_car|mixed_lift"](${BBOX});
   node["natural"="peak"](${BBOX});
-  node["amenity"~"restaurant|cafe|bar"](${BBOX});
+  node["amenity"~"restaurant|cafe|bar|fast_food"](${BBOX});
+  way["amenity"~"restaurant|cafe|bar"](${BBOX});
+  node["aerialway"="station"](${BBOX});
 );
 out geom tags;`;
 
 const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: query }) });
 if (!res.ok) throw new Error(`Overpass error ${res.status}`);
-const { elements } = await res.json();
+const raw = await res.json();
+const { elements } = raw;
+// keep the raw answer so lift and hut names can be checked by hand
+writeFileSync(new URL('../src/data/osm-raw.json', import.meta.url), JSON.stringify(raw));
 
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const diff = (t) => (t['piste:difficulty'] === 'novice' || t['piste:difficulty'] === 'easy' ? 'blue' : t['piste:difficulty'] === 'intermediate' ? 'red' : t['piste:difficulty'] === 'advanced' || t['piste:difficulty'] === 'expert' ? 'black' : t['piste:difficulty'] === 'freeride' || t['piste:grooming'] === 'backcountry' ? 'route' : 'red');
