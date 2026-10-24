@@ -27,6 +27,10 @@
 | **⏱️ Race timer** | Top-to-bottom times per piste, your best times, and a crew ranking per slope by time or top speed. |
 | **🏆 Recap, challenge & Wrapped** | One daily challenge for the whole crew, an end-of-day recap with crew awards (fastest, first up, last down, Pannenkoeken champion…) and a Spotify-style Holiday Wrapped story. |
 | **🤖 Auto-tracking** | During ski hours Mami waits in the background and starts recording on your first lift ride; the day ends automatically at 16:15. |
+| **🎬 3D replay** | Play a day back on the 3D mountain at ×60–×900, with every crew member who shared their track moving along, and a camera that follows whoever you tap. |
+| **📸 Photo wall** | Snap a photo and it's shared with the crew, pinned on the map where you took it, and shows up in the recap and Wrapped. Photos are shrunk to ~50 kB in the browser and stored in Firestore, so no extra storage setup. |
+| **👻 Ghost race** | Pick anyone's best time on a piste and race it; your phone calls out "2 seconds ahead" on the way down. |
+| **🎲 Crew games** | Holiday bingo (4×4, most squares tick themselves from tracking), the evening vote (crash / style / MVP of the day), a hut tally (Kaiserschmarrn, Glühwein…) with automatic lunch-stop detection, lift buddies (who rode the same chair) and optional airtime from the motion sensor. |
 | **🇳🇱 Dutch & English** | Dutch by default, with an English switch under Me. |
 | **📱 Installable** | A PWA that works offline: map tiles are cached for patchy mountain reception and writes sync later. It can also be wrapped as a native iOS/Android app for background GPS. |
 

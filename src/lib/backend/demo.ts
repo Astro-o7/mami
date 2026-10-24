@@ -3,8 +3,10 @@ import { rng, skier, type SimState } from '../tracker/sim';
 import { ACHIEVEMENTS } from '../achievements';
 import { pisteLength } from '../tracker/analyze';
 import { dateKey } from '../store';
+import { get, set } from '../safeStorage';
+import { TREATS, VOTE_CATS } from '../fun';
 import { t } from '../i18n';
-import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type Member, type MemberStats } from './types';
+import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type Member, type MemberStats, type Photo, type SharedTrack, type Vote } from './types';
 
 // Local-only backend: your data lives in this browser, and 5 simulated friends ski around
 // Zettersfeld so every screen can be tried before Firebase is set up.
@@ -30,6 +32,39 @@ function save(s: Saved) {
   } catch {
     /* storage full or blocked — demo keeps working in memory */
   }
+}
+
+const hash = (str: string) => [...str].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+/**
+ * A friend's simulated day: track (one point per 10 s) and lift rides. Lotte shadows Sanne all
+ * morning, so the lift-buddy stats have an inseparable duo.
+ */
+const dayCache = new Map<string, { flat: number[]; rides: { l: string; s: number }[] }>();
+function friendDay(i: number, date: string) {
+  const key = `${i}|${date}`;
+  if (dayCache.has(key)) return dayCache.get(key)!;
+  const flat: number[] = [];
+  const rides: { l: string; s: number }[] = [];
+  const base = new Date(`${date}T00:00:00`).getTime();
+  const sessions: [number, number, number, number][] = [
+    [8 * 3600 + 50 * 60 + (i === 2 ? 7 : i * 300), 3 * 3600, i === 2 ? hash(date) : hash(date) + i, 0.75 + rng(1000 + (i === 2 ? 0 : i))() * 0.5],
+    [13 * 3600 + i * 240, 2.8 * 3600, hash(date) + 100 + i, 0.75 + rng(1000 + i)() * 0.5]
+  ];
+  for (const [start, secs, seed, skill] of sessions) {
+    const g = skier(seed, skill);
+    let prev = '';
+    for (let k = 0; k < secs; k++) {
+      const st = g.next().value as SimState;
+      const tt = base + (start + k) * 1000;
+      if (st.activity === 'lift' && prev !== 'lift') rides.push({ l: st.where, s: tt });
+      prev = st.activity;
+      if (k % 10 === 0) flat.push(tt, st.lat, st.lng, Math.round(st.speed * 10) / 10);
+    }
+  }
+  const out = { flat, rides };
+  dayCache.set(key, out);
+  return out;
 }
 
 function fakeStats(i: number, name: string, color: string): MemberStats {
@@ -85,6 +120,20 @@ function fakeStats(i: number, name: string, color: string): MemberStats {
     updatedAt: Date.now()
   };
   s.achievements = ACHIEVEMENTS.filter((a) => a.lifetime && a.lifetime(s) >= 1).map((a) => a.id);
+  // the crew games
+  const today = friendDay(i, dateKey());
+  const huts = resort.pois.filter((p) => p.kind === 'hut');
+  s.rides = today.rides;
+  s.huts = Object.fromEntries(huts.filter(() => r() < 0.5).map((h) => [h.id, 1 + Math.floor(r() * days)]));
+  s.treats = Object.fromEntries(TREATS.filter(() => r() < 0.6).map((x) => [x.id, 1 + Math.floor(r() * 4)]));
+  s.bingo = Array.from({ length: 16 }, (_, k) => k).filter(() => r() < 0.25 + skill * 0.15);
+  s.air = r() < 0.7 ? { count: 1 + Math.floor(r() * 8), best: Math.round(250 + r() * 700) } : { count: 0, best: 0 };
+  s.bestDay = skiDistance / days + r() * 3000;
+  s.today!.avgSpeed = (6 + r() * 4) * skill;
+  s.today!.lifts = today.rides.length;
+  s.today!.huts = Object.keys(s.huts).slice(0, 1);
+  s.today!.treats = Object.fromEntries(Object.entries(s.treats).map(([k, v]) => [k, Math.min(v, 2)]));
+  s.today!.air = s.air;
   return s;
 }
 
@@ -155,6 +204,34 @@ export function createDemoBackend(): Backend {
 
   const me = () => saved.me;
 
+  // ---- evening vote: the friends have voted already, and react when you do ----
+  let votes: Vote[] = [];
+  const voteCbs = new Set<(v: Vote[]) => void>();
+  const emitVotes = () => voteCbs.forEach((cb) => cb(votes));
+  const friendVotes = (date: string) => {
+    const r = rng(hash(date));
+    const pool = [...friends.map((f) => f.uid), 'me'];
+    for (const f of friends.slice(0, 4)) {
+      const picks = Object.fromEntries(VOTE_CATS.map((c) => [c.id, pool.filter((u) => u !== f.uid)[Math.floor(r() * (pool.length - 1))]]));
+      votes = votes.filter((v) => !(v.date === date && v.voter === f.uid));
+      votes.push({ date, voter: f.uid, picks });
+    }
+  };
+  friendVotes(dateKey());
+
+  // ---- photos live in this browser (IndexedDB) ----
+  let photos: Photo[] = [];
+  const photoCbs = new Set<(p: Photo[]) => void>();
+  const emitPhotos = () => photoCbs.forEach((cb) => cb(photos));
+  void get<Photo[]>('demo.photos').then((p) => {
+    photos = p ?? [];
+    emitPhotos();
+  });
+  const savePhotos = () => void set('demo.photos', photos);
+
+  const myTracks = new Map<string, SharedTrack>();
+  const bramOwn = friendStats[3].rides ?? [];
+
   return {
     mode: 'demo',
     onAuth(cb) {
@@ -197,6 +274,8 @@ export function createDemoBackend(): Backend {
     },
     async publishStats(s) {
       saved.stats = s;
+      // Bram tends to hop on the chair right after you
+      friendStats[3].rides = [...bramOwn, ...(s.rides ?? []).filter((_, k) => k % 2 === 0).map((x) => ({ l: x.l, s: x.s + 6000 }))];
       save(saved);
       emitStats();
     },
@@ -240,6 +319,48 @@ export function createDemoBackend(): Backend {
       meetCbs.add(cb);
       cb(saved.meetups.slice().sort((a, b) => a.at - b.at));
       return () => meetCbs.delete(cb);
+    },
+    async vote(date, picks) {
+      votes = [...votes.filter((v) => !(v.date === date && v.voter === 'me')), { date, voter: 'me', picks }];
+      if (!votes.some((v) => v.date === date && v.voter !== 'me')) friendVotes(date);
+      emitVotes();
+      // Femke votes once she sees yours
+      setTimeout(() => {
+        const r = rng(hash(date) + 5);
+        const pool = [...friends.slice(0, 4).map((f) => f.uid), 'me'];
+        votes = votes.filter((v) => !(v.date === date && v.voter === friends[4].uid));
+        votes.push({ date, voter: friends[4].uid, picks: Object.fromEntries(VOTE_CATS.map((c) => [c.id, pool[Math.floor(r() * pool.length)]])) });
+        emitVotes();
+      }, 2500);
+    },
+    onVotes(cb) {
+      voteCbs.add(cb);
+      cb(votes);
+      return () => voteCbs.delete(cb);
+    },
+    async addPhoto(p) {
+      const u = me();
+      if (!u) return;
+      photos = [{ ...p, id: crypto.randomUUID(), by: u.uid, byName: u.name, color: u.color }, ...photos];
+      savePhotos();
+      emitPhotos();
+    },
+    async deletePhoto(id) {
+      photos = photos.filter((p) => p.id !== id);
+      savePhotos();
+      emitPhotos();
+    },
+    onPhotos(cb) {
+      photoCbs.add(cb);
+      cb(photos);
+      return () => photoCbs.delete(cb);
+    },
+    async publishTrack(tr) {
+      myTracks.set(tr.date, tr);
+    },
+    async getTracks(date) {
+      const mine = myTracks.get(date);
+      return [...friends.map((f, i) => ({ uid: f.uid, name: f.name, color: f.color, date, flat: friendDay(i, date).flat })), ...(mine ? [mine] : [])];
     },
     async enablePush() {
       if (!('Notification' in window)) return false;

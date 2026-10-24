@@ -13,6 +13,8 @@ import { Me } from './screens/Me';
 import { Track } from './screens/Track';
 import { Recap } from './screens/Recap';
 import { Wrapped } from './screens/Wrapped';
+import { Replay } from './screens/Replay';
+import { PhotoViewer } from './components/Games';
 
 type Tab = 'ski' | 'map' | 'crew' | 'me';
 const TABS: { id: Tab; label: [string, string]; Icon: typeof IconGauge }[] = [
@@ -33,6 +35,7 @@ export function App() {
   const tracking = useStore((s) => s.tracking);
   const meetups = useStore((s) => s.meetups);
   const overlay = useStore((s) => s.overlay);
+  const viewPhoto = useStore((s) => s.viewPhoto);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [day, setDay] = useState<string | null>(null);
   const [seen, setSeen] = useState(() => Number(ls.get('mami.seenMeetups') || 0));
@@ -92,6 +95,8 @@ export function App() {
       {overlay?.kind === 'recap' && <Recap date={overlay.date} onBack={() => store.set({ overlay: undefined })} openDay={setDay} />}
       {day && <DayDetail date={day} onBack={() => setDay(null)} />}
       {overlay?.kind === 'wrapped' && <Wrapped onClose={() => store.set({ overlay: undefined })} />}
+      {overlay?.kind === 'replay' && <Replay date={overlay.date} onClose={() => store.set({ overlay: undefined })} />}
+      {viewPhoto && <PhotoViewer id={viewPhoto} onClose={() => store.set({ viewPhoto: undefined })} />}
       <Toasts />
     </div>
   );

@@ -20,15 +20,21 @@ import {
   persistentLocalCache,
   addDoc,
   setDoc,
-  updateDoc
+  updateDoc,
+  getDocs,
+  query,
+  where
 } from 'firebase/firestore';
-import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type Member, type MemberStats } from './types';
+import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type Member, type MemberStats, type Photo, type SharedTrack, type Vote } from './types';
 
 // Firestore layout (see firestore.rules):
 //   members/{uid}   profile + FCM tokens
 //   live/{uid}      latest position (deleted when tracking stops or ghost mode is on)
 //   stats/{uid}     lifetime + today stats for leaderboards
 //   meetups/{id}    meetup / SOS broadcasts, RSVPs in a map
+//   votes/{date_uid}  evening vote (crash / style / MVP of the day)
+//   photos/{id}     crew photo wall, small JPEGs inline
+//   tracks/{date_uid} downsampled day track for the 3D crew replay
 
 export function createFirebaseBackend(): Backend {
   const env = import.meta.env;
@@ -135,6 +141,31 @@ export function createFirebaseBackend(): Backend {
       return onSnapshot(collection(db, 'meetups'), (s) =>
         cb(s.docs.map((d) => ({ ...(d.data() as Omit<Meetup, 'id'>), id: d.id })).sort((a, b) => a.at - b.at)), logErr('meetups')
       );
+    },
+    async vote(date, picks) {
+      const u = requireMe();
+      const v: Vote = { date, voter: u.uid, picks };
+      await setDoc(doc(db, 'votes', `${date}_${u.uid}`), v);
+    },
+    onVotes(cb) {
+      return onSnapshot(collection(db, 'votes'), (s) => cb(s.docs.map((d) => d.data() as Vote)), logErr('votes'));
+    },
+    async addPhoto(p) {
+      const u = requireMe();
+      await addDoc(collection(db, 'photos'), { ...p, by: u.uid, byName: u.name, color: u.color });
+    },
+    async deletePhoto(id) {
+      await deleteDoc(doc(db, 'photos', id));
+    },
+    onPhotos(cb) {
+      return onSnapshot(collection(db, 'photos'), (s) => cb(s.docs.map((d) => ({ ...(d.data() as Omit<Photo, 'id'>), id: d.id })).sort((a, b) => b.t - a.t)), logErr('photos'));
+    },
+    async publishTrack(tr) {
+      await setDoc(doc(db, 'tracks', `${tr.date}_${requireMe().uid}`), tr);
+    },
+    async getTracks(date) {
+      const s = await getDocs(query(collection(db, 'tracks'), where('date', '==', date)));
+      return s.docs.map((d) => d.data() as SharedTrack);
     },
     async enablePush() {
       if (!('Notification' in window) || !('serviceWorker' in navigator)) return false;

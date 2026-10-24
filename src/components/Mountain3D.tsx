@@ -19,12 +19,56 @@ const SNOWLINE = 1930;
 
 export interface Mountain3DApi {
   focus: (lat: number, lng: number) => void;
+  /** keeps the camera's angle and distance but centres it on a point, every frame if you like */
+  follow: (lat: number, lng: number) => void;
   reset: () => void;
 }
 
-export function Mountain3D({ members, meUid, meetups, onReady }: { members: LiveLocation[]; meUid: string; meetups: Meetup[]; onReady?: (api: Mountain3DApi) => void }) {
+/** A track to replay: flat [t, lat, lng, speed, …]. */
+export interface ReplayTrack {
+  uid: string;
+  name: string;
+  color: string;
+  flat: number[];
+}
+
+/** Position on a flat track at time t (linear between points), or null outside it. */
+export function trackAt(flat: number[], t: number): { lat: number; lng: number; v: number } | null {
+  const n = flat.length / 4;
+  if (n < 2 || t < flat[0] || t > flat[(n - 1) * 4]) return null;
+  let lo = 0;
+  let hi = n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (flat[mid * 4] <= t) lo = mid;
+    else hi = mid;
+  }
+  const a = lo * 4;
+  const b = hi * 4;
+  // gaps over 5 min are breaks: stay put at the last point
+  if (flat[b] - flat[a] > 300_000) return { lat: flat[a + 1], lng: flat[a + 2], v: 0 };
+  const k = (t - flat[a]) / Math.max(1, flat[b] - flat[a]);
+  return { lat: flat[a + 1] + (flat[b + 1] - flat[a + 1]) * k, lng: flat[a + 2] + (flat[b + 2] - flat[a + 2]) * k, v: flat[a + 3] + (flat[b + 3] - flat[a + 3]) * k };
+}
+
+export function Mountain3D({
+  members,
+  meUid,
+  meetups,
+  onReady,
+  replay,
+  replayT
+}: {
+  members: LiveLocation[];
+  meUid: string;
+  meetups: Meetup[];
+  onReady?: (api: Mountain3DApi) => void;
+  replay?: ReplayTrack[];
+  replayT?: number;
+}) {
   const el = useRef<HTMLDivElement>(null);
   const dynamic = useRef<THREE.Group | null>(null);
+  const replayGroup = useRef<{ group: THREE.Group; badges: Map<string, THREE.Sprite> } | null>(null);
   const toWorld = useRef<((lat: number, lng: number, lift?: number) => THREE.Vector3) | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading');
 
@@ -65,6 +109,48 @@ export function Mountain3D({ members, meUid, meetups, onReady }: { members: Live
       g.add(s);
     }
   }, [members, meUid, meetups, state]);
+
+  // replay: the day's lines are drawn once, the badges move with replayT
+  useEffect(() => {
+    const g = dynamic.current;
+    const w = toWorld.current;
+    if (!g || !w || !replay) return;
+    const group = new THREE.Group();
+    const badges = new Map<string, THREE.Sprite>();
+    for (const tr of replay) {
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i < tr.flat.length; i += 4) pts.push(w(tr.flat[i + 1], tr.flat[i + 2], 14));
+      if (pts.length < 2) continue;
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: tr.color }));
+      line.renderOrder = 5;
+      group.add(line);
+      const me = tr.uid === meUid;
+      const b = badgeSprite(me ? t('You', 'Jij') : tr.name.split(' ')[0], me ? '#7cc4ff' : tr.color, me);
+      b.visible = false;
+      badges.set(tr.uid, b);
+      group.add(b);
+    }
+    g.parent!.add(group);
+    replayGroup.current = { group, badges };
+    return () => {
+      group.parent?.remove(group);
+      group.traverse(disposeObject);
+      replayGroup.current = null;
+    };
+  }, [replay, state, meUid]);
+
+  useEffect(() => {
+    const r = replayGroup.current;
+    const w = toWorld.current;
+    if (!r || !w || !replay || replayT == null) return;
+    for (const tr of replay) {
+      const b = r.badges.get(tr.uid);
+      const at = trackAt(tr.flat, replayT);
+      if (!b) continue;
+      b.visible = !!at;
+      if (at) b.position.copy(w(at.lat, at.lng, 70));
+    }
+  }, [replayT, replay, state]);
 
   return (
     <div className="map" ref={el} style={{ touchAction: 'none' }}>
@@ -438,6 +524,14 @@ function build(
 
   onReady?.({
     focus: (lat, lng) => flyTo(toWorld(lat, lng)),
+    follow: (lat, lng) => {
+      anim = null;
+      controls.autoRotate = false;
+      const to = toWorld(lat, lng);
+      const delta = to.clone().sub(controls.target);
+      controls.target.add(delta);
+      camera.position.add(delta);
+    },
     reset: () => {
       anim = null;
       home();

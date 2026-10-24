@@ -79,5 +79,7 @@ export interface DaySummary {
   bestTimeByPiste: Record<string, { ms: number; t: number }>;
   firstLift?: number;
   lastRun?: number;
+  /** lunch stops at huts */
+  huts?: { id: string; start: number; end: number }[];
   simulated?: boolean;
 }

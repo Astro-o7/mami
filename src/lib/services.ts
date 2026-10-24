@@ -2,8 +2,11 @@ import { del, get, ls, set } from './safeStorage';
 import { t } from './i18n';
 import { getBackend } from './backend';
 import { haversine } from './geo';
-import { liftById } from '../data/resort';
-import type { Meetup, MemberStats, Rsvp } from './backend/types';
+import { liftById, resort } from '../data/resort';
+import type { Meetup, MemberStats, Rsvp, SharedTrack, Vote } from './backend/types';
+import { startAirtime } from './airtime';
+import { bingoLines, bingoTicks } from './fun';
+import { ghostStep } from './ghost';
 import { ACHIEVEMENTS, progressFor } from './achievements';
 import { challengeFor } from './challenges';
 import { bumpFlag, dateKey, store, toast } from './store';
@@ -48,6 +51,8 @@ export async function boot() {
     subs.push(backend.onLocations((locations) => store.set({ locations })));
     subs.push(backend.onStats((stats) => store.set({ stats })));
     subs.push(backend.onMeetups(onMeetups));
+    subs.push(backend.onVotes((votes) => store.set({ votes })));
+    subs.push(backend.onPhotos((photos) => store.set({ photos })));
     void publishStats();
     // resume tracking after a reload or the OS killing the tab
     if (ls.get(TRACKING_KEY) === '1' && !store.get().tracking) void startTracking();
@@ -88,6 +93,32 @@ export async function startTracking(opts: { demo?: boolean; standby?: boolean } 
   store.set({ tracking: true, demo: !!opts.demo, standby: !!opts.standby && !opts.demo, trackingSince: Date.now(), gpsError: undefined });
   source = opts.demo ? demoSource(onPoint) : await startFixSource(onPoint, (msg) => store.set({ gpsError: msg }));
   if (s.settings.keepAwake) void requestWakeLock();
+  syncAirtime();
+}
+
+// ---------- airtime ----------
+
+let stopAir: (() => void) | null = null;
+
+/** Listens to the motion sensors while recording, if airtime is switched on. */
+export function syncAirtime() {
+  const s = store.get();
+  const want = s.tracking && !s.demo && s.settings.airtime;
+  if (want && !stopAir) stopAir = startAirtime(onJump);
+  if (!want && stopAir) {
+    stopAir();
+    stopAir = null;
+  }
+}
+
+function onJump(ms: number) {
+  const s = store.get();
+  // only while actually skiing: a phone dropped in the hut doesn't count
+  if (!s.settings.airtime || s.standby || s.activity !== 'ski' || !s.live || s.live.v < 3) return;
+  const day = s.air[s.todayKey] ?? [];
+  const best = Math.max(0, ...day.map((j) => j.ms));
+  store.set({ air: { ...s.air, [s.todayKey]: [...day, { t: Date.now(), ms, lat: s.live.lat, lng: s.live.lng }] } });
+  if (ms > best) toast('bolt', t(`Airtime ${(ms / 1000).toFixed(2)} s`, `Airtime ${(ms / 1000).toFixed(2).replace('.', ',')} s`), t('New best jump today!', 'Nieuwe beste sprong vandaag!'), 4000, 'gold');
 }
 
 export async function stopTracking(reason?: string, opts: { manual?: boolean } = {}) {
@@ -100,7 +131,9 @@ export async function stopTracking(reason?: string, opts: { manual?: boolean } =
   wakeLock = null;
   const wasDemo = store.get().demo;
   store.set({ tracking: false, demo: false, standby: false, trackingSince: undefined, live: undefined, activity: 'idle' });
+  syncAirtime();
   await finalizeToday();
+  if (!wasDemo) void shareTrack(store.get().todayKey);
   const today = store.get().days[store.get().todayKey];
   if (today?.runs.length && !wasDemo) store.set({ overlay: { kind: 'recap', date: today.date } });
   await store.get().backend?.publishLocation(null);
@@ -125,6 +158,7 @@ function onPoint(fix: Parameters<Recorder['push']>[0]) {
     lastActivity = now;
   }
   store.set(patch);
+  ghostStep(p);
 
   if (now - lastAnalyze > (s.demo ? 5000 : 15_000)) {
     lastAnalyze = now;
@@ -133,6 +167,7 @@ function onPoint(fix: Parameters<Recorder['push']>[0]) {
     store.set((st) => ({ days: { ...st.days, [st.todayKey]: day } }));
     checkChallenge(day);
     void checkAchievements();
+    void checkBingo();
   }
   if (now - lastPersist > 20_000) {
     lastPersist = now;
@@ -224,8 +259,19 @@ export async function simulateDay() {
   const pts: TrackPoint[] = [];
   const seed = Math.floor(Math.random() * 1e6);
   // morning session, lunch at the hut, afternoon session
+  const r = rng(seed);
+  const huts = resort.pois.filter((p) => p.kind === 'hut');
+  const hut = huts[Math.floor(r() * huts.length)];
   for (const [h, m, hours, s] of [[8, 50, 3.2, seed], [13, 5, 2.9, seed + 1]]) {
     d.setHours(h, m, 0, 0);
+    if (h === 13 && hut) {
+      // 50 minutes at the hut, with GPS wandering a little indoors
+      for (let k = 0; k < 300; k++) {
+        const tt = d.getTime() - 55 * 60_000 + k * 10_000;
+        const p = rec.push({ t: tt, lat: hut.pos[0] + (r() - 0.5) * 0.0002, lng: hut.pos[1] + (r() - 0.5) * 0.0003, alt: null, acc: 12, speed: 0.2, heading: null });
+        if (p) pts.push(p);
+      }
+    }
     for (const f of simulateFixes(s, d.getTime(), hours * 3600, 1.05)) {
       const p = rec.push(f);
       if (p) pts.push(p);
@@ -233,7 +279,17 @@ export async function simulateDay() {
   }
   const day = { ...analyzeDay(key, pts), simulated: true };
   await set(ptsKey(key), pts);
-  store.set((st) => ({ days: { ...st.days, [key]: day } }));
+  // a couple of jumps and a lunch order, so every card has something to show
+  const jumps = Array.from({ length: 1 + Math.floor(r() * 4) }, () => {
+    const p = pts[Math.floor(r() * pts.length)];
+    return { t: p.t, ms: Math.round(250 + r() * 550), lat: p.lat, lng: p.lng };
+  });
+  store.set((st) => ({
+    days: { ...st.days, [key]: day },
+    air: { ...st.air, [key]: jumps },
+    tally: { ...st.tally, [key]: { kaiserschmarrn: 1, gluhwein: Math.floor(r() * 3) } }
+  }));
+  void shareTrack(key);
   await persist();
   await checkAchievements();
   await publishStats();
@@ -246,7 +302,8 @@ export async function clearSimulated() {
   const s = store.get();
   const days = Object.fromEntries(Object.entries(s.days).filter(([, d]) => !d.simulated));
   for (const k of Object.keys(s.days)) if (!days[k]) await del(ptsKey(k));
-  store.set({ days, unlocked: {} });
+  const keep = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => days[k] || k === s.todayKey));
+  store.set({ days, unlocked: {}, air: keep(s.air), tally: keep(s.tally) });
   await set('days', days);
   await checkAchievements();
   await publishStats();
@@ -262,6 +319,8 @@ function demoSource(onFix: (f: RawFix) => void): FixSource {
     // skip the lift queue so there's always something to watch
     for (let i = 0; st.activity === 'idle' && i < 400; i++) st = g.next().value as SimState;
     onFix(noisyFix(st, Date.now(), r));
+    // the demo skier catches some air now and then, so the airtime card can be seen working
+    if (st.activity === 'ski' && st.speed > 8 && r() < 0.006) onJump(Math.round(280 + r() * 520));
   }, 1000);
   return { stop: () => clearInterval(id) };
 }
@@ -297,6 +356,11 @@ export function lifetime(): MemberStats {
     bestByPiste: {},
     bestTimeByPiste: {},
     achievements: Object.keys(s.unlocked),
+    rides: [],
+    huts: {},
+    treats: {},
+    air: { count: 0, best: 0 },
+    bestDay: 0,
     updatedAt: Date.now()
   };
   for (const d of days) {
@@ -313,7 +377,13 @@ export function lifetime(): MemberStats {
     for (const [k, v] of Object.entries(d.liftCounts)) out.liftCounts[k] = (out.liftCounts[k] ?? 0) + v;
     for (const [k, v] of Object.entries(d.bestByPiste)) if (v.speed > (out.bestByPiste[k]?.speed ?? 0)) out.bestByPiste[k] = v;
     for (const [k, v] of Object.entries(d.bestTimeByPiste ?? {})) if (v.ms < (out.bestTimeByPiste![k]?.ms ?? Infinity)) out.bestTimeByPiste![k] = v;
+    for (const l of d.lifts) if (l.liftId !== 'unknown') out.rides!.push({ l: l.liftId, s: l.start });
+    for (const h of d.huts ?? []) out.huts![h.id] = (out.huts![h.id] ?? 0) + 1;
+    out.bestDay = Math.max(out.bestDay!, d.skiDistance);
   }
+  for (const day of Object.values(s.tally)) for (const [k, v] of Object.entries(day)) out.treats![k] = (out.treats![k] ?? 0) + v;
+  for (const jumps of Object.values(s.air)) for (const j of jumps) (out.air!.count++, (out.air!.best = Math.max(out.air!.best, j.ms)));
+  out.bingo = bingoTicks({ life: out, days, flags: s.flags, treats: out.treats!, photos: s.photos.filter((p) => p.by === out.uid).length }, s.bingo);
   const today = s.days[s.todayKey];
   if (today)
     out.today = {
@@ -325,7 +395,12 @@ export function lifetime(): MemberStats {
       firstLift: today.firstLift,
       lastRun: today.lastRun,
       liftCounts: today.liftCounts,
-      challengeDone: challengeFor(today.date).progress(today).p >= 1
+      challengeDone: challengeFor(today.date).progress(today).p >= 1,
+      avgSpeed: today.avgSpeed,
+      lifts: today.lifts.length,
+      huts: (today.huts ?? []).map((h) => h.id),
+      treats: s.tally[today.date] ?? {},
+      air: { count: (s.air[today.date] ?? []).length, best: Math.max(0, ...(s.air[today.date] ?? []).map((j) => j.ms)) }
     };
   return out;
 }
@@ -417,4 +492,58 @@ function checkSchedule() {
       navigator.vibrate?.([200, 100, 200]);
     }
   }
+}
+
+// ---------- crew games ----------
+
+export function addTreat(id: string, delta = 1) {
+  const s = store.get();
+  const day = { ...(s.tally[s.todayKey] ?? {}) };
+  day[id] = Math.max(0, (day[id] ?? 0) + delta);
+  store.set({ tally: { ...s.tally, [s.todayKey]: day } });
+  void checkBingo();
+  void publishStats();
+}
+
+export function toggleBingo(i: number) {
+  const s = store.get();
+  store.set({ bingo: s.bingo.includes(i) ? s.bingo.filter((x) => x !== i) : [...s.bingo, i] });
+  void checkBingo();
+  void publishStats();
+}
+
+/** Toasts the first line and the full card, once each. */
+async function checkBingo() {
+  const ticks = lifetime().bingo ?? [];
+  const lines = bingoLines(ticks);
+  for (const [key, hit, title] of [
+    ['mami.bingo.line', lines > 0, 'BINGO!'],
+    ['mami.bingo.full', ticks.length === 16, t('Full card!', 'Volle kaart!')]
+  ] as const) {
+    if (!hit || ls.get(key)) continue;
+    ls.set(key, '1');
+    toast('trophy', title, t('Holiday bingo', 'Vakantiebingo'), 7000, 'gold');
+    navigator.vibrate?.([80, 40, 80, 40, 200]);
+  }
+}
+
+export async function castVote(date: string, picks: Vote['picks']) {
+  await store.get().backend!.vote(date, picks);
+}
+
+/** Shares a downsampled day track (one point per 10 s) for the crew replay. */
+export async function shareTrack(date: string) {
+  const { me, backend, settings } = store.get();
+  if (!me || !backend || !settings.shareLocation) return;
+  const pts = await loadPoints(date);
+  if (pts.length < 10) return;
+  const flat: number[] = [];
+  let last = -Infinity;
+  for (const p of pts) {
+    if (p.t - last < 10_000) continue;
+    last = p.t;
+    flat.push(p.t, Math.round(p.lat * 1e5) / 1e5, Math.round(p.lng * 1e5) / 1e5, Math.round(p.v * 10) / 10);
+  }
+  const tr: SharedTrack = { uid: me.uid, name: me.name, color: me.color, date, flat };
+  await backend.publishTrack(tr).catch(() => {});
 }

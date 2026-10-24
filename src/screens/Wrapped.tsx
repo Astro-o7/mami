@@ -8,6 +8,8 @@ import { ACHIEVEMENTS } from '../lib/achievements';
 import { fmtKm, fmtRace, pathLength } from '../lib/geo';
 import { lifetime } from '../lib/services';
 import { useStore } from '../lib/store';
+import { bingoLines, hutName, liftBuddies, TREATS, treatName, VOTE_CATS } from '../lib/fun';
+import { voteWinners } from '../components/Games';
 
 const EVEREST = 8849;
 const peppo = liftById.get('steinermandl');
@@ -33,6 +35,22 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
   const kmRank = rank((s) => s.skiDistance);
   const speedRank = rank((s) => s.maxSpeed);
   const fastestPiste = Object.entries(st.bestByPiste).sort((a, b) => b[1].speed - a[1].speed)[0];
+  const votes = useStore((s) => s.votes);
+  const photos = useStore((s) => s.photos);
+  const treatTotal = Object.values(st.treats ?? {}).reduce((a, b) => a + b, 0);
+  const topTreat = Object.entries(st.treats ?? {}).sort((a, b) => b[1] - a[1])[0];
+  const favHut = Object.entries(st.huts ?? {}).sort((a, b) => b[1] - a[1])[0];
+  const titles = useMemo(() => {
+    const won: Record<string, number> = {};
+    for (const d of new Set(votes.map((v) => v.date))) {
+      for (const [cat, w] of Object.entries(voteWinners(votes, d))) if (w?.uid === me.uid) won[cat] = (won[cat] ?? 0) + 1;
+    }
+    return won;
+  }, [votes]);
+  const buddy = useMemo(() => {
+    const top = [...liftBuddies(crew).entries()].filter(([k]) => k.split('|').includes(me.uid)).sort((a, b) => b[1] - a[1])[0];
+    return top && { name: crew.find((c) => c.uid === top[0].split('|').find((u) => u !== me.uid))?.name.split(' ')[0], n: top[1] };
+  }, [crew]);
 
   const slides: { bg: string; body: ReactNode }[] = [
     {
@@ -113,6 +131,72 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
         </>
       )
     },
+    ...(treatTotal || favHut
+      ? [
+          {
+            bg: 'linear-gradient(160deg, #6b3a1f, #1e0f08)',
+            body: (
+              <>
+                <Small>{t('Hut life', 'Hüttenleven')}</Small>
+                {topTreat && <div style={{ fontSize: 64 }}>{TREATS.find((x) => x.id === topTreat[0])?.emoji}</div>}
+                <Huge>{treatTotal}</Huge>
+                <Small>{treatTotal === 1 ? t('treat on the mountain', 'lekkernij op de berg') : t('treats on the mountain', 'lekkernijen op de berg')}{topTreat ? `, ${t('mostly', 'vooral')} ${treatName(topTreat[0])} (${topTreat[1]}×)` : ''}</Small>
+                {favHut && (
+                  <Small>
+                    {t('Your hut', 'Jouw hut')}: <b style={{ color: '#fff' }}>{hutName(favHut[0])}</b> · {favHut[1]}× {t('lunch', 'lunch')}
+                  </Small>
+                )}
+              </>
+            )
+          }
+        ]
+      : []),
+    {
+      bg: 'linear-gradient(160deg, #3b1f6b, #0f0820)',
+      body: (
+        <>
+          <Small>{t('The fun stuff', 'Het leuke werk')}</Small>
+          <Big>
+            {t('Bingo', 'Bingo')} {st.bingo?.length ?? 0}/16{bingoLines(st.bingo ?? []) ? ` · ${bingoLines(st.bingo ?? [])}× BINGO` : ''}
+          </Big>
+          {(st.air?.best ?? 0) > 0 && (
+            <Small>
+              {t('Longest airtime', 'Langste airtime')}: <b style={{ color: '#fff' }}>{((st.air?.best ?? 0) / 1000).toFixed(2)} s</b> ({st.air?.count} {t('jumps', 'sprongen')})
+            </Small>
+          )}
+          {buddy && (
+            <Small>
+              {t('Lift buddy', 'Liftmaatje')}: <b style={{ color: '#fff' }}>{buddy.name}</b> · {buddy.n} {t('rides together', 'ritten samen')}
+            </Small>
+          )}
+          {VOTE_CATS.filter((c) => titles[c.id]).map((c) => (
+            <Small key={c.id}>
+              {t(...c.title)}: <b style={{ color: '#fff' }}>{titles[c.id]}×</b>
+            </Small>
+          ))}
+        </>
+      )
+    },
+    ...(photos.length
+      ? [
+          {
+            bg: 'linear-gradient(160deg, #0f3d4a, #050c1e)',
+            body: (
+              <>
+                <Small>{t('The crew in pictures', 'De crew in beeld')}</Small>
+                <div className="wrapped-photos">
+                  {photos.slice(0, 6).map((p) => (
+                    <img key={p.id} src={p.data} alt="" />
+                  ))}
+                </div>
+                <Small>
+                  {photos.length} {photos.length === 1 ? t('photo', 'foto') : t('photos', 'foto’s')}
+                </Small>
+              </>
+            )
+          }
+        ]
+      : []),
     {
       bg: 'linear-gradient(160deg, #14295C, #050C1E)',
       body: (

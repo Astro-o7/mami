@@ -5,7 +5,9 @@ import { Avatar, Page, PisteName, Section, Stat } from '../components/ui';
 import type { MemberStats } from '../lib/backend/types';
 import { challengeFor } from '../lib/challenges';
 import { fmtKm, fmtRace, fmtTime } from '../lib/geo';
-import { useStore } from '../lib/store';
+import { dateKey, store, useStore } from '../lib/store';
+import { liftBuddies } from '../lib/fun';
+import { PhotoWall, VoteCard } from '../components/Games';
 
 type Today = NonNullable<MemberStats['today']>;
 interface Award {
@@ -23,7 +25,9 @@ const AWARDS: Award[] = [
   { icon: 'repeat', title: ['Lap machine', 'Rondjesmachine'], pick: (d) => d.runs, fmt: (v) => `${v} ${t('runs', 'afdalingen')}` },
   { icon: 'sunrise', title: ['First up', 'Eerste in de lift'], pick: (t) => t.firstLift, lowest: true, fmt: (v) => fmtTime(v) },
   { icon: 'sunset', title: ['Last down', 'Laatste beneden'], pick: (t) => t.lastRun, fmt: (v) => fmtTime(v) },
-  { icon: 'kids', title: ['Pannenkoeken champion', 'Pannenkoekenkampioen'], pick: (d) => d.liftCounts?.['bidner'] || undefined, fmt: (v) => `${v} ${t('rides', 'ritten')}` }
+  { icon: 'kids', title: ['Pannenkoeken champion', 'Pannenkoekenkampioen'], pick: (d) => d.liftCounts?.['bidner'] || undefined, fmt: (v) => `${v} ${t('rides', 'ritten')}` },
+  { icon: 'sparkle', title: ['Longest airtime', 'Langste airtime'], pick: (d) => d.air?.best || undefined, fmt: (v) => `${(v / 1000).toFixed(2)} s` },
+  { icon: 'food', title: ['Hut hero', 'Hüttenheld'], pick: (d) => Object.values(d.treats ?? {}).reduce((a, b) => a + b, 0) || undefined, fmt: (v) => `${v}×` }
 ];
 
 /** End-of-day summary: your day, the daily challenge and the crew awards. */
@@ -48,6 +52,12 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
     }).filter((x) => x.winner);
   }, [stats, date]);
   const doneCount = stats.filter((s) => s.today?.date === date && s.today.challengeDone).length;
+  const photos = useStore((s) => s.photos).filter((p) => dateKey(p.t) === date);
+  const duo = useMemo(() => {
+    const start = new Date(`${date}T00:00:00`).getTime();
+    const top = [...liftBuddies(stats, start).entries()].sort((a, b) => b[1] - a[1])[0];
+    return top && { names: top[0].split('|').map((u) => (u === me.uid ? t('You', 'Jij') : stats.find((s) => s.uid === u)?.name.split(' ')[0] ?? '?')), n: top[1] };
+  }, [stats, date]);
 
   return (
     <Page title={`${t('Recap', 'Dagoverzicht')} · ${new Date(date).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })}`} onBack={onBack}>
@@ -139,6 +149,34 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
         </Section>
       )}
 
+      {duo && (
+        <Section title={t('Lift buddies of the day', 'Liftmaatjes van de dag')}>
+          <div className="card flex" style={{ gap: 12 }}>
+            <div className="ico-tile" style={{ color: 'var(--bad)' }}>
+              <Icon name="heart" size={18} />
+            </div>
+            <b style={{ flex: 1 }}>{duo.names.join(' & ')}</b>
+            <span className="value-cell">
+              {duo.n}
+              <small>{t('rides', 'ritten')}</small>
+            </span>
+          </div>
+        </Section>
+      )}
+
+      <Section title={t('Vote', 'Stemmen')}>
+        <VoteCard date={date} />
+      </Section>
+
+      <Section title={t('Photos of the day', 'Foto’s van de dag')}>
+        <PhotoWall photos={photos} />
+      </Section>
+
+      {day && (
+        <button className="btn block mt2" onClick={() => store.set({ overlay: { kind: 'replay', date } })}>
+          <Icon name="play" size={18} /> {t('Replay the day in 3D', 'Bekijk de dag terug in 3D')}
+        </button>
+      )}
       {day && (
         <button className="btn block mt2" onClick={() => openDay(date)}>
           <Icon name="chart" size={18} /> {t('Speed graph and map', 'Snelheidsgrafiek en kaart')}

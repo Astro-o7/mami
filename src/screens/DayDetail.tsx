@@ -7,7 +7,7 @@ import { Page, PisteName, Stat } from '../components/ui';
 import { liftById } from '../data/resort';
 import { fmtDuration, fmtKm, fmtRace, fmtTime } from '../lib/geo';
 import { loadPoints } from '../lib/services';
-import { useStore } from '../lib/store';
+import { store, useStore } from '../lib/store';
 import type { DaySummary, TrackPoint } from '../lib/tracker/types';
 
 export function DayDetail({ date: initial, onBack }: { date: string; onBack: () => void }) {
@@ -64,6 +64,11 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
         )}
         {points.length < 2 && <div className="empty">{t('No track recorded for this day.', 'Geen route opgenomen op deze dag.')}</div>}
       </div>
+      {points.length > 1 && (
+        <button className="btn block" style={{ marginTop: 8 }} onClick={() => store.set({ overlay: { kind: 'replay', date } })}>
+          <Icon name="play" size={16} /> {t('Replay in 3D with the crew', 'Terugkijken in 3D met de crew')}
+        </button>
+      )}
       <div className="legend">
         {[10, 25, 40, 55, 70].map((k) => (
           <span key={k}>

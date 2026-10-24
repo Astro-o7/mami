@@ -53,10 +53,12 @@ const PATHS = {
   sparkle: '<path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/>',
   food: '<path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18"/><path d="M17 3c-2 0-3 2.5-3 6s1.5 4 3 4v8"/>',
   home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   park: '<path d="M3 17c4 0 5-8 9-8s5 8 9 8"/><path d="M3 21h18"/>',
   kids: '<circle cx="12" cy="6" r="3"/><path d="M8 21v-6l-2-3 3-2h6l3 2-2 3v6"/>',
   peak: '<path d="M3 20 12 5l9 15H3z"/><path d="m9.5 9.5 2.5 2 2.5-2"/>',
   ghost: '<path d="M5 21V10a7 7 0 0 1 14 0v11l-2.5-2-2.3 2-2.2-2-2.2 2-2.3-2L5 21z"/><path d="M9.5 10h.01M14.5 10h.01"/>',
+  bars: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
   play: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/>',
   reset: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v5h5"/>'

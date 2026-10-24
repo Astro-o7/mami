@@ -30,5 +30,19 @@ service cloud.firestore {
       );
       allow delete: if isMember() && resource.data.by == request.auth.uid;
     }
+    // evening vote: one doc per person per day, id = date_uid
+    match /votes/{id} {
+      allow read: if isMember();
+      allow write: if isMember() && request.resource.data.voter == request.auth.uid && id == request.resource.data.date + '_' + request.auth.uid;
+    }
+    match /photos/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && request.resource.data.by == request.auth.uid && request.resource.data.data.size() < 400000;
+      allow delete: if isMember() && resource.data.by == request.auth.uid;
+    }
+    match /tracks/{id} {
+      allow read: if isMember();
+      allow write: if isMember() && request.resource.data.uid == request.auth.uid && id == request.resource.data.date + '_' + request.auth.uid;
+    }
   }
 }

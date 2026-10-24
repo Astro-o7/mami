@@ -290,7 +290,37 @@ export function analyzeDay(date: string, pts: TrackPoint[]): DaySummary {
     sum.lastRun = run.end;
   }
   sum.avgSpeed = movingTime ? movingDist / (movingTime / 1000) : 0;
+  if (date) sum.huts = hutVisits(pts);
   return sum;
+}
+
+const HUT_RANGE = 70; // m
+const HUT_MIN_STAY = 10 * 60_000;
+
+/**
+ * Lunch stops: at least 10 minutes within 70 m of a hut. GPS often drops out indoors,
+ * so a gap is fine as long as the next fix is still at the same hut.
+ */
+export function hutVisits(pts: TrackPoint[]): { id: string; start: number; end: number }[] {
+  const huts = resort.pois.filter((p) => p.kind === 'hut');
+  const out: { id: string; start: number; end: number }[] = [];
+  let cur: { id: string; start: number; end: number } | null = null;
+  for (const p of pts) {
+    if (p.v > 3) {
+      // moving fast means skiing or a lift ride, not lunch
+      if (cur && cur.end - cur.start >= HUT_MIN_STAY) out.push(cur);
+      cur = null;
+      continue;
+    }
+    const hut = huts.find((h) => haversine(p.lat, p.lng, h.pos[0], h.pos[1]) < HUT_RANGE);
+    if (hut && cur?.id === hut.id) cur.end = p.t;
+    else {
+      if (cur && cur.end - cur.start >= HUT_MIN_STAY) out.push(cur);
+      cur = hut ? { id: hut.id, start: p.t, end: p.t } : null;
+    }
+  }
+  if (cur && cur.end - cur.start >= HUT_MIN_STAY) out.push(cur);
+  return out;
 }
 
 /** Activity at the latest point, for the live speedometer badge. */

@@ -3,7 +3,7 @@ import { t } from '../lib/i18n';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { difficultyColor, difficultyName, pisteLines as linesOf, resort } from '../data/resort';
-import type { LiveLocation, Meetup } from '../lib/backend/types';
+import type { LiveLocation, Meetup, Photo } from '../lib/backend/types';
 import type { TrackPoint } from '../lib/tracker/types';
 import { useStore, type MapStyle } from '../lib/store';
 import { loadDem, renderRelief } from '../lib/dem';
@@ -53,6 +53,9 @@ export interface MapViewProps {
   members?: LiveLocation[];
   meUid?: string;
   meetups?: Meetup[];
+  /** crew photos with a location, shown as thumbnails */
+  photos?: Photo[];
+  onPhoto?: (id: string) => void;
   pick?: [number, number] | null;
   onPick?: (lat: number, lng: number) => void;
   onReady?: (map: L.Map) => void;
@@ -132,7 +135,7 @@ export function MapView(props: MapViewProps) {
     syncLabels();
     pistes.addTo(m);
     layers.current.pistes = pistes;
-    for (const k of ['track', 'members', 'meetups', 'overlay'] as const) layers.current[k] = L.layerGroup().addTo(m);
+    for (const k of ['track', 'members', 'meetups', 'photos', 'overlay'] as const) layers.current[k] = L.layerGroup().addTo(m);
 
     m.on('click', (e: L.LeafletMouseEvent) => onPick.current?.(e.latlng.lat, e.latlng.lng));
     props.onReady?.(m);
@@ -254,6 +257,20 @@ export function MapView(props: MapViewProps) {
         .addTo(g);
     }
   }, [props.meetups]);
+
+  // photos
+  const onPhoto = useRef(props.onPhoto);
+  onPhoto.current = props.onPhoto;
+  useEffect(() => {
+    const g = layers.current.photos as L.LayerGroup;
+    g.clearLayers();
+    for (const p of props.photos ?? []) {
+      if (p.lat == null || p.lng == null) continue;
+      L.marker([p.lat, p.lng], { pane: 'labels', icon: L.divIcon({ className: '', html: `<div class="photo-pin" style="border-color:${p.color}"><img src="${p.data}" alt=""></div>`, iconSize: [0, 0] }) })
+        .on('click', () => onPhoto.current?.(p.id))
+        .addTo(g);
+    }
+  }, [props.photos]);
 
   return <div ref={el} className="map" />;
 }

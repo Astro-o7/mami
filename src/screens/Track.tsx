@@ -4,12 +4,16 @@ import { LogoMark } from '../brand/Logo';
 import { Speedometer } from '../components/Speedometer';
 import { Icon } from '../components/icons';
 import { PisteName, Stat } from '../components/ui';
-import { liftById, resort } from '../data/resort';
-import { fmtDuration, fmtKm, haversine } from '../lib/geo';
-import { startTracking, stopTracking } from '../lib/services';
+import { liftById, pisteById, resort } from '../data/resort';
+import { fmtDuration, fmtKm, fmtRace, haversine } from '../lib/geo';
+import { addTreat, startTracking, stopTracking } from '../lib/services';
 import { store, useStore } from '../lib/store';
 import { challengeFor } from '../lib/challenges';
 import { useWeather, weatherIcon } from '../lib/weather';
+import { hutName, TREATS } from '../lib/fun';
+import { clearGhost } from '../lib/ghost';
+import { pickPhoto } from '../lib/photos';
+import { jumpHeight } from '../lib/airtime';
 
 export function Track({ openDay }: { openDay: (date: string) => void }) {
   const me = useStore((s) => s.me)!;
@@ -48,6 +52,10 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
             <h1>{me.name.split(' ')[0]}</h1>
           </div>
         </div>
+        <div className="flex" style={{ gap: 8 }}>
+        <button className="icon-btn" aria-label={t('Take a photo', 'Foto maken')} onClick={pickPhoto} style={{ width: 40, height: 40 }}>
+          <Icon name="camera" size={19} />
+        </button>
         {wx && (
           <div className="chip" title={t('Weather at 2,000 m', 'Weer op 2.000 m')}>
             <Icon name={weatherIcon(wx.code)} size={16} style={{ color: 'var(--accent)' }} />
@@ -55,6 +63,7 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
             {wx.snowToday > 0 && <span className="muted">· {wx.snowToday.toFixed(0)} {t('cm new', 'cm vers')}</span>}
           </div>
         )}
+        </div>
       </div>
 
       <div className="card" style={{ padding: '8px 16px 16px' }}>
@@ -131,6 +140,7 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
       </div>
 
       {tracking && live && <NowLine />}
+      <GhostCard />
 
       <div className="grid3" style={{ marginTop: 10 }}>
         <Stat label={t('Skied', 'Geskied')} value={fmtKm(day?.skiDistance ?? 0)} unit="km" />
@@ -138,7 +148,9 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
         <Stat label={t('Runs', 'Afdalingen')} value={day?.runs.length ?? 0} />
       </div>
 
+      <AirCard />
       <ChallengeCard />
+      <TreatsCard />
 
       {!tracking && !!day?.runs.length && (
         <button className="btn block" style={{ marginTop: 10 }} onClick={() => store.set({ overlay: { kind: 'recap', date: todayKey } })}>
@@ -217,6 +229,97 @@ function ChallengeCard() {
       </div>
       <div className="bar" style={{ marginTop: 10 }}>
         <i style={{ width: `${p * 100}%`, background: p >= 1 ? 'var(--gold)' : undefined }} />
+      </div>
+    </div>
+  );
+}
+
+/** Live ghost race: who's ahead, or what to do to start. */
+function GhostCard() {
+  const g = useStore((s) => s.ghost);
+  if (!g) return null;
+  const p = pisteById.get(g.piste);
+  const ahead = (g.gap ?? 0) >= 0;
+  return (
+    <div className="card" style={{ marginTop: 10, padding: '12px 14px', borderColor: 'rgba(124,196,255,.4)' }}>
+      <div className="flex" style={{ gap: 12 }}>
+        <div className="ico-tile">
+          <Icon name="ghost" size={18} />
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="muted small flex" style={{ gap: 6 }}>
+            {t('Ghost race', 'Ghost race')} · <PisteName id={g.piste} size="sm" /> · {fmtRace(g.ms)}
+          </div>
+          <div style={{ fontWeight: 700 }}>
+            {g.phase === 'waiting' && t(`Ski ${p?.label} from the top to start`, `Skie ${p?.label} vanaf de top om te starten`)}
+            {g.phase === 'racing' && t(`Racing ${g.name}`, `Race tegen ${g.name}`)}
+            {g.phase === 'done' && (ahead ? t(`You beat ${g.name}!`, `Je verslaat ${g.name}!`) : t(`${g.name} wins`, `${g.name} wint`))}
+          </div>
+        </div>
+        {g.phase !== 'waiting' && g.gap != null && (
+          <div className="ghost-gap" style={{ color: ahead ? 'var(--good)' : 'var(--bad)' }}>
+            {ahead ? '−' : '+'}
+            {(Math.abs(g.gap) / 1000).toFixed(1)}
+          </div>
+        )}
+        <button className="btn sm ghost" onClick={clearGhost} aria-label={t('Stop the race', 'Stop de race')}>
+          <Icon name="close" size={16} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Jumps today, when airtime is switched on. */
+function AirCard() {
+  const on = useStore((s) => s.settings.airtime);
+  const jumps = useStore((s) => s.air[s.todayKey]) ?? [];
+  if (!on) return null;
+  const best = Math.max(0, ...jumps.map((j) => j.ms));
+  return (
+    <div className="card flex" style={{ marginTop: 10, padding: '12px 14px', gap: 12 }}>
+      <div className="ico-tile">
+        <Icon name="sparkle" size={18} />
+      </div>
+      <div style={{ flex: 1 }}>
+        <div className="muted small">{t('Airtime today', 'Airtime vandaag')}</div>
+        <div style={{ fontWeight: 700 }}>
+          {jumps.length ? t(`${jumps.length} jumps`, `${jumps.length} sprongen`) : t('No jumps yet', 'Nog geen sprongen')}
+        </div>
+      </div>
+      {best > 0 && (
+        <div style={{ textAlign: 'right' }}>
+          <div className="num" style={{ fontSize: 20 }}>{(best / 1000).toFixed(2)} s</div>
+          <div className="muted small">≈ {Math.round(jumpHeight(best) * 100)} cm</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Hut treats: one tap per Kaiserschmarrn. Shows where you had lunch if the GPS spotted it. */
+function TreatsCard() {
+  const tally = useStore((s) => s.tally[s.todayKey]) ?? {};
+  const huts = useStore((s) => s.days[s.todayKey]?.huts) ?? [];
+  const [undo, setUndo] = useState(false);
+  return (
+    <div className="card" style={{ marginTop: 10, padding: '12px 14px' }}>
+      <div className="between" style={{ marginBottom: 10 }}>
+        <div>
+          <b>{t('Hut tally', 'Hüttenteller')}</b>
+          <div className="muted small">{huts.length ? `${t('Lunch at', 'Lunch bij')} ${[...new Set(huts.map((h) => hutName(h.id)))].join(', ')}` : t('Tap what you had', 'Tik aan wat je nam')}</div>
+        </div>
+        <button className={`chip ${undo ? 'on' : ''}`} onClick={() => setUndo((u) => !u)} style={{ padding: '4px 10px' }}>
+          {undo ? t('Done', 'Klaar') : '−1'}
+        </button>
+      </div>
+      <div className="flex" style={{ gap: 6 }}>
+        {TREATS.map((x) => (
+          <button key={x.id} className="treat-btn" onClick={() => addTreat(x.id, undo ? -1 : 1)} aria-label={`${t(...x.name)} ${undo ? '−1' : '+1'}`}>
+            <span>{x.emoji}</span>
+            <b>{tally[x.id] ?? 0}</b>
+          </button>
+        ))}
       </div>
     </div>
   );

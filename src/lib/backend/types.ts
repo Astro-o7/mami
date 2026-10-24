@@ -23,6 +23,18 @@ export interface MemberStats {
   bestByPiste: Record<string, { speed: number; t: number }>;
   bestTimeByPiste?: Record<string, { ms: number; t: number }>;
   achievements: string[];
+  /** every lift ride of the trip, for spotting lift buddies */
+  rides?: { l: string; s: number }[];
+  /** hut visits (auto-detected lunch stops) per hut */
+  huts?: Record<string, number>;
+  /** Kaiserschmarrn, Glühwein & co. */
+  treats?: Record<string, number>;
+  /** ticked holiday-bingo squares */
+  bingo?: number[];
+  /** jumps measured by the motion sensors: count and longest airtime in ms */
+  air?: { count: number; best: number };
+  /** most kilometres skied in a single day */
+  bestDay?: number;
   today?: {
     date: string;
     skiDistance: number;
@@ -33,6 +45,11 @@ export interface MemberStats {
     lastRun?: number;
     liftCounts?: Record<string, number>;
     challengeDone?: boolean;
+    avgSpeed?: number;
+    lifts?: number;
+    huts?: string[];
+    treats?: Record<string, number>;
+    air?: { count: number; best: number };
   };
   updatedAt: number;
 }
@@ -65,6 +82,38 @@ export interface Meetup {
   rsvp: Record<string, Rsvp>;
 }
 
+export type VoteCat = 'crash' | 'style' | 'mvp';
+
+/** One person's evening vote for a day. */
+export interface Vote {
+  date: string;
+  voter: string;
+  picks: Partial<Record<VoteCat, string>>;
+}
+
+export interface Photo {
+  id: string;
+  by: string;
+  byName: string;
+  color: string;
+  t: number;
+  lat?: number;
+  lng?: number;
+  caption?: string;
+  /** small JPEG as a data URL (~50 kB), so no separate file storage is needed */
+  data: string;
+}
+
+/** A day's track shared for the crew replay, downsampled to one point per ~10 s. */
+export interface SharedTrack {
+  uid: string;
+  name: string;
+  color: string;
+  date: string;
+  /** flat [t, lat, lng, speed, …] — Firestore can't store nested arrays */
+  flat: number[];
+}
+
 export type Unsub = () => void;
 
 export interface Backend {
@@ -85,6 +134,16 @@ export interface Backend {
   rsvp(id: string, r: Rsvp): Promise<void>;
   deleteMeetup(id: string): Promise<void>;
   onMeetups(cb: (m: Meetup[]) => void): Unsub;
+
+  vote(date: string, picks: Vote['picks']): Promise<void>;
+  onVotes(cb: (v: Vote[]) => void): Unsub;
+
+  addPhoto(p: Omit<Photo, 'id' | 'by' | 'byName' | 'color'>): Promise<void>;
+  deletePhoto(id: string): Promise<void>;
+  onPhotos(cb: (p: Photo[]) => void): Unsub;
+
+  publishTrack(tr: SharedTrack): Promise<void>;
+  getTracks(date: string): Promise<SharedTrack[]>;
 
   /** Registers this device for background push. Returns false when unsupported. */
   enablePush(): Promise<boolean>;

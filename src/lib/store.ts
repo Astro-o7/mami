@@ -1,7 +1,7 @@
 import { ls } from './safeStorage';
 import type { IconName } from '../components/icons';
 import { useSyncExternalStore } from 'react';
-import type { Backend, LiveLocation, Meetup, Member, MemberStats } from './backend/types';
+import type { Backend, LiveLocation, Meetup, Member, MemberStats, Photo, Vote } from './backend/types';
 import type { Activity, DaySummary, TrackPoint } from './tracker/types';
 
 export type MapStyle = 'mami' | 'snow' | 'topo' | 'satellite';
@@ -14,6 +14,27 @@ export interface Settings {
   autoStop: string; // "HH:MM" or ""
   keepAwake: boolean;
   notifications: boolean;
+  /** jump detection with the motion sensors (just for fun) */
+  airtime: boolean;
+}
+
+export interface Jump {
+  t: number;
+  ms: number;
+  lat?: number;
+  lng?: number;
+}
+
+/** Racing a crew member's best time on one piste, called out by voice. */
+export interface Ghost {
+  piste: string;
+  uid: string;
+  name: string;
+  ms: number;
+  /** live state while racing */
+  phase: 'waiting' | 'racing' | 'done';
+  gap?: number; // ms, positive = you're ahead
+  result?: number; // your time, ms
 }
 
 export interface Toast {
@@ -46,8 +67,19 @@ export interface State {
   flags: Record<string, number>;
   unlocked: Record<string, number>; // achievement id → unlocked at
   toasts: Toast[];
+  votes: Vote[];
+  photos: Photo[];
+  /** treats per day: date → treat → count */
+  tally: Record<string, Record<string, number>>;
+  /** bingo squares ticked by hand */
+  bingo: number[];
+  /** jumps per day */
+  air: Record<string, Jump[]>;
+  ghost?: Ghost;
   /** full-screen story pages */
-  overlay?: { kind: 'recap'; date: string } | { kind: 'wrapped' };
+  overlay?: { kind: 'recap'; date: string } | { kind: 'wrapped' } | { kind: 'replay'; date: string };
+  /** photo open in the full-screen viewer (on top of any page) */
+  viewPhoto?: string;
 }
 
 const SETTINGS_KEY = 'mami.settings';
@@ -77,10 +109,21 @@ let state: State = {
   locations: [],
   stats: [],
   meetups: [],
-  settings: loadJSON<Settings>(SETTINGS_KEY, { lang: navigator.language?.toLowerCase().startsWith('en') ? 'en' : 'nl', mapStyle: 'mami', shareLocation: true, autoTrack: true, autoStop: '16:15', keepAwake: false, notifications: false }),
+  settings: loadJSON<Settings>(SETTINGS_KEY, { lang: navigator.language?.toLowerCase().startsWith('en') ? 'en' : 'nl', mapStyle: 'mami', shareLocation: true, autoTrack: true, autoStop: '16:15', keepAwake: false, notifications: false, airtime: false }),
   flags: loadJSON<Record<string, number>>('mami.flags', {}),
   unlocked: loadJSON<Record<string, number>>('mami.unlocked', {}),
-  toasts: []
+  toasts: [],
+  votes: [],
+  photos: [],
+  tally: loadJSON<Record<string, Record<string, number>>>('mami.tally', {}),
+  bingo: (() => {
+    try {
+      return JSON.parse(ls.get('mami.bingo') || '[]') as number[];
+    } catch {
+      return [];
+    }
+  })(),
+  air: loadJSON<Record<string, Jump[]>>('mami.air', {})
 };
 
 const listeners = new Set<() => void>();
@@ -93,6 +136,9 @@ export const store = {
     if (p.settings) ls.set(SETTINGS_KEY, JSON.stringify(state.settings));
     if (p.flags) ls.set('mami.flags', JSON.stringify(state.flags));
     if (p.unlocked) ls.set('mami.unlocked', JSON.stringify(state.unlocked));
+    if (p.tally) ls.set('mami.tally', JSON.stringify(state.tally));
+    if (p.bingo) ls.set('mami.bingo', JSON.stringify(state.bingo));
+    if (p.air) ls.set('mami.air', JSON.stringify(state.air));
     listeners.forEach((l) => l());
   },
   subscribe(l: () => void) {

@@ -18,6 +18,7 @@ export function MapScreen() {
   const me = useStore((s) => s.me)!;
   const locations = useStore((s) => s.locations);
   const meetups = useStore((s) => s.meetups);
+  const photos = useStore((s) => s.photos);
   const live = useStore((s) => s.live);
   const myActivity = useStore((s) => s.activity);
   const share = useStore((s) => s.settings.shareLocation);
@@ -58,6 +59,8 @@ export function MapScreen() {
         members={everyone}
         meUid={me.uid}
         meetups={upcoming}
+        photos={photos}
+        onPhoto={(id) => store.set({ viewPhoto: id })}
         pick={pick}
         onReady={(m) => (map.current = m)}
         onPick={

@@ -7,7 +7,8 @@ import { MyTrip } from './MyTrip';
 import { resort } from '../data/resort';
 import { ACHIEVEMENTS, type Achievement } from '../lib/achievements';
 import { AVATAR_COLORS } from '../lib/backend/types';
-import { achievementProgress, clearSimulated, publishStats, simulateDay, stopTracking } from '../lib/services';
+import { achievementProgress, clearSimulated, publishStats, simulateDay, stopTracking, syncAirtime } from '../lib/services';
+import { requestMotion } from '../lib/airtime';
 import { store, toast, useStore } from '../lib/store';
 
 export function Me({ openDay }: { openDay: (d: string) => void }) {
@@ -126,6 +127,20 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
               <div className="sub">{t('Best GPS in a browser; costs battery. Not needed in the installed app', 'Beste GPS in een browser; kost batterij. Niet nodig in de geïnstalleerde app')}</div>
             </div>
             <Switch checked={settings.keepAwake} onChange={(v) => set({ keepAwake: v })} />
+          </div>
+          <div className="row">
+            <div className="grow">
+              <div className="title">{t('Airtime (just for fun)', 'Airtime (voor de lol)')}</div>
+              <div className="sub">{t('Measures jumps with the motion sensor while you ski. Rough: a phone in a pocket only roughly agrees', 'Meet sprongen met de bewegingssensor tijdens het skiën. Grof: een telefoon in je zak meet het maar ongeveer')}</div>
+            </div>
+            <Switch
+              checked={settings.airtime}
+              onChange={async (v) => {
+                if (v && !(await requestMotion())) return toast('alert', t('Motion sensor blocked', 'Bewegingssensor geblokkeerd'), t('Allow motion access in your phone settings.', 'Sta bewegingstoegang toe in je telefooninstellingen.'));
+                set({ airtime: v });
+                syncAirtime();
+              }}
+            />
           </div>
         </div>
       </Section>
