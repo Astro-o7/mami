@@ -19,7 +19,8 @@ export interface Piste {
 
 export interface Lift {
   id: string;
-  name: string;
+  name: string; // the name the group uses
+  official?: string; // the lift company's name
   kind: 'gondola' | 'chair6' | 'chair4' | 'tbar' | 'button';
   path: LatLngAlt[]; // bottom → top
   rideMinutes?: number;
@@ -133,8 +134,28 @@ function fillAltitudes(r: Resort): Resort {
   return { ...r, pistes: r.pistes.map((p) => ({ ...p, path: fix(p.path) })), lifts: r.lifts.map((l) => ({ ...l, path: fix(l.path) })) };
 }
 
+/** What our group calls the lifts (OSM id → nickname). */
+const NICKNAMES: Record<string, string> = {
+  zettersfeldbahn: 'Gondola',
+  steinermandl: 'Peppo lift',
+  wartschenbrunn: 'Biedner lift',
+  faschingalm: 'Fasching lift',
+  schoberkopfl: 'Anker lift',
+  bidner: 'Pannenkoeken lift'
+};
+// Only the huts and tops people actually meet at; OSM also has peaks well off the pistes.
+const HIDDEN_POIS = new Set(['goiselemandl']);
+
+function withGroupNames(r: Resort): Resort {
+  return {
+    ...r,
+    lifts: r.lifts.map((l) => (NICKNAMES[l.id] ? { ...l, official: l.name, name: NICKNAMES[l.id] } : l)),
+    pois: r.pois.filter((p) => !HIDDEN_POIS.has(p.id))
+  };
+}
+
 const fromOsm = Object.values(osm)[0];
-export const resort: Resort = fromOsm ? fillAltitudes(fromOsm) : approximate;
+export const resort: Resort = withGroupNames(fromOsm ? fillAltitudes(fromOsm) : approximate);
 
 export const difficultyColor: Record<Difficulty, string> = {
   blue: '#2F7DF6',

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { LogoMark, MOTTO, Wordmark } from '../brand/Logo';
 import { Avatar, Modal, Section, Switch } from '../components/ui';
 import { Icon } from '../components/icons';
+import { MyTrip } from './MyTrip';
 import { resort } from '../data/resort';
 import { ACHIEVEMENTS, type Achievement } from '../lib/achievements';
 import { AVATAR_COLORS } from '../lib/backend/types';
@@ -25,12 +26,14 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
 
   return (
     <div className="screen">
-      <div className="card flex" style={{ gap: 14, padding: 18 }}>
-        <Avatar name={me.name} color={me.color} size="lg" />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 22, fontWeight: 800 }}>{me.name}</div>
-          <div className="muted small">
-            {count} of {ACHIEVEMENTS.length} achievements
+      <div className="topbar" style={{ marginBottom: 8 }}>
+        <div className="brand">
+          <Avatar name={me.name} color={me.color} size="lg" />
+          <div style={{ minWidth: 0 }}>
+            <h1>{me.name}</h1>
+            <div className="muted small">
+              {count} of {ACHIEVEMENTS.length} achievements
+            </div>
           </div>
         </div>
         <button className="btn sm" onClick={() => setEdit(true)}>
@@ -38,19 +41,16 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
         </button>
       </div>
 
-      <Section title="Achievements" action={<span className="muted small num">{Math.round((count / ACHIEVEMENTS.length) * 100)}%</span>}>
-        {(['Explorer', 'Speed', 'Endurance', 'Social'] as const).map((g) => (
-          <div key={g} style={{ marginBottom: 14 }}>
-            <div className="eyebrow" style={{ margin: '0 4px 8px' }}>
-              {g}
-            </div>
-            <div className="ach-grid">
-              {ACHIEVEMENTS.filter((a) => a.group === g).map((a) => (
-                <Medal key={a.id} a={a} p={unlocked[a.id] ? 1 : progress[a.id] ?? 0} onClick={() => setDetail(a)} />
-              ))}
-            </div>
-          </div>
-        ))}
+      <MyTrip openDay={openDay} />
+
+      <Section title="Achievements" action={<span className="muted small num">{count} / {ACHIEVEMENTS.length}</span>}>
+        <div className="ach-grid">
+          {ACHIEVEMENTS.slice()
+            .sort((x, y) => Number(!!unlocked[y.id]) - Number(!!unlocked[x.id]) || (progress[y.id] ?? 0) - (progress[x.id] ?? 0))
+            .map((a) => (
+              <Medal key={a.id} a={a} p={unlocked[a.id] ? 1 : progress[a.id] ?? 0} onClick={() => setDetail(a)} />
+            ))}
+        </div>
       </Section>
 
       <Section title="Settings">

@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { LogoMark } from '../brand/Logo';
 import { Speedometer } from '../components/Speedometer';
 import { Icon } from '../components/icons';
-import { PisteName, Section, Stat } from '../components/ui';
-import { fmtDuration, fmtKm, fmtTime } from '../lib/geo';
+import { PisteName, Stat } from '../components/ui';
+import { liftById, pisteById, resort } from '../data/resort';
+import { fmtDuration, fmtKm, haversine } from '../lib/geo';
 import { startTracking, stopTracking } from '../lib/services';
 import { useStore } from '../lib/store';
 import { useWeather, weatherIcon } from '../lib/weather';
@@ -109,76 +110,55 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
         )}
       </div>
 
-      <Section
-        title="Today"
-        action={
-          day?.runs.length ? (
-            <button className="link" onClick={() => openDay(todayKey)}>
-              Speed graph <Icon name="chevron" size={14} />
-            </button>
-          ) : undefined
-        }
-      >
-        <div className="grid2">
-          <Stat hero icon="ski" label="Skied" value={fmtKm(day?.skiDistance ?? 0)} unit="km" />
-          <Stat hero icon="lift" label="On lifts" value={fmtKm(day?.liftDistance ?? 0)} unit="km" />
-        </div>
-        <div className="grid3 mt" style={{ marginTop: 8 }}>
-          <Stat label="Top speed" value={Math.round((day?.maxSpeed ?? 0) * 3.6)} unit="km/h" />
-          <Stat label="Vertical" value={Math.round(day?.vertical ?? 0).toLocaleString()} unit="m" />
-          <Stat label="Runs" value={day?.runs.length ?? 0} />
-          <Stat label="Avg speed" value={Math.round((day?.avgSpeed ?? 0) * 3.6)} unit="km/h" />
-          <Stat label="Ski time" value={fmtDuration(day?.skiTime ?? 0).replace(/ \d+s$/, '')} />
-          <Stat label="Lift rides" value={day?.lifts.length ?? 0} />
-        </div>
-      </Section>
+      {tracking && live && <NowLine />}
+
+      <div className="grid3" style={{ marginTop: 10 }}>
+        <Stat label="Skied today" value={fmtKm(day?.skiDistance ?? 0)} unit="km" />
+        <Stat label="Top speed" value={Math.round((day?.maxSpeed ?? 0) * 3.6)} unit="km/h" />
+        <Stat label="Runs" value={day?.runs.length ?? 0} />
+      </div>
 
       {!!day?.runs.length && (
-        <Section title="Runs">
-          <div className="card tight">
-            {day.runs
-              .slice()
-              .reverse()
-              .map((r, i) => (
-                <button key={r.start} className="list-item" onClick={() => openDay(todayKey)}>
-                  <span className="num muted" style={{ width: 22, fontSize: 15 }}>
-                    {day.runs.length - i}
-                  </span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 600 }}>{r.primary ? <PisteName id={r.primary} /> : 'Off piste'}</div>
-                    <div className="muted small">
-                      {fmtTime(r.start)} · {fmtKm(r.distance)} km · {Math.round(r.drop)} m down
-                    </div>
-                  </div>
-                  <div className="value-cell">
-                    {Math.round(r.maxSpeed * 3.6)}
-                    <small>km/h</small>
-                  </div>
-                  <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
-                </button>
-              ))}
+        <button className="card list-item" style={{ marginTop: 10, padding: '12px 14px' }} onClick={() => openDay(todayKey)}>
+          <div className="ico-tile">
+            <Icon name="chart" size={18} />
           </div>
-        </Section>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 600 }}>Today’s speed graph and runs</div>
+            <div className="muted small">
+              Last run: {day.runs[day.runs.length - 1].primary ? pisteById.get(day.runs[day.runs.length - 1].primary!)?.name : 'off piste'} · {Math.round(day.runs[day.runs.length - 1].maxSpeed * 3.6)} km/h
+            </div>
+          </div>
+          <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
+        </button>
       )}
+    </div>
+  );
+}
 
-      {wx && (
-        <Section title="Forecast at 2,000 m">
-          <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', textAlign: 'center', padding: '14px 8px' }}>
-            {wx.days.map((d, i) => (
-              <div key={d.date} style={{ display: 'grid', justifyItems: 'center', gap: 6 }}>
-                <div className="muted small" style={{ fontWeight: 600 }}>
-                  {i === 0 ? 'Today' : new Date(d.date).toLocaleDateString([], { weekday: 'short' })}
-                </div>
-                <Icon name={weatherIcon(d.code)} size={24} style={{ color: 'var(--accent-2)' }} />
-                <div className="num" style={{ fontSize: 15 }}>
-                  {Math.round(d.max)}° <span className="muted">{Math.round(d.min)}°</span>
-                </div>
-                <div className="small" style={{ color: 'var(--accent)', minHeight: 18 }}>{d.snow > 0 ? `${d.snow.toFixed(0)} cm` : ''}</div>
-              </div>
-            ))}
+/** Where you are right now: the piste you're on (or lift you're riding) and the closest lift. */
+function NowLine() {
+  const live = useStore((s) => s.live)!;
+  const activity = useStore((s) => s.activity);
+  const riding = activity === 'lift' && live.lf ? liftById.get(live.lf) : undefined;
+  const nearest = resort.lifts
+    .filter((l) => l.kind !== 'gondola')
+    .map((l) => ({ l, d: haversine(live.lat, live.lng, l.path[0][0], l.path[0][1]) }))
+    .sort((a, b) => a.d - b.d)[0];
+  return (
+    <div className="card" style={{ marginTop: 10, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div className="ico-tile">
+        <Icon name={riding ? 'lift' : 'pin'} size={18} />
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontWeight: 600 }}>{riding ? `Riding the ${riding.name}` : live.pi ? <PisteName id={live.pi} /> : 'Off piste'}</div>
+        {!riding && nearest && (
+          <div className="muted small">
+            Nearest lift: {nearest.l.name} · {nearest.d > 1000 ? `${(nearest.d / 1000).toFixed(1)} km` : `${Math.round(nearest.d / 10) * 10} m`}
           </div>
-        </Section>
-      )}
+        )}
+        {riding && <div className="muted small">Up to {Math.round(riding.path[riding.path.length - 1][2]).toLocaleString()} m</div>}
+      </div>
     </div>
   );
 }

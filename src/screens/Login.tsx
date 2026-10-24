@@ -105,7 +105,7 @@ export function Login() {
           </button>
         </form>
       </div>
-      {backend.mode === 'demo' && <div className="demo-note">Demo mode — data stays on this device and 49 friends are simulated. Connect Firebase to go live.</div>}
+      {backend.mode === 'demo' && <div className="demo-note">Demo mode — data stays on this device and 5 friends are simulated. Connect Firebase to go live.</div>}
     </div>
   );
 }

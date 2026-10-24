@@ -6,30 +6,24 @@ import type { LiveLocation, Meetup } from '../lib/backend/types';
 import type { TrackPoint } from '../lib/tracker/types';
 import { iconHtml, type IconName } from './icons';
 
-/** Embedded builds can't load third-party tiles, so they show the vector piste map only. */
-export const TILES = import.meta.env.VITE_EMBED !== '1';
+/** Embedded builds can't load third-party tiles; they rely on the bundled terrain tiles only. */
+export const ONLINE_TILES = import.meta.env.VITE_EMBED !== '1';
 
-export type BaseLayer = 'terrain' | 'satellite' | 'dark';
+export type BaseLayer = 'terrain' | 'satellite';
 
-const BASES: Record<BaseLayer, { url: string; attribution: string; maxZoom: number }> = {
-  terrain: {
-    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-    attribution: '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)',
-    maxZoom: 17
-  },
-  satellite: {
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    attribution: 'Imagery © Esri',
-    maxZoom: 18
-  },
-  dark: {
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    attribution: '© OpenStreetMap contributors © CARTO',
-    maxZoom: 19
-  }
+// Terrain tiles for Zettersfeld ship with the app (public/tiles, fetched by the map-data workflow),
+// so the map works offline on the mountain. Satellite needs a connection.
+const LOCAL_TILES = {
+  url: `${import.meta.env.BASE_URL}tiles/{z}/{x}/{y}.png`,
+  bounds: L.latLngBounds([46.832, 12.73], [46.892, 12.812]),
+  maxNativeZoom: import.meta.env.VITE_EMBED === '1' ? 15 : 16
 };
+const SATELLITE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+/** Below this zoom the map stays calm: no piste numbers or lift names. */
+const LABEL_ZOOM = 15;
 
 const POI_ICON: Record<string, IconName> = { hut: 'food', lift: 'lift', park: 'park', kids: 'kids', summit: 'peak', meet: 'pin' };
+const GREY = '#6b7a99';
 
 /** Speed → colour ramp used for recorded tracks (slow ice blue → fast hot pink). */
 export function speedColor(ms: number) {
@@ -50,7 +44,8 @@ export function speedColor(ms: number) {
 
 export interface MapViewProps {
   base?: BaseLayer;
-  snowOverlay?: boolean;
+  /** colour only these pistes; the rest turn grey (the "pistes done" view) */
+  pistesDone?: Set<string>;
   track?: TrackPoint[];
   trackRange?: [number, number];
   scrub?: TrackPoint | null;
@@ -69,7 +64,7 @@ export function MapView(props: MapViewProps) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layers = useRef<Record<string, L.LayerGroup | L.TileLayer>>({});
-  const pisteLines = useRef<[L.Polyline, number][]>([]);
+  const pisteLines = useRef<[L.Polyline, number, string, 'casing' | 'line'][]>([]);
   const onPick = useRef(props.onPick);
   onPick.current = props.onPick;
 
@@ -93,31 +88,37 @@ export function MapView(props: MapViewProps) {
     m.createPane('labels').style.zIndex = '430';
 
     const pistes = L.layerGroup();
+    const labels = L.layerGroup(); // shown only when zoomed in
     for (const p of resort.pistes) {
       const ll = p.path.map((q) => [q[0], q[1]] as [number, number]);
-      const casing = L.polyline(ll, { pane: 'pistes', color: '#fff', weight: 7, opacity: 0.5 }).addTo(pistes);
-      const line = L.polyline(ll, { pane: 'pistes', color: difficultyColor[p.difficulty], weight: 4, opacity: 0.95, dashArray: p.difficulty === 'route' ? '8 6' : undefined }).addTo(pistes);
-      pisteLines.current.push([casing, 0.5], [line, 0.95]);
+      const casing = L.polyline(ll, { pane: 'pistes', color: '#fff', weight: 6, opacity: 0.45 }).addTo(pistes);
+      const line = L.polyline(ll, { pane: 'pistes', color: difficultyColor[p.difficulty], weight: 3.5, opacity: 0.95, dashArray: p.difficulty === 'route' ? '8 6' : undefined }).addTo(pistes);
+      pisteLines.current.push([casing, 0.45, p.id, 'casing'], [line, 0.95, p.id, 'line']);
       const popup = `<b>${p.number} · ${p.name}</b><br><span class="sub">${p.difficulty === 'route' ? 'Ski route' : `${p.difficulty[0].toUpperCase()}${p.difficulty.slice(1)} piste`}</span>`;
       line.bindPopup(popup);
       const mid = ll[Math.floor(ll.length / 2)];
       L.marker(mid, { icon: L.divIcon({ className: '', html: `<div class="piste-no" style="background:${difficultyColor[p.difficulty]}">${p.number}</div>`, iconSize: [20, 20] }), pane: 'labels' })
         .bindPopup(popup)
-        .addTo(pistes);
+        .addTo(labels);
     }
     for (const l of resort.lifts) {
       const ll = l.path.map((q) => [q[0], q[1]] as [number, number]);
-      L.polyline(ll, { pane: 'pistes', color: '#0b0f19', weight: 3, opacity: 0.9 }).addTo(pistes);
-      L.polyline(ll, { pane: 'pistes', color: '#ffe08a', weight: 1.5, opacity: 0.95, dashArray: '2 6' })
-        .bindTooltip(l.name, { className: 'piste-label', direction: 'right', permanent: false })
-        .addTo(pistes);
-      for (const end of [ll[0], ll[ll.length - 1]]) L.circleMarker(end, { pane: 'labels', radius: 3.5, color: '#0b0f19', weight: 2, fillColor: '#ffe08a', fillOpacity: 1 }).addTo(pistes);
+      const popup = `<b>${l.name}</b>${l.official ? `<br><span class="sub">${l.official}</span>` : ''}`;
+      L.polyline(ll, { pane: 'pistes', color: '#0b0f19', weight: 3, opacity: 0.85 }).bindPopup(popup).addTo(pistes);
+      L.polyline(ll, { pane: 'pistes', color: '#ffe08a', weight: 1.5, opacity: 0.95, dashArray: '2 6', interactive: false }).addTo(pistes);
+      L.circleMarker(ll[0], { pane: 'labels', radius: 3, color: '#0b0f19', weight: 2, fillColor: '#ffe08a', fillOpacity: 1 }).bindPopup(popup).addTo(pistes);
+      L.circleMarker(ll[ll.length - 1], { pane: 'labels', radius: 3, color: '#0b0f19', weight: 2, fillColor: '#ffe08a', fillOpacity: 1 }).bindPopup(popup).addTo(pistes);
+      const mid = ll[Math.floor(ll.length / 2)];
+      L.marker(mid, { pane: 'labels', interactive: false, icon: L.divIcon({ className: '', html: `<span class="lift-tag">${l.name.replace(' lift', '')}</span>`, iconSize: [0, 0] }) }).addTo(labels);
     }
     for (const poi of resort.pois) {
-      L.marker(poi.pos, { pane: 'labels', icon: L.divIcon({ className: '', html: `<div class="poi-pin">${iconHtml(POI_ICON[poi.kind], 14)}</div>`, iconSize: [24, 24] }) })
+      L.marker(poi.pos, { pane: 'labels', icon: L.divIcon({ className: '', html: `<div class="poi-pin">${iconHtml(POI_ICON[poi.kind], 12)}</div>`, iconSize: [20, 20] }) })
         .bindPopup(`<b>${poi.name}</b>`)
         .addTo(pistes);
     }
+    const syncLabels = () => (m.getZoom() >= LABEL_ZOOM ? labels.addTo(m) : labels.remove());
+    m.on('zoomend', syncLabels);
+    syncLabels();
     pistes.addTo(m);
     layers.current.pistes = pistes;
     for (const k of ['track', 'members', 'meetups', 'overlay'] as const) layers.current[k] = L.layerGroup().addTo(m);
@@ -136,19 +137,23 @@ export function MapView(props: MapViewProps) {
   // base layer
   useEffect(() => {
     const m = map.current!;
-    if (!TILES) return;
-    const b = BASES[props.base ?? 'terrain'];
     layers.current.base && m.removeLayer(layers.current.base);
-    layers.current.base = L.tileLayer(b.url, { attribution: b.attribution, maxZoom: b.maxZoom, crossOrigin: true }).addTo(m);
-    layers.current.base.bringToBack();
+    const satellite = props.base === 'satellite' && ONLINE_TILES;
+    layers.current.base = satellite
+      ? L.tileLayer(SATELLITE, { attribution: 'Imagery © Esri', maxZoom: 18 })
+      : L.tileLayer(LOCAL_TILES.url, { attribution: '© OpenStreetMap contributors, SRTM · © OpenTopoMap (CC-BY-SA)', minNativeZoom: 12, maxNativeZoom: LOCAL_TILES.maxNativeZoom, maxZoom: 18, bounds: LOCAL_TILES.bounds });
+    layers.current.base.addTo(m).bringToBack();
   }, [props.base]);
 
-  // OpenSnowMap piste overlay (real OSM pistes, great for checking the vector map)
+  // "pistes done": skied ones in colour, the rest grey
   useEffect(() => {
-    const m = map.current!;
-    layers.current.snow && m.removeLayer(layers.current.snow);
-    if (props.snowOverlay && TILES) layers.current.snow = L.tileLayer('https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenSnowMap' }).addTo(m);
-  }, [props.snowOverlay]);
+    const done = props.pistesDone;
+    for (const [line, op, id, part] of pisteLines.current) {
+      if (!done) line.setStyle({ opacity: op, color: part === 'casing' ? '#fff' : difficultyColor[resort.pistes.find((p) => p.id === id)!.difficulty] });
+      else if (done.has(id)) line.setStyle({ opacity: op, color: part === 'casing' ? '#fff' : difficultyColor[resort.pistes.find((p) => p.id === id)!.difficulty] });
+      else line.setStyle({ opacity: part === 'casing' ? 0 : 0.55, color: GREY });
+    }
+  }, [props.pistesDone]);
 
   // recorded track, coloured by speed; pistes fade back so the track reads first
   useEffect(() => {
@@ -156,7 +161,7 @@ export function MapView(props: MapViewProps) {
     g.clearLayers();
     const pts = props.track;
     const dim = !!pts && pts.length > 1;
-    for (const [line, op] of pisteLines.current) line.setStyle({ opacity: dim ? op * 0.45 : op });
+    if (!props.pistesDone) for (const [line, op] of pisteLines.current) line.setStyle({ opacity: dim ? op * 0.45 : op });
     if (!pts || pts.length < 2) return;
     const [a, b] = props.trackRange ?? [0, pts.length - 1];
     // merge consecutive points of similar colour into one polyline for performance
@@ -188,20 +193,20 @@ export function MapView(props: MapViewProps) {
     if (props.pick) L.marker(props.pick, { icon: L.divIcon({ className: '', html: `<div class="meet-pin">${iconHtml('pin', 14, '#06162f')}</div>`, iconSize: [30, 30], iconAnchor: [15, 34] }), zIndexOffset: 1000 }).addTo(g);
   }, [props.scrub, props.maxAt, props.pick]);
 
-  // live group members
+  // live group members: small dots, name on tap
   useEffect(() => {
     const g = layers.current.members as L.LayerGroup;
     g.clearLayers();
     for (const mbr of props.members ?? []) {
       const me = mbr.uid === props.meUid;
-      const initials = mbr.name.slice(0, 2);
-      const spd = mbr.activity === 'ski' && mbr.speed > 2 ? `<span class="spd">${Math.round(mbr.speed * 3.6)}</span>` : '';
+      const size = me ? 18 : 14;
       L.marker([mbr.lat, mbr.lng], {
-        icon: L.divIcon({ className: '', html: `<div class="member-pin ${mbr.activity} ${me ? 'me' : ''}" style="background:${mbr.color}">${me ? 'Me' : initials}${spd}</div>`, iconSize: [34, 34], iconAnchor: [17, 17] }),
+        icon: L.divIcon({ className: '', html: `<div class="member-dot ${mbr.activity} ${me ? 'me' : ''}" style="background:${me ? 'var(--accent)' : mbr.color}"></div>`, iconSize: [size, size], iconAnchor: [size / 2, size / 2] }),
         zIndexOffset: me ? 800 : 500
       })
+        .bindTooltip(me ? 'You' : mbr.name.split(' ')[0], { className: 'name-tag', direction: 'top', offset: [0, -8], permanent: false })
         .bindPopup(
-          `<b>${mbr.name}</b><br>${mbr.activity === 'lift' ? 'On a lift' : mbr.activity === 'ski' ? `Skiing · ${Math.round(mbr.speed * 3.6)} km/h` : 'Taking a break'}<br><span class="sub">Updated ${Math.max(0, Math.round((Date.now() - mbr.t) / 60000))} min ago</span>`
+          `<b>${me ? 'You' : mbr.name}</b><br>${mbr.activity === 'lift' ? 'On a lift' : mbr.activity === 'ski' ? `Skiing · ${Math.round(mbr.speed * 3.6)} km/h` : 'Taking a break'}<br><span class="sub">Updated ${Math.max(0, Math.round((Date.now() - mbr.t) / 60000))} min ago</span>`
         )
         .addTo(g);
     }

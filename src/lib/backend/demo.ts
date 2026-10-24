@@ -4,15 +4,10 @@ import { ACHIEVEMENTS } from '../achievements';
 import { dateKey } from '../store';
 import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type Member, type MemberStats } from './types';
 
-// Local-only backend: your data lives in this browser, and 49 simulated friends ski around
+// Local-only backend: your data lives in this browser, and 5 simulated friends ski around
 // Zettersfeld so every screen can be tried before Firebase is set up.
 
-const FRIENDS = [
-  'Sanne', 'Jeroen', 'Lotte', 'Bram', 'Femke', 'Thijs', 'Anouk', 'Daan', 'Iris', 'Ruben', 'Noor', 'Stijn', 'Eva', 'Joris', 'Fleur',
-  'Sem', 'Lieke', 'Koen', 'Roos', 'Tim', 'Maud', 'Lars', 'Julia', 'Niels', 'Esmée', 'Wouter', 'Sophie', 'Gijs', 'Lisa', 'Pim',
-  'Emma', 'Bas', 'Floor', 'Jesse', 'Marloes', 'Teun', 'Vera', 'Rick', 'Hanna', 'Max', 'Kim', 'Luuk', 'Zoë', 'Tom', 'Nina',
-  'Milan', 'Puck', 'Sven', 'Ilse'
-];
+const FRIENDS = ['Sanne', 'Jeroen', 'Lotte', 'Bram', 'Femke'];
 
 const KEY = 'mami.demo';
 interface Saved {
@@ -45,7 +40,7 @@ function fakeStats(i: number, name: string, color: string): MemberStats {
   for (const p of resort.pistes) {
     if (p.difficulty === 'black' && skill < 0.9) continue;
     if (r() < 0.35) continue;
-    const n = 1 + Math.floor(r() * 7 * skill);
+    const n = 1 + Math.floor(r() * 2.5 * skill);
     pisteCounts[p.id] = n;
     runs += n;
     const base = { blue: 10, red: 12.5, black: 14, route: 11 }[p.difficulty];
@@ -96,8 +91,7 @@ export function createDemoBackend(): Backend {
   });
   let myLoc: LiveLocation | null = null;
   let friendLocs: LiveLocation[] = [];
-  // 4 friends are taking a break in the valley, ghosted
-  const hidden = new Set([3, 17, 28, 41]);
+  const hidden = new Set<number>();
 
   const tick = () => {
     friendLocs = friends.flatMap((f, i) => {
@@ -123,7 +117,7 @@ export function createDemoBackend(): Backend {
 
   // seed one friendly meetup so the feature is discoverable
   if (!saved.meetups.length) {
-    const hut = resort.pois.find((p) => p.kind === 'hut') ?? resort.pois[0] ?? { name: 'Zettersfeld', pos: resort.center };
+    const hut = resort.pois.find((p) => /pepo/i.test(p.name)) ?? resort.pois.find((p) => p.kind === 'hut') ?? resort.pois[0] ?? { name: 'Zettersfeld', pos: resort.center };
     const at = new Date();
     at.setHours(12, 30, 0, 0);
     if (at.getTime() < Date.now()) at.setDate(at.getDate() + 1);
@@ -139,7 +133,7 @@ export function createDemoBackend(): Backend {
       at: at.getTime(),
       note: 'Kaiserschmarrn for everyone who makes it on time!',
       createdAt: Date.now(),
-      rsvp: Object.fromEntries(friends.slice(0, 31).map((f, i) => [f.uid, i % 9 === 0 ? 'late' : 'yes']))
+      rsvp: Object.fromEntries(friends.slice(0, 3).map((f, i) => [f.uid, i === 2 ? 'late' : 'yes']))
     });
     save(saved);
   }
@@ -208,7 +202,7 @@ export function createDemoBackend(): Backend {
         setTimeout(() => {
           const x = saved.meetups.find((q) => q.id === meetup.id);
           if (!x) return;
-          x.rsvp[f.uid] = i % 11 === 0 ? 'late' : i % 13 === 0 ? 'no' : 'yes';
+          x.rsvp[f.uid] = i === 3 ? 'late' : i === 4 ? 'no' : 'yes';
           save(saved);
           emitMeetups();
         }, 1500 + i * 400);

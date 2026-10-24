@@ -66,12 +66,12 @@ describe('tracking engine', () => {
 });
 
 describe('pistes alongside a lift', () => {
-  it('counts each lap on the Biedner button lift next to the Märchenwiese', async () => {
+  it('counts each lap on the Pannenkoeken lift next to the Bidneralm piste', async () => {
     const { liftById, pisteById } = await import('../../data/resort');
     const { pathLength, pointAlong } = await import('../geo');
     const { noisyFix, rng } = await import('./sim');
-    const lift = liftById.get('biedner')!;
-    const piste = pisteById.get('maerchenwiese')!;
+    const lift = liftById.get('bidner')!;
+    const piste = pisteById.get('bidneralm')!;
     const r = rng(9);
     const rec = new Recorder();
     const pts: TrackPoint[] = [];
@@ -88,7 +88,7 @@ describe('pistes alongside a lift', () => {
     }
     const day = analyzeDay('x', pts);
     expect(day.lifts.length).toBe(laps);
-    expect(day.lifts.every((l) => l.liftId === 'biedner')).toBe(true);
+    expect(day.lifts.every((l) => l.liftId === 'bidner')).toBe(true);
     expect(day.runs.length).toBe(laps);
   });
 });

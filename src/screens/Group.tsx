@@ -1,20 +1,18 @@
 import { useEffect, useState } from 'react';
 import { MeetupForm } from '../components/MeetupForm';
-import { Icon } from '../components/icons';
+import { Icon, type IconName } from '../components/icons';
 import { Avatar, EmptyState, Rank, Section } from '../components/ui';
 import { resort } from '../data/resort';
 import type { Meetup, MemberStats } from '../lib/backend/types';
-import { fmtKm } from '../lib/geo';
+import { fmtKm, fmtTime } from '../lib/geo';
 import { rsvp } from '../lib/services';
 import { dateKey, useStore } from '../lib/store';
 
-type Board = 'speed' | 'distance' | 'vertical' | 'runs' | 'lift';
-const BOARDS: { id: Board; label: string; val: (s: MemberStats) => number; fmt: (v: number) => string }[] = [
-  { id: 'speed', label: 'Top speed', val: (s) => s.maxSpeed, fmt: (v) => `${Math.round(v * 3.6)} km/h` },
-  { id: 'distance', label: 'Distance', val: (s) => s.skiDistance, fmt: (v) => `${fmtKm(v)} km` },
-  { id: 'vertical', label: 'Vertical', val: (s) => s.vertical, fmt: (v) => `${Math.round(v).toLocaleString()} m` },
-  { id: 'runs', label: 'Runs', val: (s) => s.runs, fmt: (v) => `${v}` },
-  { id: 'lift', label: 'Lift km', val: (s) => s.liftDistance, fmt: (v) => `${fmtKm(v)} km` }
+type Metric = 'speed' | 'distance' | 'vertical';
+const METRICS: { id: Metric; title: string; icon: IconName; all: (s: MemberStats) => number; today: (t: NonNullable<MemberStats['today']>) => number; fmt: (v: number) => [string, string] }[] = [
+  { id: 'speed', title: 'Fastest', icon: 'bolt', all: (s) => s.maxSpeed, today: (t) => t.maxSpeed, fmt: (v) => [`${Math.round(v * 3.6)}`, 'km/h'] },
+  { id: 'distance', title: 'Most km', icon: 'ski', all: (s) => s.skiDistance, today: (t) => t.skiDistance, fmt: (v) => [fmtKm(v), 'km'] },
+  { id: 'vertical', title: 'Most vertical', icon: 'descent', all: (s) => s.vertical, today: (t) => t.vertical, fmt: (v) => [Math.round(v).toLocaleString(), 'm'] }
 ];
 
 export function Group({ onShowMap }: { onShowMap: () => void }) {
@@ -22,11 +20,9 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
   const stats = useStore((s) => s.stats);
   const meetups = useStore((s) => s.meetups);
   const backend = useStore((s) => s.backend)!;
-  const [board, setBoard] = useState<Board>('speed');
-  const [scope, setScope] = useState<'all' | 'today'>('all');
+  const [scope, setScope] = useState<'today' | 'all'>('today');
   const [piste, setPiste] = useState(resort.pistes.find((p) => p.difficulty === 'black')?.id ?? resort.pistes[0].id);
   const [form, setForm] = useState(false);
-  const [showAll, setShowAll] = useState(false);
   const [, tick] = useState(0);
   useEffect(() => {
     const id = setInterval(() => tick((n) => n + 1), 30_000);
@@ -34,17 +30,8 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
   }, []);
 
   const upcoming = meetups.filter((m) => m.at > Date.now() - 20 * 60_000);
-  const b = BOARDS.find((x) => x.id === board)!;
   const todayKey = dateKey();
-  const val = (s: MemberStats) => {
-    if (scope === 'all') return b.val(s);
-    const t = s.today?.date === todayKey ? s.today : undefined;
-    if (!t) return 0;
-    return board === 'speed' ? t.maxSpeed : board === 'distance' ? t.skiDistance : board === 'vertical' ? t.vertical : board === 'runs' ? t.runs : 0;
-  };
-  const ranked = stats.filter((s) => val(s) > 0).sort((x, y) => val(y) - val(x));
-  const myRank = ranked.findIndex((s) => s.uid === me.uid);
-  const top = showAll ? ranked : ranked.slice(0, 10);
+  const value = (s: MemberStats, m: (typeof METRICS)[number]) => (scope === 'all' ? m.all(s) : s.today?.date === todayKey ? m.today(s.today) : 0);
 
   const slope = stats
     .filter((s) => s.bestByPiste[piste])
@@ -56,10 +43,10 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
       <div className="topbar">
         <div>
           <div className="eyebrow">Snow happy together</div>
-          <h1>The Group</h1>
+          <h1>Crew</h1>
         </div>
         <button className="btn sm primary" onClick={() => setForm(true)}>
-          <Icon name="plus" size={16} /> New meetup
+          <Icon name="plus" size={16} /> Meetup
         </button>
       </div>
 
@@ -74,44 +61,52 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
         ))}
       </Section>
 
-      <Section title="Leaderboard">
-        <div className="seg" style={{ marginBottom: 10 }}>
-          <button className={scope === 'all' ? 'on' : ''} onClick={() => setScope('all')}>
-            Whole trip
-          </button>
-          <button className={scope === 'today' ? 'on' : ''} onClick={() => setScope('today')}>
-            Today
-          </button>
-        </div>
-        <div className="chips" style={{ marginBottom: 10 }}>
-          {BOARDS.filter((x) => scope === 'all' || x.id !== 'lift').map((x) => (
-            <button key={x.id} className={`chip ${board === x.id ? 'on' : ''}`} onClick={() => setBoard(x.id)}>
-              {x.label}
+      <Section
+        title="Podium"
+        action={
+          <div className="seg" style={{ padding: 2 }}>
+            <button className={scope === 'today' ? 'on' : ''} onClick={() => setScope('today')} style={{ padding: '5px 10px', fontSize: 12 }}>
+              Today
             </button>
-          ))}
-        </div>
+            <button className={scope === 'all' ? 'on' : ''} onClick={() => setScope('all')} style={{ padding: '5px 10px', fontSize: 12 }}>
+              Trip
+            </button>
+          </div>
+        }
+      >
         <div className="card tight">
-          {ranked.length === 0 && <div className="empty small">No one has skied yet{scope === 'today' ? ' today' : ''}.</div>}
-          {top.map((s, i) => (
-            <LeaderRow key={s.uid} i={i} s={s} me={me.uid} value={b.fmt(val(s))} max={val(ranked[0])} v={val(s)} />
-          ))}
-          {myRank >= 10 && !showAll && (
-            <>
-              <div className="center muted">⋯</div>
-              <LeaderRow i={myRank} s={ranked[myRank]} me={me.uid} value={b.fmt(val(ranked[myRank]))} max={val(ranked[0])} v={val(ranked[myRank])} />
-            </>
-          )}
-          {ranked.length > 10 && (
-            <button className="btn sm ghost block" onClick={() => setShowAll((x) => !x)}>
-              {showAll ? 'Show top 10' : `Show all ${ranked.length}`}
-            </button>
-          )}
+          {METRICS.map((m) => {
+            const ranked = stats.filter((s) => value(s, m) > 0).sort((x, y) => value(y, m) - value(x, m));
+            const leader = ranked[0];
+            const myRank = ranked.findIndex((s) => s.uid === me.uid);
+            const [v, unit] = leader ? m.fmt(value(leader, m)) : ['–', ''];
+            return (
+              <div key={m.id} className="list-item">
+                <div className="ico-tile">
+                  <Icon name={m.icon} size={18} />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="muted small">{m.title}</div>
+                  <div style={{ fontWeight: 700 }}>{leader ? (leader.uid === me.uid ? 'You' : leader.name) : 'Nobody yet'}</div>
+                  {myRank > 0 && (
+                    <div className="muted small">
+                      You: #{myRank + 1} · {m.fmt(value(ranked[myRank], m)).join(' ')}
+                    </div>
+                  )}
+                </div>
+                <div className="value-cell">
+                  {v}
+                  <small>{unit}</small>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </Section>
 
-      <Section title="Fastest on the slope">
-        <div className="card tight">
-          <select className="input" value={piste} onChange={(e) => setPiste(e.target.value)} style={{ marginBottom: 6 }}>
+      <Section title="Fastest per slope">
+        <div className="card tight" style={{ paddingTop: 12 }}>
+          <select className="input" value={piste} onChange={(e) => setPiste(e.target.value)} aria-label="Piste">
             {resort.pistes.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.number}. {p.name} ({p.difficulty === 'route' ? 'ski route' : p.difficulty})
@@ -119,13 +114,13 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
             ))}
           </select>
           {slope.length === 0 && <div className="empty small">Nobody has been clocked on this piste yet.</div>}
-          {slope.slice(0, 10).map(({ s, v, t }, i) => (
+          {slope.slice(0, 5).map(({ s, v, t }, i) => (
             <div key={s.uid} className={`list-item ${s.uid === me.uid ? 'me-row' : ''}`}>
               <Rank i={i} />
               <Avatar name={s.name} color={s.color} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600 }}>{s.uid === me.uid ? 'You' : s.name}</div>
-                <div className="muted small">{new Date(t).toLocaleDateString([], { weekday: 'short' })} {new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</div>
+                <div className="muted small">{new Date(t).toLocaleDateString([], { weekday: 'short' })} {fmtTime(t)}</div>
               </div>
               <div className="value-cell">
                 {Math.round(v * 3.6)}
@@ -134,26 +129,9 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
             </div>
           ))}
         </div>
-        
       </Section>
 
       {form && <MeetupForm onClose={() => setForm(false)} />}
-    </div>
-  );
-}
-
-function LeaderRow({ i, s, me, value, max, v }: { i: number; s: MemberStats; me: string; value: string; max: number; v: number }) {
-  return (
-    <div className={`list-item ${s.uid === me ? 'me-row' : ''}`}>
-      <Rank i={i} />
-      <Avatar name={s.name} color={s.color} />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 600 }}>{s.uid === me ? 'You' : s.name}</div>
-        <div className="bar" style={{ marginTop: 5 }}>
-          <i style={{ width: `${max ? (v / max) * 100 : 0}%`, background: s.uid === me ? 'var(--accent)' : 'var(--surface-3)' }} />
-        </div>
-      </div>
-      <div className="value-cell" style={{ minWidth: 72 }}>{value}</div>
     </div>
   );
 }

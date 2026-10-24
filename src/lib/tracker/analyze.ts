@@ -68,6 +68,17 @@ function findLifts(pts: TrackPoint[]): { kind: Activity; liftId?: string }[] {
     } else i = Math.max(i + 1, Math.min(k, top + 1));
   }
 
+  // A GPS wobble can split one ride in two: rejoin rides on the same lift separated by a short
+  // pause that didn't lose height.
+  let lastEnd = -1;
+  for (let k = 0; k < pts.length; k++) {
+    if (out[k].kind !== 'lift') continue;
+    if (lastEnd >= 0 && k - lastEnd > 1 && out[lastEnd].liftId === out[k].liftId && pts[k].t - pts[lastEnd].t < 90_000 && pts[k].alt >= pts[lastEnd].alt - 10) {
+      for (let m = lastEnd + 1; m < k; m++) out[m] = { kind: 'lift', liftId: out[k].liftId };
+    }
+    lastEnd = k;
+  }
+
   // Fallback for lifts we don't have geometry for: sustained steady climbing.
   let s = 0;
   for (let k = 1; k <= pts.length; k++) {
@@ -170,8 +181,8 @@ export function analyzeDay(date: string, pts: TrackPoint[]): DaySummary {
     const best: Record<string, number> = {};
     for (let i = i0; i <= i1; i++) {
       const p = pts[i];
-      // vertical with 3 m hysteresis so altitude noise doesn't add up
-      if (p.alt > peak) peak = p.alt;
+      // vertical with 3 m hysteresis so altitude noise doesn't add up; standing still never adds any
+      if (p.alt > peak || p.v < MOVING) peak = p.alt;
       else if (peak - p.alt > 3) {
         drop += peak - p.alt;
         peak = p.alt;

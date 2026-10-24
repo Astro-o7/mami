@@ -64,6 +64,7 @@ export function* skier(seed: number, skill = 1): Generator<SimState> {
         ? lifts[Math.floor(r() * lifts.length)]
         : mountainLifts.slice().sort((a, b) => haversine(a.path[0][0], a.path[0][1], pos[0], pos[1]) - haversine(b.path[0][0], b.path[0][1], pos[0], pos[1]))[0];
 
+      yield* glide(pos, lift.path[0]);
       // queue
       const wait = 40 + Math.floor(r() * 200);
       for (let i = 0; i < wait; i++) yield { lat: lift.path[0][0], lng: lift.path[0][1], alt: lift.path[0][2], speed: 0, heading: 0, activity: 'idle', where: lift.id };
@@ -81,6 +82,7 @@ export function* skier(seed: number, skill = 1): Generator<SimState> {
     }
     if (!pistes.length) pistes = resort.pistes.filter((p) => near(p.path[0], pos, 600));
     const piste = pistes[Math.floor(r() * pistes.length)] ?? resort.pistes[0];
+    yield* glide(pos, piste.path[0]);
     const pLen = pathLength(piste.path);
     const base = SKI_SPEED[piste.difficulty] * skill * (0.85 + r() * 0.3);
     const schussAt = r() * pLen;
@@ -98,6 +100,15 @@ export function* skier(seed: number, skill = 1): Generator<SimState> {
       prev = p;
     }
     pos = piste.path[piste.path.length - 1];
+  }
+}
+
+/** Skate/side-slip between two nearby points at 4 m/s, so the track never teleports. */
+function* glide(from: readonly number[], to: readonly number[]): Generator<SimState> {
+  const dist = haversine(from[0], from[1], to[0], to[1]);
+  for (let d = 4; d < dist; d += 4) {
+    const k = d / dist;
+    yield { lat: from[0] + (to[0] - from[0]) * k, lng: from[1] + (to[1] - from[1]) * k, alt: (from[2] ?? 0) + ((to[2] ?? 0) - (from[2] ?? 0)) * k, speed: 4, heading: bearing(from, to), activity: 'ski', where: 'glide' };
   }
 }
 

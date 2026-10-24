@@ -38,25 +38,30 @@ export function tagPoint(p: TrackPoint): TrackPoint {
 export class Recorder {
   private kf = new Kalman2D();
   private last?: TrackPoint;
+  private lastRaw?: RawFix;
   private altEma: number | null = null;
 
   reset() {
     this.kf.reset();
     this.last = undefined;
+    this.lastRaw = undefined;
     this.altEma = null;
   }
 
   push(f: RawFix): TrackPoint | null {
     if (!Number.isFinite(f.lat) || !Number.isFinite(f.lng) || f.acc > MAX_ACC) return null;
     const prev = this.last;
-    if (prev) {
+    const raw = this.lastRaw;
+    if (prev && raw) {
       if (f.t <= prev.t) return null;
-      const dt = (f.t - prev.t) / 1000;
-      const implied = haversine(prev.lat, prev.lng, f.lat, f.lng) / dt;
+      // Compare raw against raw: the smoothed position overshoots in fast, sharp turns.
+      const dt = (f.t - raw.t) / 1000;
+      const jump = haversine(raw.lat, raw.lng, f.lat, f.lng);
       // A jump is only plausible if accuracy circles could explain it.
-      if (dt < 30 && implied > MAX_SPEED && haversine(prev.lat, prev.lng, f.lat, f.lng) > f.acc + prev.acc) return null;
-      if (dt > 120) this.kf.reset();
+      if (dt < 30 && jump / dt > MAX_SPEED && jump > f.acc + raw.acc) return null;
+      if ((f.t - prev.t) / 1000 > 120) this.kf.reset();
     }
+    this.lastRaw = f;
 
     const k = this.kf.update(f.t, f.lat, f.lng, f.acc, f.speed, f.heading);
 

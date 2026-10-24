@@ -30,8 +30,15 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // terrain tiles are cached as they're viewed instead of all up front
+        globIgnores: ['tiles/**'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         runtimeCaching: [
+          {
+            urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith('/tiles/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'zettersfeld-tiles', expiration: { maxEntries: 600 } }
+          },
           {
             // Cache map tiles so the map keeps working with patchy mountain reception.
             urlPattern: /^https:\/\/([abc]\.)?(tile\.opentopomap\.org|tiles\.opensnowmap\.org|server\.arcgisonline\.com|basemaps\.cartocdn\.com)\/.*/,

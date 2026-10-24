@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LogoMark, Wordmark } from './brand/Logo';
-import { IconChart, IconGauge, IconMap, IconUser, IconUsers } from './components/icons';
+import { IconGauge, IconMap, IconUser, IconUsers } from './components/icons';
 import { Toasts } from './components/ui';
 import { useStore } from './lib/store';
 import { ls } from './lib/safeStorage';
@@ -9,21 +9,19 @@ import { Group } from './screens/Group';
 import { Login } from './screens/Login';
 import { MapScreen } from './screens/MapScreen';
 import { Me } from './screens/Me';
-import { Stats } from './screens/Stats';
 import { Track } from './screens/Track';
 
-type Tab = 'track' | 'map' | 'group' | 'stats' | 'me';
+type Tab = 'ski' | 'map' | 'crew' | 'me';
 const TABS: { id: Tab; label: string; Icon: typeof IconGauge }[] = [
-  { id: 'track', label: 'Track', Icon: IconGauge },
-  { id: 'map', label: 'Live map', Icon: IconMap },
-  { id: 'group', label: 'Group', Icon: IconUsers },
-  { id: 'stats', label: 'Stats', Icon: IconChart },
+  { id: 'ski', label: 'Ski', Icon: IconGauge },
+  { id: 'map', label: 'Map', Icon: IconMap },
+  { id: 'crew', label: 'Crew', Icon: IconUsers },
   { id: 'me', label: 'Me', Icon: IconUser }
 ];
 
 const initialTab = (): Tab => {
   const h = location.hash.slice(1) as Tab;
-  return TABS.some((t) => t.id === h) ? h : 'track';
+  return TABS.some((t) => t.id === h) ? h : 'ski';
 };
 
 export function App() {
@@ -37,7 +35,7 @@ export function App() {
 
   useEffect(() => {
     history.replaceState(null, '', `#${tab}`);
-    if (tab === 'group') {
+    if (tab === 'crew') {
       const now = Date.now();
       setSeen(now);
       ls.set('mami.seenMeetups', String(now));
@@ -70,10 +68,9 @@ export function App() {
   return (
     <div className="app">
       <div className="bg-glow" />
-      {tab === 'track' && <Track openDay={setDay} />}
+      {tab === 'ski' && <Track openDay={setDay} />}
       {tab === 'map' && <MapScreen />}
-      {tab === 'group' && <Group onShowMap={() => setTab('map')} />}
-      {tab === 'stats' && <Stats openDay={setDay} />}
+      {tab === 'crew' && <Group onShowMap={() => setTab('map')} />}
       {tab === 'me' && <Me openDay={setDay} />}
 
       <nav className="nav">
@@ -81,8 +78,8 @@ export function App() {
           <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
             <span className="nav-ico">
               <Icon />
-              {id === 'track' && tracking && <i className="dot rec" />}
-              {id === 'group' && unread && <i className="dot" />}
+              {id === 'ski' && tracking && <i className="dot rec" />}
+              {id === 'crew' && unread && <i className="dot" />}
             </span>
             {label}
           </button>

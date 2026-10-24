@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Segment, TrackPoint } from '../lib/tracker/types';
 import { fmtTime } from '../lib/geo';
+import { sustainedSpeed } from '../lib/tracker/analyze';
 import { Icon } from './icons';
 
 const H = 200;
@@ -87,13 +88,17 @@ export function SpeedChart({ points, segments, onScrub }: { points: TrackPoint[]
     if (points.length < 2) return null;
     const ia = idxAt(points, a);
     const ib = idxAt(points, b);
-    let maxV = 0;
-    let maxI = ia;
-    for (let i = ia; i <= ib; i++)
-      if (points[i].v > maxV) {
-        maxV = points[i].v;
+    let maxV = 0; // y-scale: highest reading in view
+    let maxI = ia; // marker: same "held for two fixes" top speed as the stats and map
+    let maxS = 0;
+    for (let i = ia; i <= ib; i++) {
+      maxV = Math.max(maxV, points[i].v);
+      const sv = sustainedSpeed(points, i);
+      if (sv > maxS) {
+        maxS = sv;
         maxI = i;
       }
+    }
     const top = Math.max(20, Math.ceil((maxV * 3.6 + 3) / 10) * 10);
     const x = (t: number) => PAD.l + ((t - a) / span) * (W - PAD.l - PAD.r);
     const y = (v: number) => H - PAD.b - ((v * 3.6) / top) * (H - PAD.t - PAD.b);
@@ -107,7 +112,7 @@ export function SpeedChart({ points, segments, onScrub }: { points: TrackPoint[]
     const step = tickStep(span);
     const ticks: number[] = [];
     for (let t = Math.ceil(a / step) * step; t < b; t += step) ticks.push(t);
-    return { x, y, line, area, lifts, grid, top, maxI, ticks };
+    return { x, y, line, area, lifts, grid, top, maxI, maxS, ticks };
   }, [points, segments, a, b, span, W]);
 
   const overview = useMemo(() => {
@@ -271,7 +276,7 @@ export function SpeedChart({ points, segments, onScrub }: { points: TrackPoint[]
           </div>
         ) : (
           <div className="tip" style={{ left: `${Math.min(88, Math.max(12, (model.x(maxP.t) / W) * 100))}%`, background: 'var(--bad)', color: '#fff' }}>
-            Max <b>{Math.round(maxP.v * 3.6)}</b> km/h
+            Max <b>{Math.round(model.maxS * 3.6)}</b> km/h
           </div>
         )}
       </div>

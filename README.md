@@ -34,7 +34,7 @@ npm install
 npm run dev        # open the printed URL on your phone (same Wi-Fi) or desktop
 ```
 
-With no Firebase config, Mami runs in **demo mode**. Your data stays on the device, 49 simulated friends ski around Zettersfeld, and any email works (group code `SNOWHAPPY`).
+With no Firebase config, Mami runs in **demo mode**. Your data stays on the device, 5 simulated friends ski around Zettersfeld, and any email works (group code `SNOWHAPPY`).
 Go to **Me → Simulate a ski day** to fill in a realistic day, then explore the speed graph, map replay, stats and achievements. Remove simulated days before the trip with **Me → Remove simulated days**.
 
 ## Going live for the group (about 20 minutes)
