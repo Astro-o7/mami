@@ -76,30 +76,74 @@ function stitch(parts) {
   return line;
 }
 
-// SRTM-free elevation: interpolate between lift station heights when OSM lacks ele tags
-const lifts = elements
-  .filter((e) => e.type === 'way' && e.tags?.aerialway && e.geometry && !/station|pylon|goods/.test(e.tags.aerialway))
-  .map((e) => {
-    const g = e.geometry;
-    const [a, b] = [g[0], g.at(-1)];
-    const nodesEle = e.tags['aerialway:ele'] || '';
-    return {
-      id: slug(e.tags.name || `lift-${e.id}`),
-      name: e.tags.name || 'Lift',
-      kind: kind(e.tags.aerialway),
-      path: g.map((p, i) => [p.lat, p.lon, i === 0 ? ele(a.tags ?? {}) : i === g.length - 1 ? ele(b.tags ?? {}) : 0]),
-      _ele: nodesEle
-    };
-  });
+// ---- keep only the Zettersfeld ski area (the query box also catches Hochstein and town) ----
+const AREA = { s: 46.854, n: 46.886, w: 12.775, e: 12.816 };
+const inArea = ([lat, lng]) => lat >= AREA.s && lat <= AREA.n && lng >= AREA.w && lng <= AREA.e;
+const mostlyIn = (pts) => pts.filter(inArea).length >= pts.length * 0.6;
 
-const pistes = [...pisteWays.values()].map((g, i) => {
+// ---- real elevation from the free Terrarium DEM (AWS open data), sampled at z14 ----
+const { PNG } = await import('pngjs');
+const Z = 14;
+const tileCache = new Map();
+async function demTile(x, y) {
+  const key = `${x}/${y}`;
+  if (!tileCache.has(key)) {
+    const res = await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Z}/${x}/${y}.png`, { headers: { 'User-Agent': 'MamiSkiApp/1.0' } });
+    if (!res.ok) throw new Error(`DEM tile ${key}: ${res.status}`);
+    tileCache.set(key, PNG.sync.read(Buffer.from(await res.arrayBuffer())));
+  }
+  return tileCache.get(key);
+}
+async function elevation(lat, lng) {
+  const n = 2 ** Z;
+  const fx = ((lng + 180) / 360) * n;
+  const fy = ((1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2) * n;
+  const tile = await demTile(Math.floor(fx), Math.floor(fy));
+  const px = Math.min(255, Math.floor((fx % 1) * 256));
+  const py = Math.min(255, Math.floor((fy % 1) * 256));
+  const i = (py * 256 + px) * 4;
+  return Math.round(tile.data[i] * 256 + tile.data[i + 1] + tile.data[i + 2] / 256 - 32768);
+}
+const withAlt = async (path) => Promise.all(path.map(async ([lat, lng]) => [lat, lng, await elevation(lat, lng)]));
+
+const lifts = [];
+for (const e of elements) {
+  if (e.type !== 'way' || !e.tags?.aerialway || !e.geometry || /station|pylon|goods/.test(e.tags.aerialway)) continue;
+  const g = e.geometry.map((p) => [p.lat, p.lon]);
+  if (!inArea(g[g.length - 1]) && !inArea(g[0])) continue; // the gondola starts in town but tops out on the mountain
+  let path = await withAlt(g);
+  if (path[0][2] > path[path.length - 1][2]) path = path.reverse(); // bottom → top
+  lifts.push({ id: slug(e.tags.name || `lift-${e.id}`), name: e.tags.name || 'Lift', kind: kind(e.tags.aerialway), path });
+}
+
+const pistes = [];
+let i = 0;
+for (const g of pisteWays.values()) {
   const line = stitch(g.parts);
-  return { id: slug(g.name), number: Number(g.ref) || i + 1, name: g.name, difficulty: g.difficulty, path: line.map(([lat, lng]) => [lat, lng, 0]) };
-});
+  if (!mostlyIn(line)) continue;
+  let path = await withAlt(line);
+  if (path[0][2] < path[path.length - 1][2]) path = path.reverse(); // top → bottom
+  const route = /route/i.test(g.name);
+  pistes.push({ id: slug(g.name), number: Number(g.ref) || ++i + 20, name: g.name, difficulty: route ? 'route' : g.difficulty, path });
+}
 
 if (!pistes.length || !lifts.length) throw new Error('No pistes or lifts found — check the bounding box.');
 
-const all = [...pistes.flatMap((p) => p.path), ...lifts.flatMap((l) => l.path)];
+const center = (e) => (e.type === 'node' ? [e.lat, e.lon] : e.geometry ? [e.geometry.reduce((a, p) => a + p.lat, 0) / e.geometry.length, e.geometry.reduce((a, p) => a + p.lon, 0) / e.geometry.length] : null);
+const pois = [];
+for (const e of elements) {
+  const t = e.tags ?? {};
+  if (!t.name) continue;
+  const isHut = /restaurant|cafe|bar/.test(t.amenity ?? '');
+  const isPeak = t.natural === 'peak';
+  if (!isHut && !isPeak) continue;
+  const pos = center(e);
+  if (!pos || !inArea(pos)) continue;
+  if (pois.some((p) => p.name === t.name)) continue;
+  pois.push({ id: slug(t.name), name: t.name, kind: isPeak ? 'summit' : 'hut', pos });
+}
+
+const all = [...pistes.flatMap((p) => p.path), ...lifts.flatMap((l) => l.path)].filter(inArea);
 const lat = all.map((p) => p[0]);
 const lng = all.map((p) => p[1]);
 const resort = {
@@ -108,10 +152,9 @@ const resort = {
   center: [(Math.min(...lat) + Math.max(...lat)) / 2, (Math.min(...lng) + Math.max(...lng)) / 2],
   bounds: [[Math.min(...lat), Math.min(...lng)], [Math.max(...lat), Math.max(...lng)]],
   pistes: pistes.sort((a, b) => a.number - b.number),
-  lifts: lifts.map(({ _ele, ...l }) => l),
-  pois: elements
-    .filter((e) => e.type === 'node' && e.tags?.name)
-    .map((e) => ({ id: slug(e.tags.name), name: e.tags.name, kind: e.tags.natural === 'peak' ? 'summit' : 'hut', pos: [e.lat, e.lon] }))
+  lifts,
+  pois
 };
 writeFileSync(new URL('../src/data/resort.osm.json', import.meta.url), JSON.stringify(resort, null, 1));
 console.log(`Wrote ${resort.pistes.length} pistes, ${resort.lifts.length} lifts, ${resort.pois.length} POIs to src/data/resort.osm.json`);
+for (const l of lifts) console.log(`  lift ${l.name}: ${l.path[0][2]} → ${l.path[l.path.length - 1][2]} m`);
