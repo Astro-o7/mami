@@ -16,7 +16,7 @@ for (const z of ZOOMS) {
       if (existsSync(file)) continue;
       mkdirSync(dir, { recursive: true });
       const sub = 'abc'[(x + y) % 3];
-      const res = await fetch(`https://${sub}.tile.opentopomap.org/${z}/${x}/${y}.png`, { headers: { 'User-Agent': 'Mami ski app (personal use) tile prefetch' } });
+      const res = await fetch(`https://${sub}.tile.opentopomap.org/${z}/${x}/${y}.png`, { headers: { 'User-Agent': 'MamiSkiApp/1.0 (personal group ski app; github.com/Astro-o7/Claude-Code)' } });
       if (!res.ok) {
         console.warn(`tile ${z}/${x}/${y}: ${res.status}`);
         continue;

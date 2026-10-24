@@ -16,9 +16,25 @@ const query = `[out:json][timeout:90];
 );
 out geom tags;`;
 
-const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: query }) });
-if (!res.ok) throw new Error(`Overpass error ${res.status}`);
-const raw = await res.json();
+// Overpass refuses anonymous clients, so identify ourselves; try mirrors in turn.
+const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+let raw;
+for (const url of MIRRORS) {
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'User-Agent': 'MamiSkiApp/1.0 (personal group ski app; github.com/Astro-o7/Claude-Code)', Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ data: query })
+    });
+    if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 200)}`);
+    raw = await res.json();
+    console.log(`Fetched from ${url}`);
+    break;
+  } catch (e) {
+    console.warn(`Overpass mirror ${url} failed: ${e.message}`);
+  }
+}
+if (!raw) throw new Error('All Overpass mirrors failed');
 const { elements } = raw;
 // keep the raw answer so lift and hut names can be checked by hand
 writeFileSync(new URL('../src/data/osm-raw.json', import.meta.url), JSON.stringify(raw));
