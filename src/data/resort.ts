@@ -147,7 +147,7 @@ const NICKNAMES: Record<string, string> = {
   bidner: 'Pannenkoeken lift'
 };
 /** Piste numbers as on the official piste map, where OSM differs. */
-const PISTE_LABELS: Record<string, string> = { 'osthang-umfahrung': '2a' };
+const PISTE_LABELS: Record<string, string> = { 'osthang-umfahrung': '2a', peheimabfahrt: '8a', pflugumfahrung: '4a', stieglerschuss: '5' };
 // Only the huts and tops people actually meet at; OSM also has peaks well off the pistes.
 const HIDDEN_POIS = new Set(['goiselemandl']);
 
