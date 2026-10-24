@@ -3,6 +3,7 @@ import { rng, skier, type SimState } from '../tracker/sim';
 import { ACHIEVEMENTS } from '../achievements';
 import { pisteLength } from '../tracker/analyze';
 import { dateKey } from '../store';
+import { t } from '../i18n';
 import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type Member, type MemberStats } from './types';
 
 // Local-only backend: your data lives in this browser, and 5 simulated friends ski around
@@ -140,12 +141,12 @@ export function createDemoBackend(): Backend {
       kind: 'meetup',
       by: 'demo-0',
       byName: 'Sanne',
-      title: 'Lunch together',
+      title: t('Lunch together', 'Samen lunchen'),
       place: hut.name,
       lat: hut.pos[0],
       lng: hut.pos[1],
       at: at.getTime(),
-      note: 'Kaiserschmarrn for everyone who makes it on time!',
+      note: t('Kaiserschmarrn for everyone who makes it on time!', 'Kaiserschmarrn voor iedereen die op tijd is!'),
       createdAt: Date.now(),
       rsvp: Object.fromEntries(friends.slice(0, 3).map((f, i) => [f.uid, i === 2 ? 'late' : 'yes']))
     });

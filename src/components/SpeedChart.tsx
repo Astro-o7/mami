@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { t } from '../lib/i18n';
 import type { Segment, TrackPoint } from '../lib/tracker/types';
 import { fmtTime } from '../lib/geo';
 import { sustainedSpeed } from '../lib/tracker/analyze';
@@ -51,7 +52,15 @@ function buildPath(points: TrackPoint[], ta: number, tb: number, x: (t: number) 
     line += `${line && p.t - lastT < 90_000 ? 'L' : 'M'}${bx},${y(p.v).toFixed(1)}`;
     lastT = p.t;
   }
-  const area = pts.length ? `${line} L${pts[pts.length - 1][0]},${floorY} L${pts[0][0]},${floorY} Z` : '';
+  // close each stretch of the line on its own so recording gaps (lunch) stay empty
+  const area = line
+    .split('M')
+    .filter(Boolean)
+    .map((seg) => {
+      const xs = seg.split('L').map((p) => p.split(',')[0]);
+      return `M${seg} L${xs[xs.length - 1]},${floorY} L${xs[0]},${floorY} Z`;
+    })
+    .join(' ');
   return { line, area, i0, i1 };
 }
 
@@ -164,7 +173,7 @@ export function SpeedChart({ points, segments, onScrub }: { points: TrackPoint[]
   if (!model || !overview)
     return (
       <div ref={boxRef} className="empty small">
-        No speed data yet. Start tracking to see your graph.
+        {t('No speed data yet. Start tracking to see your graph.', 'Nog geen snelheidsdata. Start met meten om je grafiek te zien.')}
       </div>
     );
 
@@ -179,13 +188,13 @@ export function SpeedChart({ points, segments, onScrub }: { points: TrackPoint[]
           {fmtTime(a)} – {fmtTime(b)}
         </span>
         <div className="zoombar">
-          <button className="icon-btn" aria-label="Zoom out" disabled={!zoomed} onClick={() => zoomAround(hp?.t ?? a + span / 2, 2)}>
+          <button className="icon-btn" aria-label={t('Zoom out', 'Uitzoomen')} disabled={!zoomed} onClick={() => zoomAround(hp?.t ?? a + span / 2, 2)}>
             <Icon name="minus" />
           </button>
-          <button className="icon-btn" aria-label="Zoom in" disabled={span <= MIN_SPAN} onClick={() => zoomAround(hp?.t ?? a + span / 2, 0.5)}>
+          <button className="icon-btn" aria-label={t('Zoom in', 'Inzoomen')} disabled={span <= MIN_SPAN} onClick={() => zoomAround(hp?.t ?? a + span / 2, 0.5)}>
             <Icon name="plus" />
           </button>
-          <button className="icon-btn" aria-label="Show whole day" disabled={!zoomed} onClick={() => setWin(null)}>
+          <button className="icon-btn" aria-label={t('Show whole day', 'Hele dag tonen')} disabled={!zoomed} onClick={() => setWin(null)}>
             <Icon name="reset" />
           </button>
         </div>
@@ -276,7 +285,7 @@ export function SpeedChart({ points, segments, onScrub }: { points: TrackPoint[]
           </div>
         ) : (
           <div className="tip" style={{ left: `${Math.min(88, Math.max(12, (model.x(maxP.t) / W) * 100))}%`, background: 'var(--bad)', color: '#fff' }}>
-            Max <b>{Math.round(model.maxS * 3.6)}</b> km/h
+            {t('Max', 'Max')} <b>{Math.round(model.maxS * 3.6)}</b> km/h
           </div>
         )}
       </div>
@@ -335,7 +344,7 @@ export function SpeedChart({ points, segments, onScrub }: { points: TrackPoint[]
         )}
       </div>
       <div className="muted small center" style={{ marginTop: 8 }}>
-        Drag the graph to follow yourself on the map · pinch or use + to zoom
+        {t('Drag the graph to follow yourself on the map · pinch or use + to zoom', 'Sleep over de grafiek om jezelf op de kaart te volgen · knijp of gebruik + om te zoomen')}
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { t } from '../lib/i18n';
 import { Icon, type IconName } from '../components/icons';
 import { Avatar, Page, PisteName, Section, Stat } from '../components/ui';
 import type { MemberStats } from '../lib/backend/types';
@@ -9,7 +10,7 @@ import { useStore } from '../lib/store';
 type Today = NonNullable<MemberStats['today']>;
 interface Award {
   icon: IconName;
-  title: string;
+  title: [string, string];
   pick: (t: Today) => number | undefined;
   lowest?: boolean;
   fmt: (v: number) => string;
@@ -17,12 +18,12 @@ interface Award {
 
 // Crew awards for the day; each goes to whoever leads that category.
 const AWARDS: Award[] = [
-  { icon: 'bolt', title: 'Speed of the day', pick: (t) => t.maxSpeed, fmt: (v) => `${Math.round(v * 3.6)} km/h` },
-  { icon: 'ski', title: 'Most kilometres', pick: (t) => t.skiDistance, fmt: (v) => `${fmtKm(v)} km` },
-  { icon: 'repeat', title: 'Lap machine', pick: (t) => t.runs, fmt: (v) => `${v} runs` },
-  { icon: 'sunrise', title: 'First up', pick: (t) => t.firstLift, lowest: true, fmt: (v) => fmtTime(v) },
-  { icon: 'sunset', title: 'Last down', pick: (t) => t.lastRun, fmt: (v) => fmtTime(v) },
-  { icon: 'kids', title: 'Pannenkoeken champion', pick: (t) => t.liftCounts?.['bidner'] || undefined, fmt: (v) => `${v} rides` }
+  { icon: 'bolt', title: ['Speed of the day', 'Snelste van de dag'], pick: (t) => t.maxSpeed, fmt: (v) => `${Math.round(v * 3.6)} km/h` },
+  { icon: 'ski', title: ['Most kilometres', 'Meeste kilometers'], pick: (t) => t.skiDistance, fmt: (v) => `${fmtKm(v)} km` },
+  { icon: 'repeat', title: ['Lap machine', 'Rondjesmachine'], pick: (d) => d.runs, fmt: (v) => `${v} ${t('runs', 'afdalingen')}` },
+  { icon: 'sunrise', title: ['First up', 'Eerste in de lift'], pick: (t) => t.firstLift, lowest: true, fmt: (v) => fmtTime(v) },
+  { icon: 'sunset', title: ['Last down', 'Laatste beneden'], pick: (t) => t.lastRun, fmt: (v) => fmtTime(v) },
+  { icon: 'kids', title: ['Pannenkoeken champion', 'Pannenkoekenkampioen'], pick: (d) => d.liftCounts?.['bidner'] || undefined, fmt: (v) => `${v} ${t('rides', 'ritten')}` }
 ];
 
 /** End-of-day summary: your day, the daily challenge and the crew awards. */
@@ -49,19 +50,19 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
   const doneCount = stats.filter((s) => s.today?.date === date && s.today.challengeDone).length;
 
   return (
-    <Page title={`Recap · ${new Date(date).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })}`} onBack={onBack}>
+    <Page title={`${t('Recap', 'Dagoverzicht')} · ${new Date(date).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })}`} onBack={onBack}>
       {day ? (
         <>
           <div className="card" style={{ textAlign: 'center', padding: '20px 16px' }}>
-            <div className="eyebrow">You skied</div>
+            <div className="eyebrow">{t('You skied', 'Je skiede')}</div>
             <div className="num" style={{ fontSize: 60, fontWeight: 600, lineHeight: 1.05, marginTop: 6 }}>
               {fmtKm(day.skiDistance)}
               <span style={{ fontSize: 18, color: 'var(--muted)', fontFamily: 'var(--font-ui)', fontWeight: 600 }}> km</span>
             </div>
             <div className="grid3 mt2">
-              <Stat label="Top speed" value={Math.round(day.maxSpeed * 3.6)} unit="km/h" />
-              <Stat label="Vertical" value={Math.round(day.vertical).toLocaleString()} unit="m" />
-              <Stat label="Runs" value={day.runs.length} />
+              <Stat label={t('Top speed', 'Topsnelheid')} value={Math.round(day.maxSpeed * 3.6)} unit="km/h" />
+              <Stat label={t('Vertical', 'Hoogtemeters')} value={Math.round(day.vertical).toLocaleString()} unit="m" />
+              <Stat label={t('Runs', 'Afdalingen')} value={day.runs.length} />
             </div>
           </div>
 
@@ -73,7 +74,7 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
                     <Icon name="bolt" size={18} />
                   </div>
                   <div style={{ flex: 1 }}>
-                    <div className="muted small">Fastest run</div>
+                    <div className="muted small">{t('Fastest run', 'Snelste afdaling')}</div>
                     <PisteName id={fastest.primary} size="sm" />
                   </div>
                   <span className="value-cell">
@@ -88,7 +89,7 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
                     <Icon name="timer" size={18} />
                   </div>
                   <div style={{ flex: 1 }}>
-                    <div className="muted small">Best race time</div>
+                    <div className="muted small">{t('Best race time', 'Beste racetijd')}</div>
                     <PisteName id={bestTime[0]} size="sm" />
                   </div>
                   <span className="value-cell">{fmtRace(bestTime[1].ms)}</span>
@@ -98,10 +99,10 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
           )}
         </>
       ) : (
-        <div className="card empty">No runs recorded on this day.</div>
+        <div className="card empty">{t('No runs recorded on this day.', 'Geen afdalingen op deze dag.')}</div>
       )}
 
-      <Section title="Daily challenge">
+      <Section title={t('Daily challenge', 'Dagelijkse uitdaging')}>
         <div className="card flex" style={{ gap: 12 }}>
           <div className="ico-tile" style={cp.p >= 1 ? { color: 'var(--gold)', background: 'rgba(245,200,106,.14)' } : undefined}>
             <Icon name={cp.p >= 1 ? 'check' : challenge.icon} size={18} />
@@ -109,25 +110,25 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
           <div style={{ flex: 1 }}>
             <div style={{ fontWeight: 700 }}>{challenge.title}</div>
             <div className="muted small">
-              {challenge.desc} · {cp.p >= 1 ? 'done' : cp.label}
+              {challenge.desc} · {cp.p >= 1 ? t('done', 'gehaald') : cp.label}
             </div>
           </div>
-          <span className="muted small">{doneCount} in the crew</span>
+          <span className="muted small">{doneCount} {t('in the crew', 'in de crew')}</span>
         </div>
       </Section>
 
       {awards.length > 0 && (
-        <Section title="Crew awards">
+        <Section title={t('Crew awards', 'Crew-awards')}>
           <div className="card tight">
             {awards.map(({ a, winner }) => (
-              <div key={a.title} className={`list-item ${winner.s.uid === me.uid ? 'me-row' : ''}`}>
+              <div key={a.icon} className={`list-item ${winner.s.uid === me.uid ? 'me-row' : ''}`}>
                 <div className="ico-tile" style={{ color: 'var(--gold)', background: 'rgba(245,200,106,.12)' }}>
                   <Icon name={a.icon} size={18} />
                 </div>
                 <Avatar name={winner.s.name} color={winner.s.color} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="muted small">{a.title}</div>
-                  <div style={{ fontWeight: 700 }}>{winner.s.uid === me.uid ? 'You' : winner.s.name}</div>
+                  <div className="muted small">{t(...a.title)}</div>
+                  <div style={{ fontWeight: 700 }}>{winner.s.uid === me.uid ? t('You', 'Jij') : winner.s.name}</div>
                 </div>
                 <span className="value-cell" style={{ fontSize: 16 }}>
                   {a.fmt(winner.v)}
@@ -140,7 +141,7 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
 
       {day && (
         <button className="btn block mt2" onClick={() => openDay(date)}>
-          <Icon name="chart" size={18} /> Speed graph and map
+          <Icon name="chart" size={18} /> {t('Speed graph and map', 'Snelheidsgrafiek en kaart')}
         </button>
       )}
     </Page>

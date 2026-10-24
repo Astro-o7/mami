@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { t } from '../lib/i18n';
 import { MapView, speedColor } from '../components/MapView';
 import { SpeedChart } from '../components/SpeedChart';
 import { Icon } from '../components/icons';
@@ -61,7 +62,7 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
             maxAt={maxAt && maxSpeed ? { ...maxAt, label: `${Math.round(maxSpeed * 3.6)} km/h` } : null}
           />
         )}
-        {points.length < 2 && <div className="empty">No track recorded for this day.</div>}
+        {points.length < 2 && <div className="empty">{t('No track recorded for this day.', 'Geen route opgenomen op deze dag.')}</div>}
       </div>
       <div className="legend">
         {[10, 25, 40, 55, 70].map((k) => (
@@ -73,16 +74,16 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
         <span>km/h</span>
         <span style={{ marginLeft: 'auto' }}>
           <i style={{ background: 'rgba(255,200,87,.35)' }} />
-          lift
+          {t('lift', 'lift')}
         </span>
       </div>
 
       <div className="card mt" style={{ padding: '14px 12px 12px' }}>
         <div className="between" style={{ margin: '0 2px 10px' }}>
-          <b style={{ fontWeight: 700 }}>{run ? 'Run speed' : 'Speed through the day'}</b>
+          <b style={{ fontWeight: 700 }}>{run ? t('Run speed', 'Snelheid afdaling') : t('Speed through the day', 'Snelheid door de dag')}</b>
           {run && (
             <button className="chip" onClick={() => setRunIdx(null)}>
-              Whole day <Icon name="close" size={12} />
+              {t('Whole day', 'Hele dag')} <Icon name="close" size={12} />
             </button>
           )}
         </div>
@@ -91,26 +92,26 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
 
       {day && !run && (
         <div className="grid3 mt">
-          <Stat label="Skied" value={fmtKm(day.skiDistance)} unit="km" />
-          <Stat label="Lifts" value={fmtKm(day.liftDistance)} unit="km" />
-          <Stat label="Vertical" value={Math.round(day.vertical).toLocaleString()} unit="m" />
-          <Stat label="Top" value={Math.round(day.maxSpeed * 3.6)} unit="km/h" />
-          <Stat label="Avg" value={Math.round(day.avgSpeed * 3.6)} unit="km/h" />
-          <Stat label="Runs" value={day.runs.length} />
+          <Stat label={t('Skied', 'Geskied')} value={fmtKm(day.skiDistance)} unit="km" />
+          <Stat label={t('Lifts', 'Liften')} value={fmtKm(day.liftDistance)} unit="km" />
+          <Stat label={t('Vertical', 'Hoogtemeters')} value={Math.round(day.vertical).toLocaleString()} unit="m" />
+          <Stat label={t('Top', 'Top')} value={Math.round(day.maxSpeed * 3.6)} unit="km/h" />
+          <Stat label={t('Avg', 'Gem.')} value={Math.round(day.avgSpeed * 3.6)} unit="km/h" />
+          <Stat label={t('Runs', 'Afdalingen')} value={day.runs.length} />
         </div>
       )}
       {run && (
         <div className="grid3 mt">
-          <Stat label="Distance" value={fmtKm(run.distance)} unit="km" />
-          <Stat label="Drop" value={Math.round(run.drop)} unit="m" />
-          <Stat label="Time" value={fmtDuration(run.end - run.start)} />
+          <Stat label={t('Distance', 'Afstand')} value={fmtKm(run.distance)} unit="km" />
+          <Stat label={t('Drop', 'Daling')} value={Math.round(run.drop)} unit="m" />
+          <Stat label={t('Time', 'Tijd')} value={fmtDuration(run.end - run.start)} />
         </div>
       )}
 
       {day && (
         <>
           <div className="section-title">
-            <h2>Timeline</h2>
+            <h2>{t('Timeline', 'Tijdlijn')}</h2>
           </div>
           <div className="card tight">
             {timeline(day).map((e, i) =>
@@ -119,7 +120,7 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
                   <div style={{ width: 44 }} className="muted small num">
                     {fmtTime(e.t)}
                   </div>
-                  <div style={{ flex: 1, minWidth: 0, fontWeight: 700 }}>{e.piste ? <PisteName id={e.piste} /> : 'Freeride'}</div>
+                  <div style={{ flex: 1, minWidth: 0, fontWeight: 700 }}>{e.piste ? <PisteName id={e.piste} /> : t('Off piste', 'Buiten de piste')}</div>
                   {e.time != null && <span className="muted num" style={{ fontSize: 14 }}>{fmtRace(e.time)}</span>}
                   <div className="value-cell">
                     {Math.round(e.speed * 3.6)}
@@ -148,7 +149,7 @@ type TL = { kind: 'run'; t: number; idx: number; piste?: string; speed: number; 
 function timeline(day: DaySummary): TL[] {
   const out: TL[] = [
     ...day.runs.map((r, idx) => ({ kind: 'run' as const, t: r.start, idx, piste: r.primary, speed: r.maxSpeed, time: r.primary ? r.timeByPiste?.[r.primary] : undefined })),
-    ...day.lifts.map((l) => ({ kind: 'lift' as const, t: l.start, name: liftById.get(l.liftId)?.name ?? 'Lift' }))
+    ...day.lifts.map((l) => ({ kind: 'lift' as const, t: l.start, name: liftById.get(l.liftId)?.name ?? t('Lift', 'Lift') }))
   ];
   return out.sort((a, b) => a.t - b.t);
 }

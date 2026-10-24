@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { t } from '../lib/i18n';
 import { difficultyColor, difficultyName, pisteById, liftById } from '../data/resort';
 import { useStore } from '../lib/store';
 import { Icon, IconBack, type IconName } from './icons';
@@ -70,7 +71,7 @@ export function Page({ title, onBack, children, right }: { title: string; onBack
   return (
     <div className="page">
       <div className="page-head">
-        <button className="icon-btn" onClick={onBack} aria-label="Back">
+        <button className="icon-btn" onClick={onBack} aria-label={t('Back', 'Terug')}>
           <IconBack />
         </button>
         <h2>{title}</h2>
@@ -122,7 +123,7 @@ export function EmptyState({ icon, children }: { icon: IconName; children: React
 
 /** Activity as a status chip: coloured dot + label, no emoji. */
 export function ActivityChip({ activity, speedKmh }: { activity: 'ski' | 'lift' | 'idle'; speedKmh?: number }) {
-  const text = activity === 'ski' ? (speedKmh != null ? `Skiing · ${speedKmh} km/h` : 'Skiing') : activity === 'lift' ? 'On a lift' : 'Paused';
+  const text = activity === 'ski' ? (speedKmh != null ? `${t('Skiing', 'Skiën')} · ${speedKmh} km/h` : t('Skiing', 'Skiën')) : activity === 'lift' ? t('On a lift', 'In de lift') : t('Paused', 'Pauze');
   return (
     <span className={`chip ${activity === 'ski' ? 'good' : activity === 'lift' ? 'warn' : ''}`}>
       <i className="dot" />

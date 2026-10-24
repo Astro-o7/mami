@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { t } from '../lib/i18n';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { difficultyColor, difficultyName, resort } from '../data/resort';
@@ -9,10 +10,10 @@ import { iconHtml, type IconName } from './icons';
 
 // Background tiles for Zettersfeld ship with the app (public/tiles/<style>, fetched by the
 // map-data workflow), so every style works offline on the mountain.
-export const MAP_STYLES: { id: MapStyle; label: string; ext: string; attribution: string }[] = [
-  { id: 'snow', label: 'Snow', ext: 'jpg', attribution: 'Relief © Esri' },
-  { id: 'topo', label: 'Terrain', ext: 'png', attribution: '© OpenStreetMap contributors, SRTM · © OpenTopoMap (CC-BY-SA)' },
-  { id: 'satellite', label: 'Satellite', ext: 'jpg', attribution: 'Imagery © Esri' }
+export const MAP_STYLES: { id: MapStyle; label: [string, string]; ext: string; attribution: string }[] = [
+  { id: 'snow', label: ['Snow', 'Sneeuw'], ext: 'jpg', attribution: 'Relief © Esri' },
+  { id: 'topo', label: ['Terrain', 'Terrein'], ext: 'png', attribution: '© OpenStreetMap contributors, SRTM · © OpenTopoMap (CC-BY-SA)' },
+  { id: 'satellite', label: ['Satellite', 'Satelliet'], ext: 'jpg', attribution: 'Imagery © Esri' }
 ];
 const TILE_BOUNDS = L.latLngBounds([46.832, 12.73], [46.892, 12.812]);
 const MAX_NATIVE = import.meta.env.VITE_EMBED === '1' ? 15 : 16;
@@ -207,9 +208,9 @@ export function MapView(props: MapViewProps) {
         icon: L.divIcon({ className: '', html: `<div class="member-dot ${mbr.activity} ${me ? 'me' : ''}" style="background:${me ? 'var(--accent)' : mbr.color}"></div>`, iconSize: [size, size], iconAnchor: [size / 2, size / 2] }),
         zIndexOffset: me ? 800 : 500
       })
-        .bindTooltip(me ? 'You' : mbr.name.split(' ')[0], { className: 'name-tag', direction: 'top', offset: [0, -8], permanent: false })
+        .bindTooltip(me ? t('You', 'Jij') : mbr.name.split(' ')[0], { className: 'name-tag', direction: 'top', offset: [0, -8], permanent: false })
         .bindPopup(
-          `<b>${me ? 'You' : mbr.name}</b><br>${mbr.activity === 'lift' ? 'On a lift' : mbr.activity === 'ski' ? `Skiing · ${Math.round(mbr.speed * 3.6)} km/h` : 'Taking a break'}<br><span class="sub">Updated ${Math.max(0, Math.round((Date.now() - mbr.t) / 60000))} min ago</span>`
+          `<b>${me ? t('You', 'Jij') : mbr.name}</b><br>${mbr.activity === 'lift' ? t('On a lift', 'In de lift') : mbr.activity === 'ski' ? `${t('Skiing', 'Skiën')} · ${Math.round(mbr.speed * 3.6)} km/h` : t('Taking a break', 'Even pauze')}<br><span class="sub">${t('Updated', 'Bijgewerkt')} ${Math.max(0, Math.round((Date.now() - mbr.t) / 60000))} ${t('min ago', 'min geleden')}</span>`
         )
         .addTo(g);
     }
@@ -221,7 +222,7 @@ export function MapView(props: MapViewProps) {
     g.clearLayers();
     for (const m of props.meetups ?? []) {
       L.marker([m.lat, m.lng], { icon: L.divIcon({ className: '', html: `<div class="meet-pin ${m.kind === 'sos' ? 'sos' : ''}">${iconHtml(m.kind === 'sos' ? 'alert' : 'users', 14, m.kind === 'sos' ? '#fff' : '#06162f')}</div>`, iconSize: [30, 30], iconAnchor: [15, 34] }), zIndexOffset: 700 })
-        .bindPopup(`<b>${m.title}</b><br>${m.place} · ${new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}<br><span class="sub">by ${m.byName}</span>`)
+        .bindPopup(`<b>${m.title}</b><br>${m.place} · ${new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}<br><span class="sub">${t('by', 'door')} ${m.byName}</span>`)
         .addTo(g);
     }
   }, [props.meetups]);

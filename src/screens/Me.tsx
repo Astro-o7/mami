@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { t } from '../lib/i18n';
 import { LogoMark, MOTTO, Wordmark } from '../brand/Logo';
 import { Avatar, Modal, Section, Switch } from '../components/ui';
 import { Icon } from '../components/icons';
@@ -37,7 +38,7 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
           </div>
         </div>
         <button className="btn sm" onClick={() => setEdit(true)}>
-          Edit
+          {t('Edit', 'Wijzig')}
         </button>
       </div>
 
@@ -45,8 +46,8 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
         <button className="wrapped-card" onClick={() => store.set({ overlay: { kind: 'wrapped' } })}>
           <Icon name="sparkle" size={22} />
           <span style={{ flex: 1, textAlign: 'left' }}>
-            <b>Your holiday Wrapped</b>
-            <span>Your trip as a story, so far</span>
+            <b>{t('Your holiday Wrapped', 'Jouw vakantie Wrapped')}</b>
+            <span>{t('Your trip as a story, so far', 'Je reis als verhaal, tot nu toe')}</span>
           </span>
           <Icon name="chevron" size={18} />
         </button>
@@ -54,7 +55,7 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
 
       <MyTrip openDay={openDay} />
 
-      <Section title="Achievements" action={<span className="muted small num">{count} / {ACHIEVEMENTS.length}</span>}>
+      <Section title={t('Achievements', 'Prestaties')} action={<span className="muted small num">{count} / {ACHIEVEMENTS.length}</span>}>
         <div className="ach-grid">
           {ACHIEVEMENTS.slice()
             .sort((x, y) => Number(!!unlocked[y.id]) - Number(!!unlocked[x.id]) || (progress[y.id] ?? 0) - (progress[x.id] ?? 0))
@@ -64,12 +65,25 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
         </div>
       </Section>
 
-      <Section title="Settings">
+      <Section title={t('Settings', 'Instellingen')}>
         <div className="card tight" style={{ padding: '4px 14px' }}>
           <div className="row">
             <div className="grow">
-              <div className="title">Share my location</div>
-              <div className="sub">Friends see you on the live map. Turn off to hide.</div>
+              <div className="title">{t('Language', 'Taal')}</div>
+            </div>
+            <div className="seg" style={{ padding: 2 }}>
+              <button className={settings.lang === 'nl' ? 'on' : ''} onClick={() => set({ lang: 'nl' })} style={{ padding: '6px 12px', fontSize: 12.5 }}>
+                Nederlands
+              </button>
+              <button className={settings.lang === 'en' ? 'on' : ''} onClick={() => set({ lang: 'en' })} style={{ padding: '6px 12px', fontSize: 12.5 }}>
+                English
+              </button>
+            </div>
+          </div>
+          <div className="row">
+            <div className="grow">
+              <div className="title">{t('Share my location', 'Deel mijn locatie')}</div>
+              <div className="sub">{t('Friends see you on the live map. Turn off to hide.', 'Vrienden zien je op de live kaart. Zet uit om onzichtbaar te zijn.')}</div>
             </div>
             <Switch
               checked={settings.shareLocation}
@@ -81,45 +95,45 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
           </div>
           <div className="row">
             <div className="grow">
-              <div className="title">Start on my first lift</div>
-              <div className="sub">During ski hours Mami waits in the background and starts recording when you ride your first lift</div>
+              <div className="title">{t('Start on my first lift', 'Start bij mijn eerste lift')}</div>
+              <div className="sub">{t('During ski hours Mami waits in the background and starts recording when you ride your first lift', 'Tijdens skitijd wacht Mami op de achtergrond en begint met opnemen zodra je in je eerste lift stapt')}</div>
             </div>
             <Switch checked={settings.autoTrack} onChange={(v) => set({ autoTrack: v })} />
           </div>
           <div className="row">
             <div className="grow">
-              <div className="title">Stop tracking at</div>
-              <div className="sub">Our hotel is on the mountain, so the day ends here</div>
+              <div className="title">{t('Stop tracking at', 'Stop met meten om')}</div>
+              <div className="sub">{t('Our hotel is on the mountain, so the day ends here', 'Ons hotel ligt op de berg, dus hier eindigt de dag')}</div>
             </div>
-            <input className="input" type="time" value={settings.autoStop} onChange={(e) => set({ autoStop: e.target.value })} style={{ width: 118, height: 40 }} />
+            <input className="input" type="time" value={settings.autoStop} onChange={(e) => set({ autoStop: e.target.value })} style={{ width: 132, height: 40, padding: '0 10px' }} />
           </div>
           <div className="row">
             <div className="grow">
-              <div className="title">Meetup notifications</div>
-              <div className="sub">Get a ping when someone calls a meetup or SOS</div>
+              <div className="title">{t('Meetup notifications', 'Meldingen voor afspraken')}</div>
+              <div className="sub">{t('Get a ping when someone calls a meetup or SOS', 'Krijg een melding bij een afspraak of SOS')}</div>
             </div>
             <Switch
               checked={settings.notifications}
               onChange={async (v) => {
-                if (v && !(await backend.enablePush())) return toast('bell', 'Notifications blocked', 'Allow them in your browser or phone settings.');
+                if (v && !(await backend.enablePush())) return toast('bell', t('Notifications blocked', 'Meldingen geblokkeerd'), t('Allow them in your browser or phone settings.', 'Sta ze toe in je browser- of telefooninstellingen.'));
                 set({ notifications: v });
               }}
             />
           </div>
           <div className="row">
             <div className="grow">
-              <div className="title">Keep screen awake</div>
-              <div className="sub">Best GPS in a browser; costs battery. Not needed in the installed app</div>
+              <div className="title">{t('Keep screen awake', 'Scherm aan houden')}</div>
+              <div className="sub">{t('Best GPS in a browser; costs battery. Not needed in the installed app', 'Beste GPS in een browser; kost batterij. Niet nodig in de geïnstalleerde app')}</div>
             </div>
             <Switch checked={settings.keepAwake} onChange={(v) => set({ keepAwake: v })} />
           </div>
         </div>
       </Section>
 
-      <Section title="Try it out">
+      <Section title={t('Try it out', 'Uitproberen')}>
         <div className="card">
           <div className="muted small" style={{ marginBottom: 10 }}>
-            Not on the mountain yet? Generate a realistic ski day at Zettersfeld to explore the speed graph, map replay, stats and achievements.
+            {t('Not on the mountain yet? Generate a realistic ski day at Zettersfeld to explore the speed graph, map replay, stats and achievements.', 'Nog niet op de berg? Maak een realistische skidag op Zettersfeld aan om de grafiek, kaart, statistieken en prestaties te bekijken.')}
           </div>
           <button
             className="btn block"
@@ -131,29 +145,29 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
               openDay(d);
             }}
           >
-            {busy ? 'Generating…' : 'Simulate a ski day'}
+            {busy ? t('Generating…', 'Bezig…') : t('Simulate a ski day', 'Simuleer een skidag')}
           </button>
           {hasSim && (
             <button className="btn sm ghost block mt" onClick={() => clearSimulated()}>
-              Remove simulated days
+              {t('Remove simulated days', 'Gesimuleerde dagen verwijderen')}
             </button>
           )}
         </div>
       </Section>
 
-      <Section title="Emergency">
+      <Section title={t('Emergency', 'Noodgeval')}>
         <div className="card tight" style={{ padding: '4px 14px' }}>
           <a className="row" href="tel:140" style={{ textDecoration: 'none', color: 'inherit' }}>
             <div className="grow">
-              <div className="title">Bergrettung (mountain rescue)</div>
-              <div className="sub">Austria</div>
+              <div className="title">{t('Bergrettung (mountain rescue)', 'Bergrettung (bergredding)')}</div>
+              <div className="sub">{t('Austria', 'Oostenrijk')}</div>
             </div>
             <b className="num" style={{ color: 'var(--bad)' }}>140</b>
           </a>
           <a className="row" href="tel:112" style={{ textDecoration: 'none', color: 'inherit' }}>
             <div className="grow">
-              <div className="title">European emergency number</div>
-              <div className="sub">Works without a SIM</div>
+              <div className="title">{t('European emergency number', 'Europees alarmnummer')}</div>
+              <div className="sub">{t('Works without a SIM', 'Werkt zonder simkaart')}</div>
             </div>
             <b className="num" style={{ color: 'var(--bad)' }}>112</b>
           </a>
@@ -168,7 +182,7 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
         <div className="muted small" style={{ marginTop: 6 }}>
           {MOTTO} · {resort.name}
           <br />
-          {backend.mode === 'demo' ? 'Demo mode (data on this device)' : 'Connected to the group'} · Piste map: {resort.source === 'approximate' ? 'approximate' : 'OpenStreetMap'}
+          {backend.mode === 'demo' ? t('Demo mode (data on this device)', 'Demomodus (data op dit toestel)') : t('Connected to the group', 'Verbonden met de groep')} · {t('Piste map', 'Pistekaart')}: {resort.source === 'approximate' ? 'approximate' : 'OpenStreetMap'}
         </div>
         <button
           className="btn sm ghost mt"
@@ -177,7 +191,7 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
             await backend.signOut();
           }}
         >
-          Sign out
+          {t('Sign out', 'Uitloggen')}
         </button>
       </div>
 
@@ -229,18 +243,18 @@ function EditProfile({ onClose }: { onClose: () => void }) {
   const [color, setColor] = useState(me.color);
   return (
     <Modal onClose={onClose}>
-      <h3>Your profile</h3>
+      <h3>{t('Your profile', 'Jouw profiel')}</h3>
       <div className="center" style={{ marginBottom: 14 }}>
         <div style={{ display: 'inline-block' }}>
           <Avatar name={name || '?'} color={color} size="lg" />
         </div>
       </div>
       <label className="field">
-        <span>Name</span>
+        <span>{t('Name', 'Naam')}</span>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <div className="field">
-        <span>Map colour</span>
+        <span>{t('Map colour', 'Kleur op de kaart')}</span>
         <div className="flex" style={{ flexWrap: 'wrap' }}>
           {AVATAR_COLORS.map((c) => (
             <button key={c} onClick={() => setColor(c)} style={{ width: 38, height: 38, borderRadius: '50%', background: c, border: color === c ? '3px solid #fff' : '3px solid transparent' }} aria-label={c} />
@@ -256,7 +270,7 @@ function EditProfile({ onClose }: { onClose: () => void }) {
           onClose();
         }}
       >
-        Save
+        {t('Save', 'Opslaan')}
       </button>
     </Modal>
   );

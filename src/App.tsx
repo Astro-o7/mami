@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t } from './lib/i18n';
 import { LogoMark, Wordmark } from './brand/Logo';
 import { IconGauge, IconMap, IconUser, IconUsers } from './components/icons';
 import { Toasts } from './components/ui';
@@ -14,11 +15,11 @@ import { Recap } from './screens/Recap';
 import { Wrapped } from './screens/Wrapped';
 
 type Tab = 'ski' | 'map' | 'crew' | 'me';
-const TABS: { id: Tab; label: string; Icon: typeof IconGauge }[] = [
-  { id: 'ski', label: 'Ski', Icon: IconGauge },
-  { id: 'map', label: 'Map', Icon: IconMap },
-  { id: 'crew', label: 'Crew', Icon: IconUsers },
-  { id: 'me', label: 'Me', Icon: IconUser }
+const TABS: { id: Tab; label: [string, string]; Icon: typeof IconGauge }[] = [
+  { id: 'ski', label: ['Ski', 'Ski'], Icon: IconGauge },
+  { id: 'map', label: ['Map', 'Kaart'], Icon: IconMap },
+  { id: 'crew', label: ['Crew', 'Crew'], Icon: IconUsers },
+  { id: 'me', label: ['Me', 'Ik'], Icon: IconUser }
 ];
 
 const initialTab = (): Tab => {
@@ -84,7 +85,7 @@ export function App() {
               {id === 'ski' && tracking && <i className="dot rec" />}
               {id === 'crew' && unread && <i className="dot" />}
             </span>
-            {label}
+            {t(...label)}
           </button>
         ))}
       </nav>

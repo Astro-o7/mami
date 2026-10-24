@@ -1,4 +1,5 @@
 import type { Activity } from '../lib/tracker/types';
+import { t } from '../lib/i18n';
 import { ActivityChip } from './ui';
 
 const SWEEP = 240;
@@ -57,7 +58,7 @@ export function Speedometer({ kmh, maxKmh, activity, active }: { kmh: number; ma
           {active ? Math.round(kmh) : 0}
         </div>
         <div className="kmh">km/h</div>
-        <div className="badge">{active ? <ActivityChip activity={activity} /> : <span className="chip">Not tracking</span>}</div>
+        <div className="badge">{active ? <ActivityChip activity={activity} /> : <span className="chip">{t('Not tracking', 'Niet actief')}</span>}</div>
       </div>
     </div>
   );

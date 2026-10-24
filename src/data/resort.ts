@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n';
 // Zettersfeld Lienz (Lienzer Bergbahnen, East Tyrol).
 //
 // Lift and piste names follow the official lift list and the Bergfex piste map
@@ -175,4 +176,17 @@ export const pisteById = new Map(resort.pistes.map((p) => [p.id, p]));
 export const liftById = new Map(resort.lifts.map((l) => [l.id, l]));
 
 export const pisteLabel = (id: string) => pisteById.get(id)?.label ?? '?';
-export const difficultyName: Record<Difficulty, string> = { blue: 'Blue', red: 'Red', black: 'Black', route: 'Ski route' };
+export const difficultyName: Record<Difficulty, string> = {
+  get blue() {
+    return t('Blue', 'Blauw');
+  },
+  get red() {
+    return t('Red', 'Rood');
+  },
+  get black() {
+    return t('Black', 'Zwart');
+  },
+  get route() {
+    return t('Ski route', 'Skiroute');
+  }
+};

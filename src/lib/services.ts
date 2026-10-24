@@ -1,4 +1,5 @@
 import { del, get, ls, set } from './safeStorage';
+import { t } from './i18n';
 import { getBackend } from './backend';
 import { haversine } from './geo';
 import { liftById } from '../data/resort';
@@ -103,7 +104,7 @@ export async function stopTracking(reason?: string, opts: { manual?: boolean } =
   const today = store.get().days[store.get().todayKey];
   if (today?.runs.length && !wasDemo) store.set({ overlay: { kind: 'recap', date: today.date } });
   await store.get().backend?.publishLocation(null);
-  if (reason) toast('moon', 'Tracking stopped', reason);
+  if (reason) toast('moon', t('Tracking stopped', 'Meten gestopt'), reason);
 }
 
 function onPoint(fix: Parameters<Recorder['push']>[0]) {
@@ -157,7 +158,7 @@ function checkChallenge(day: DaySummary) {
   if (day.simulated || ls.get(key) || c.progress(day).p < 1) return;
   ls.set(key, '1');
   bumpFlag('challenges');
-  toast('trophy', `Challenge done: ${c.title}`, c.desc, 7000, 'gold');
+  toast('trophy', `${t('Challenge done', 'Uitdaging gehaald')}: ${c.title}`, c.desc, 7000, 'gold');
   navigator.vibrate?.([80, 40, 80, 40, 160]);
   void publishStats();
 }
@@ -175,7 +176,7 @@ function onStandbyPoint(p: TrackPoint, now: number) {
   s.todayPoints.push(...standbyBuf.slice(Math.max(0, ride.i0 - 5)));
   standbyBuf = [];
   store.set({ standby: false, trackingSince: ride.start, todayPoints: s.todayPoints });
-  toast('lift', 'Ski day started', `First lift: ${liftById.get(ride.liftId)?.name ?? 'a lift'}. Have fun!`);
+  toast('lift', t('Ski day started', 'Skidag gestart'), t(`First lift: ${liftById.get(ride.liftId)?.name ?? 'a lift'}. Have fun!`, `Eerste lift: ${liftById.get(ride.liftId)?.name ?? 'een lift'}. Veel plezier!`));
 }
 
 /** Date changed while the app was open: close yesterday out. */
@@ -236,7 +237,7 @@ export async function simulateDay() {
   await persist();
   await checkAchievements();
   await publishStats();
-  toast('ski', 'Simulated ski day added', `${day.runs.length} runs · ${(day.skiDistance / 1000).toFixed(1)} km`);
+  toast('ski', t('Simulated ski day added', 'Gesimuleerde skidag toegevoegd'), `${day.runs.length} ${t('runs', 'afdalingen')} · ${(day.skiDistance / 1000).toFixed(1)} km`);
   return key;
 }
 
@@ -249,7 +250,7 @@ export async function clearSimulated() {
   await set('days', days);
   await checkAchievements();
   await publishStats();
-  toast('check', 'Simulated days removed');
+  toast('check', t('Simulated days removed', 'Gesimuleerde dagen verwijderd'));
 }
 
 /** A simulated skier in real time — lets you watch the speedometer work without GPS or snow. */
@@ -341,8 +342,8 @@ async function checkAchievements() {
   if (!fresh.length) return;
   const unlocked = { ...s.unlocked };
   for (const a of fresh) unlocked[a.id] = Date.now();
-  if (fresh.length <= 2) for (const a of fresh) toast(a.icon, `Achievement unlocked: ${a.title}`, a.desc, 6000, 'gold');
-  else toast('trophy', `${fresh.length} achievements unlocked`, fresh.map((a) => a.title).join(' · '), 7000, 'gold');
+  if (fresh.length <= 2) for (const a of fresh) toast(a.icon, `${t('Achievement unlocked', 'Prestatie behaald')}: ${a.title}`, a.desc, 6000, 'gold');
+  else toast('trophy', t(`${fresh.length} achievements unlocked`, `${fresh.length} prestaties behaald`), fresh.map((a) => a.title).join(' · '), 7000, 'gold');
   store.set({ unlocked });
   navigator.vibrate?.([60, 40, 60]);
 }
@@ -372,8 +373,8 @@ function onMeetups(meetups: Meetup[]) {
     seenMeetups.add(m.id);
     if (m.by === me?.uid) continue;
     const when = new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-    const title = m.kind === 'sos' ? `${m.byName} needs help` : `${m.byName}: ${m.title}`;
-    const body = m.kind === 'sos' ? `${m.place} — open Mami to see where` : `${m.place} at ${when}`;
+    const title = m.kind === 'sos' ? t(`${m.byName} needs help`, `${m.byName} heeft hulp nodig`) : `${m.byName}: ${m.title}`;
+    const body = m.kind === 'sos' ? t(`${m.place} — open Mami to see where`, `${m.place} — open Mami om te zien waar`) : `${m.place} ${t('at', 'om')} ${when}`;
     toast(m.kind === 'sos' ? 'alert' : 'pin', title, body, 9000, m.kind === 'sos' ? 'bad' : undefined);
     navigator.vibrate?.(m.kind === 'sos' ? [300, 100, 300, 100, 300] : [120, 60, 120]);
     if (settings.notifications && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
@@ -405,14 +406,14 @@ function checkSchedule() {
     const since = s.trackingSince ? new Date(s.trackingSince) : now;
     const stopAt = new Date(now);
     stopAt.setHours(h, m, 0, 0);
-    if (now >= stopAt && since < stopAt) void stopTracking(`Auto-stopped at ${s.settings.autoStop}. Great day on the mountain.`);
+    if (now >= stopAt && since < stopAt) void stopTracking(t(`Auto-stopped at ${s.settings.autoStop}. Great day on the mountain.`, `Automatisch gestopt om ${s.settings.autoStop}. Mooie dag op de berg.`));
   }
   // 10-minute meetup reminders
   for (const m of s.meetups) {
     const mins = (m.at - Date.now()) / 60_000;
     if (m.rsvp[s.me?.uid ?? ''] === 'yes' && mins > 0 && mins <= 10 && !reminded.has(m.id)) {
       reminded.add(m.id);
-      toast('clock', `${m.title} in ${Math.ceil(mins)} min`, m.place, 9000);
+      toast('clock', t(`${m.title} in ${Math.ceil(mins)} min`, `${m.title} over ${Math.ceil(mins)} min`), m.place, 9000);
       navigator.vibrate?.([200, 100, 200]);
     }
   }

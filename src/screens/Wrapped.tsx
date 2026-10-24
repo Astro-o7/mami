@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { t } from '../lib/i18n';
 import { LogoMark, MOTTO } from '../brand/Logo';
 import { Icon } from '../components/icons';
 import { PisteName } from '../components/ui';
@@ -39,9 +40,9 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
       body: (
         <>
           <LogoMark size={72} />
-          <Big>Your Zettersfeld Wrapped</Big>
+          <Big>{t('Your Zettersfeld Wrapped', 'Jouw Zettersfeld Wrapped')}</Big>
           <Small>
-            {st.days} {st.days === 1 ? 'day' : 'days'} on the mountain · {st.runs} runs
+            {st.days} {st.days === 1 ? t('day', 'dag') : t('days', 'dagen')} {t('on the mountain', 'op de berg')} · {st.runs} {t('runs', 'afdalingen')}
           </Small>
         </>
       )
@@ -50,13 +51,13 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
       bg: 'linear-gradient(160deg, #1f3a78, #0a1430)',
       body: (
         <>
-          <Small>You skied</Small>
+          <Small>{t('You skied', 'Je skiede')}</Small>
           <Huge>
             {fmtKm(st.skiDistance)}
             <Unit>km</Unit>
           </Huge>
           <Small>
-            and rode {fmtKm(st.liftDistance)} km of lifts. That’s the Peppo lift {Math.round(st.liftDistance / PEPPO_RIDE)} times over.
+            {t(`and rode ${fmtKm(st.liftDistance)} km of lifts. That’s the Peppo lift ${Math.round(st.liftDistance / PEPPO_RIDE)} times over.`, `en ging ${fmtKm(st.liftDistance)} km omhoog met liften. Dat is ${Math.round(st.liftDistance / PEPPO_RIDE)} keer de Peppo lift.`)}
           </Small>
         </>
       )
@@ -65,12 +66,12 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
       bg: 'linear-gradient(160deg, #0f3d4a, #071a26)',
       body: (
         <>
-          <Small>Straight down</Small>
+          <Small>{t('Straight down', 'Recht naar beneden')}</Small>
           <Huge>
             {Math.round(st.vertical).toLocaleString()}
             <Unit>m</Unit>
           </Huge>
-          <Small>{st.vertical >= EVEREST ? `${(st.vertical / EVEREST).toFixed(1)}× Mount Everest` : `${Math.round((st.vertical / EVEREST) * 100)}% of Mount Everest`}</Small>
+          <Small>{st.vertical >= EVEREST ? `${(st.vertical / EVEREST).toFixed(1)}× Mount Everest` : `${Math.round((st.vertical / EVEREST) * 100)}% ${t('of Mount Everest', 'van de Mount Everest')}`}</Small>
         </>
       )
     },
@@ -78,17 +79,17 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
       bg: 'linear-gradient(160deg, #5a1f2e, #1a0a14)',
       body: (
         <>
-          <Small>Top speed</Small>
+          <Small>{t('Top speed', 'Topsnelheid')}</Small>
           <Huge>
             {Math.round(st.maxSpeed * 3.6)}
             <Unit>km/h</Unit>
           </Huge>
           {fastestPiste && (
             <Small>
-              on <PisteName id={fastestPiste[0]} />
+              {t('on', 'op')} <PisteName id={fastestPiste[0]} />
             </Small>
           )}
-          {speedRank && <Small>#{speedRank.n} of {speedRank.of} in the crew</Small>}
+          {speedRank && <Small>#{speedRank.n} {t('of', 'van')} {speedRank.of} {t('in the crew', 'in de crew')}</Small>}
         </>
       )
     },
@@ -96,17 +97,17 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
       bg: 'linear-gradient(160deg, #2a2a62, #0b0b25)',
       body: (
         <>
-          <Small>Your piste</Small>
+          <Small>{t('Your piste', 'Jouw piste')}</Small>
           {favPiste ? <PisteName id={favPiste[0]} size="lg" /> : <Big>–</Big>}
-          {favPiste && <Small>{favPiste[1]} runs</Small>}
+          {favPiste && <Small>{favPiste[1]} {t('runs', 'keer')}</Small>}
           {favLift && (
             <Small>
-              Favourite lift: <b style={{ color: '#fff' }}>{liftById.get(favLift[0])?.name}</b> · {favLift[1]} rides
+              {t('Favourite lift', 'Favoriete lift')}: <b style={{ color: '#fff' }}>{liftById.get(favLift[0])?.name}</b> · {favLift[1]} {t('rides', 'ritten')}
             </Small>
           )}
           {bestTime && (
             <Small>
-              Best race: <PisteName id={bestTime[0]} size="sm" /> in <b style={{ color: '#fff' }}>{fmtRace(bestTime[1].ms)}</b>
+              {t('Best race', 'Beste race')}: <PisteName id={bestTime[0]} size="sm" /> {t('in', 'in')} <b style={{ color: '#fff' }}>{fmtRace(bestTime[1].ms)}</b>
             </Small>
           )}
         </>
@@ -118,13 +119,13 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
         <>
           {kmRank && (
             <>
-              <Small>In the crew you were</Small>
+              <Small>{t('In the crew you were', 'In de crew was je')}</Small>
               <Huge>#{kmRank.n}</Huge>
-              <Small>in kilometres, out of {kmRank.of}</Small>
+              <Small>{t(`in kilometres, out of ${kmRank.of}`, `in kilometers, van de ${kmRank.of}`)}</Small>
             </>
           )}
           <Small>
-            {ACHIEVEMENTS.filter((a) => unlocked[a.id]).length} of {ACHIEVEMENTS.length} achievements
+            {ACHIEVEMENTS.filter((a) => unlocked[a.id]).length} {t('of', 'van')} {ACHIEVEMENTS.length} {t('achievements', 'prestaties')}
           </Small>
           <Big>{MOTTO}</Big>
         </>
@@ -147,7 +148,7 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
       </div>
       <button
         className="wrapped-close"
-        aria-label="Close"
+        aria-label={t('Close', 'Sluiten')}
         onClick={(e) => {
           e.stopPropagation();
           onClose();

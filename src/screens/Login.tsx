@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { t } from '../lib/i18n';
 import { LogoMark, MOTTO, Wordmark } from '../brand/Logo';
 import { useStore } from '../lib/store';
 import { GROUP_CODE } from '../lib/backend/types';
@@ -40,13 +41,13 @@ export function Login() {
     setBusy(true);
     try {
       if (mode === 'up') {
-        if (!name.trim()) throw new Error('Enter your name so the group knows who you are.');
-        if (password.length < 6) throw new Error('Password needs at least 6 characters.');
+        if (!name.trim()) throw new Error(t('Enter your name so the group knows who you are.', 'Vul je naam in zodat de groep weet wie je bent.'));
+        if (password.length < 6) throw new Error(t('Password needs at least 6 characters.', 'Wachtwoord moet minstens 6 tekens hebben.'));
         await backend.signUp(email, password, name, code);
       } else await backend.signIn(email, password);
     } catch (x) {
       const msg = (x as Error).message.replace('Firebase: ', '');
-      setErr(/invalid-credential|wrong-password|user-not-found/.test(msg) ? 'Email or password is incorrect.' : /email-already/.test(msg) ? 'That email already has an account — sign in instead.' : msg);
+      setErr(/invalid-credential|wrong-password|user-not-found/.test(msg) ? t('Email or password is incorrect.', 'E-mail of wachtwoord klopt niet.') : /email-already/.test(msg) ? t('That email already has an account — sign in instead.', 'Dit e-mailadres heeft al een account — log in.') : msg);
     } finally {
       setBusy(false);
     }
@@ -72,40 +73,40 @@ export function Login() {
       <div className="card" style={{ padding: 18 }}>
         <div className="seg" style={{ marginBottom: 16 }}>
           <button className={mode === 'up' ? 'on' : ''} onClick={() => setMode('up')} type="button">
-            Join the group
+            {t('Join the group', 'Word lid')}
           </button>
           <button className={mode === 'in' ? 'on' : ''} onClick={() => setMode('in')} type="button">
-            Sign in
+            {t('Sign in', 'Inloggen')}
           </button>
         </div>
         <form onSubmit={submit}>
           {mode === 'up' && (
             <label className="field">
-              <span>Your name</span>
-              <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Marijn" autoComplete="name" />
+              <span>{t('Your name', 'Je naam')}</span>
+              <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('e.g. Marijn', 'bijv. Marijn')} autoComplete="name" />
             </label>
           )}
           <label className="field">
-            <span>Email</span>
-            <input className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" />
+            <span>{t('Email', 'E-mail')}</span>
+            <input className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('you@example.com', 'jij@voorbeeld.nl')} autoComplete="email" />
           </label>
           <label className="field">
-            <span>Password</span>
+            <span>{t('Password', 'Wachtwoord')}</span>
             <input className="input" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" autoComplete={mode === 'up' ? 'new-password' : 'current-password'} />
           </label>
           {mode === 'up' && (
             <label className="field">
-              <span>Group code</span>
-              <input className="input" value={code} onChange={(e) => setCode(e.target.value)} placeholder="From the organiser" autoCapitalize="characters" />
+              <span>{t('Group code', 'Groepscode')}</span>
+              <input className="input" value={code} onChange={(e) => setCode(e.target.value)} placeholder={t('From the organiser', 'Van de organisator')} autoCapitalize="characters" />
             </label>
           )}
           {err && <div className="error">{err}</div>}
           <button className="btn primary block" disabled={busy} style={{ marginTop: 6 }}>
-            {busy ? 'One moment…' : mode === 'up' ? 'Join the group' : 'Sign in'}
+            {busy ? t('One moment…', 'Even geduld…') : mode === 'up' ? t('Join the group', 'Word lid') : t('Sign in', 'Inloggen')}
           </button>
         </form>
       </div>
-      {backend.mode === 'demo' && <div className="demo-note">Demo mode — data stays on this device and 5 friends are simulated. Connect Firebase to go live.</div>}
+      {backend.mode === 'demo' && <div className="demo-note">{t('Demo mode — data stays on this device and 5 friends are simulated. Connect Firebase to go live.', 'Demomodus — data blijft op dit toestel en 5 vrienden worden gesimuleerd. Koppel Firebase om live te gaan.')}</div>}
     </div>
   );
 }

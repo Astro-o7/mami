@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { t } from '../lib/i18n';
 import { resort } from '../data/resort';
 import { createMeetup } from '../lib/services';
 import { toast, useStore } from '../lib/store';
@@ -8,7 +9,7 @@ import { Icon } from './icons';
 const QUICK = [15, 30, 45, 60, 90];
 
 function nearestName(lat: number, lng: number) {
-  let best = { name: 'Dropped pin', d: 250 };
+  let best = { name: t('Dropped pin', 'Gekozen plek'), d: 250 };
   for (const p of resort.pois) {
     const d = Math.hypot((p.pos[0] - lat) * 111_320, (p.pos[1] - lng) * 76_000);
     if (d < best.d) best = { name: p.name, d };
@@ -21,7 +22,7 @@ export function MeetupForm({ at: preset, onClose, onPickOnMap }: { at?: [number,
   const [spot, setSpot] = useState<{ name: string; pos: [number, number] } | null>(
     preset ? { name: nearestName(preset[0], preset[1]), pos: preset } : { name: resort.pois[0].name, pos: resort.pois[0].pos }
   );
-  const [title, setTitle] = useState('Meet up');
+  const [title, setTitle] = useState(t('Meet up', 'Afspreken'));
   const [mins, setMins] = useState(30);
   const [time, setTime] = useState('');
   const [note, setNote] = useState('');
@@ -41,37 +42,37 @@ export function MeetupForm({ at: preset, onClose, onPickOnMap }: { at?: [number,
   const send = async () => {
     if (!spot) return;
     setBusy(true);
-    await createMeetup({ kind: 'meetup', title: title.trim() || 'Meet up', place: spot.name, lat: spot.pos[0], lng: spot.pos[1], at: at(), note: note.trim() || undefined });
-    toast('megaphone', 'Sent to everyone', `${spot.name} at ${new Date(at()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`);
+    await createMeetup({ kind: 'meetup', title: title.trim() || t('Meet up', 'Afspreken'), place: spot.name, lat: spot.pos[0], lng: spot.pos[1], at: at(), note: note.trim() || undefined });
+    toast('megaphone', t('Sent to everyone', 'Naar iedereen gestuurd'), `${spot.name} ${t('at', 'om')} ${new Date(at()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`);
     onClose();
   };
 
   return (
     <Modal onClose={onClose}>
-      <h3>New meetup</h3>
+      <h3>{t('New meetup', 'Nieuwe afspraak')}</h3>
       <label className="field">
-        <span>What</span>
+        <span>{t('What', 'Wat')}</span>
         <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} />
       </label>
       <div className="chips" style={{ marginBottom: 14 }}>
-        {['Meet up', 'Lunch', 'Après-ski', 'Group photo', 'Last run together'].map((t) => (
-          <button key={t} className="chip" onClick={() => setTitle(t)}>
-            {t}
+        {[t('Meet up', 'Afspreken'), t('Lunch', 'Lunch'), t('Après-ski', 'Après-ski'), t('Group photo', 'Groepsfoto'), t('Last run together', 'Laatste afdaling samen')].map((label) => (
+          <button key={label} className="chip" onClick={() => setTitle(label)}>
+            {label}
           </button>
         ))}
       </div>
 
       <div className="field">
-        <span>Where</span>
+        <span>{t('Where', 'Waar')}</span>
         <div className="chips">
           {preset && (
             <button className="chip" style={spot?.pos === preset ? sel : undefined} onClick={() => setSpot({ name: nearestName(preset[0], preset[1]), pos: preset })}>
-              <Icon name="pin" size={14} /> Picked on map
+              <Icon name="pin" size={14} /> {t('Picked on map', 'Gekozen op kaart')}
             </button>
           )}
           {live && (
-            <button className="chip" style={spot?.name === 'My location' ? sel : undefined} onClick={() => setSpot({ name: 'My location', pos: [live.lat, live.lng] })}>
-              <Icon name="locate" size={14} /> My location
+            <button className="chip" style={spot?.name === t('My location', 'Mijn locatie') ? sel : undefined} onClick={() => setSpot({ name: t('My location', 'Mijn locatie'), pos: [live.lat, live.lng] })}>
+              <Icon name="locate" size={14} /> {t('My location', 'Mijn locatie')}
             </button>
           )}
           {resort.pois.map((p) => (
@@ -87,17 +88,17 @@ export function MeetupForm({ at: preset, onClose, onPickOnMap }: { at?: [number,
         </div>
         {onPickOnMap && (
           <button className="btn sm ghost" style={{ marginTop: 6 }} onClick={onPickOnMap}>
-            <Icon name="map" size={16} /> Pick a spot on the map
+            <Icon name="map" size={16} /> {t('Pick a spot on the map', 'Kies een plek op de kaart')}
           </button>
         )}
       </div>
 
       <div className="field">
-        <span>When</span>
+        <span>{t('When', 'Wanneer')}</span>
         <div className="chips">
           {QUICK.map((m) => (
             <button key={m} className="chip" style={!time && mins === m ? sel : undefined} onClick={() => (setMins(m), setTime(''))}>
-              in {m} min
+              {t(`in ${m} min`, `over ${m} min`)}
             </button>
           ))}
         </div>
@@ -105,11 +106,11 @@ export function MeetupForm({ at: preset, onClose, onPickOnMap }: { at?: [number,
       </div>
 
       <label className="field">
-        <span>Note (optional)</span>
-        <textarea className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Table on the terrace, look for the blue hats" />
+        <span>{t('Note (optional)', 'Bericht (optioneel)')}</span>
+        <textarea className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('Table on the terrace, look for the blue hats', 'Tafel op het terras, zoek de blauwe mutsen')} />
       </label>
       <button className="btn primary block" disabled={busy || !spot} onClick={send}>
-        <Icon name="megaphone" size={18} /> Notify everyone
+        <Icon name="megaphone" size={18} /> {t('Notify everyone', 'Iedereen laten weten')}
       </button>
     </Modal>
   );
@@ -123,7 +124,7 @@ export function SosModal({ onClose }: { onClose: () => void }) {
   const pos = live ? `${live.lat.toFixed(5)}, ${live.lng.toFixed(5)}` : null;
   const alert = async () => {
     if (!live) return;
-    await createMeetup({ kind: 'sos', title: 'Needs help', place: nearestName(live.lat, live.lng), lat: live.lat, lng: live.lng, at: Date.now() });
+    await createMeetup({ kind: 'sos', title: t('Needs help', 'Hulp nodig'), place: nearestName(live.lat, live.lng), lat: live.lat, lng: live.lng, at: Date.now() });
     setSent(true);
   };
   return (
@@ -132,28 +133,28 @@ export function SosModal({ onClose }: { onClose: () => void }) {
         <span className="ico-tile" style={{ color: 'var(--bad)', background: 'rgba(248,113,113,.14)' }}>
           <Icon name="alert" size={18} />
         </span>
-        Emergency
+        {t('Emergency', 'Noodgeval')}
       </h3>
       <p className="muted" style={{ marginTop: -6 }}>
-        In a real emergency call mountain rescue first. Then let the group know where you are.
+        {t('In a real emergency call mountain rescue first. Then let the group know where you are.', 'Bel bij een echt noodgeval eerst de bergredding. Laat daarna de groep weten waar je bent.')}
       </p>
       <div className="grid2">
         <a className="btn danger" href="tel:140">
-          <Icon name="phone" size={16} /> 140 Mountain rescue
+          <Icon name="phone" size={16} /> 140 {t('Mountain rescue', 'Bergredding')}
         </a>
         <a className="btn danger" href="tel:112">
-          <Icon name="phone" size={16} /> 112 Emergency
+          <Icon name="phone" size={16} /> 112 {t('Emergency', 'Alarmnummer')}
         </a>
       </div>
       <div className="card mt">
-        <div className="eyebrow">Your position</div>
+        <div className="eyebrow">{t('Your position', 'Jouw positie')}</div>
         <div className="num" style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>
-          {pos ?? 'Start tracking to get a GPS fix'}
+          {pos ?? t('Start tracking to get a GPS fix', 'Start met meten voor een GPS-positie')}
         </div>
-        {live && <div className="muted small">Altitude ≈ {Math.round(live.alt)} m · ±{live.acc} m</div>}
+        {live && <div className="muted small">{t('Altitude', 'Hoogte')} ≈ {Math.round(live.alt)} m · ±{live.acc} m</div>}
       </div>
       <button className="btn block mt" disabled={!live || sent} onClick={alert}>
-        {sent ? 'Group alerted' : 'Alert the whole group with my location'}
+        {sent ? t('Group alerted', 'Groep gewaarschuwd') : t('Alert the whole group with my location', 'Waarschuw de hele groep met mijn locatie')}
       </button>
     </Modal>
   );

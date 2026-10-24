@@ -24,6 +24,10 @@
 | **📊 Stats** | Your stats: totals, piste collection (x/15), most skied pistes, lifts ridden, per-day chart, personal records. Group stats: combined km ("x% of the drive home"), hall of fame, most popular and least explored pistes. |
 | **🏆 Achievements** | 22 badges with progress rings: ski every piste, all blues/reds, the Osthang, the Rottmann ski route, 50/70/90 km/h, Early Bird, Everest (8,849 m vertical), Ski Marathon, Lift Collector… |
 | **🌤️ Weather** | Current conditions and a 5-day forecast at 2,000 m, with fresh snow totals (Open-Meteo). |
+| **⏱️ Race timer** | Top-to-bottom times per piste, your best times, and a crew ranking per slope by time or top speed. |
+| **🏆 Recap, challenge & Wrapped** | One daily challenge for the whole crew, an end-of-day recap with crew awards (fastest, first up, last down, Pannenkoeken champion…) and a Spotify-style Holiday Wrapped story. |
+| **🤖 Auto-tracking** | During ski hours Mami waits in the background and starts recording on your first lift ride; the day ends automatically at 16:15. |
+| **🇳🇱 Dutch & English** | Dutch by default, with an English switch under Me. |
 | **📱 Installable** | A PWA that works offline: map tiles are cached for patchy mountain reception and writes sync later. It can also be wrapped as a native iOS/Android app for background GPS. |
 
 ## Try it right now (demo mode)
@@ -81,6 +85,9 @@ Then add the location permissions:
 Battery: a full day of high-accuracy GPS uses roughly 25–40% on a modern phone. The 17:30 auto-stop keeps it from draining overnight.
 
 ## The Zettersfeld piste map
+
+Lifts use the crew's own names: **Peppo** (Steinermandl), **Bidner** (Wartschenbrunn), **Fasching** (Faschingalm), **Anker** (Schoberköpfl T-bar), **Pannenkoeken** (Bidner button lift) and the Gondola. Pistes are shown only by colour and number, like the piste map; set piste-map numbers that differ from OSM in `PISTE_LABELS` in `src/data/resort.ts` (Osthang-Umfahrung is 2a). Map styles Snow, Terrain and Satellite are bundled under `public/tiles/` by the **Mami map data** GitHub workflow, which also refreshes the OSM data.
+
 
 The built-in map has all 6 lifts (Zettersfeldbahn, Steinermandl, Faschingalm, Wartschenbrunn, Schoberköpfl, Biedner) and 15 named pistes from the official piste map. The **geometry is hand-drawn and approximate**, because OpenStreetMap was unreachable from the environment this was built in. Before the trip, run this once on any computer with internet:
 

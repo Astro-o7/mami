@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t } from '../lib/i18n';
 import { LogoMark } from '../brand/Logo';
 import { Speedometer } from '../components/Speedometer';
 import { Icon } from '../components/icons';
@@ -32,7 +33,7 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
   }, [tracking]);
 
   const hour = new Date().getHours();
-  const greet = hour < 11 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const greet = hour < 11 ? t('Good morning', 'Goedemorgen') : hour < 17 ? t('Good afternoon', 'Goedemiddag') : t('Good evening', 'Goedenavond');
   const kmh = (live?.v ?? 0) * 3.6;
   const stale = live && Date.now() - live.t > 20_000;
   const acc = live?.acc;
@@ -48,10 +49,10 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
           </div>
         </div>
         {wx && (
-          <div className="chip" title="Weather at 2,000 m">
+          <div className="chip" title={t('Weather at 2,000 m', 'Weer op 2.000 m')}>
             <Icon name={weatherIcon(wx.code)} size={16} style={{ color: 'var(--accent)' }} />
             <span className="num" style={{ fontSize: 15 }}>{Math.round(wx.temp)}°</span>
-            {wx.snowToday > 0 && <span className="muted">· {wx.snowToday.toFixed(0)} cm new</span>}
+            {wx.snowToday > 0 && <span className="muted">· {wx.snowToday.toFixed(0)} {t('cm new', 'cm vers')}</span>}
           </div>
         )}
       </div>
@@ -64,25 +65,25 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
               <>
                 <i style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--good)', animation: 'pulse 1.6s infinite' }} />
                 {standby ? (
-                  'Waiting for your first lift'
+                  t('Waiting for your first lift', 'Wacht op je eerste lift')
                 ) : (
                   <>
-                    {demo ? 'Demo ride' : 'Recording'} · <span className="num" style={{ fontSize: 14 }}>{since ? fmtDuration(Date.now() - since) : ''}</span>
+                    {demo ? t('Demo ride', 'Demorit') : t('Recording', 'Opnemen')} · <span className="num" style={{ fontSize: 14 }}>{since ? fmtDuration(Date.now() - since) : ''}</span>
                   </>
                 )}
               </>
             ) : day?.maxSpeed ? (
               <>
-                <i style={{ width: 8, height: 8, borderRadius: '50%', border: '2px solid var(--bad)' }} /> Today’s top speed {Math.round(day.maxSpeed * 3.6)} km/h
+                <i style={{ width: 8, height: 8, borderRadius: '50%', border: '2px solid var(--bad)' }} /> {t('Today’s top speed', 'Topsnelheid vandaag')} {Math.round(day.maxSpeed * 3.6)} km/h
               </>
             ) : (
-              'Ready when you are'
+              t('Ready when you are', 'Klaar als jij het bent')
             )}
           </span>
           {tracking && !demo && (
             <span className={`chip ${!acc ? '' : acc <= 10 ? 'good' : acc <= 25 ? 'warn' : 'bad'}`} style={{ padding: '3px 9px', fontSize: 11.5 }}>
               <i className="dot" />
-              <span style={{ color: 'var(--text)' }}>GPS {acc ? `±${acc} m` : 'searching'}</span>
+              <span style={{ color: 'var(--text)' }}>GPS {acc ? `±${acc} m` : t('searching', 'zoeken')}</span>
             </span>
           )}
         </div>
@@ -96,35 +97,35 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
                 await startTracking({ demo: true });
               }}
             >
-              Try a demo ride instead
+              {t('Try a demo ride instead', 'Probeer een demorit')}
             </button>
           </div>
         )}
         {tracking ? (
-          <button className="btn danger block" onClick={() => stopTracking(demo ? 'Demo ride ended.' : standby ? 'Auto-tracking is paused for today.' : 'Your day is saved.', { manual: !demo })}>
-            <Icon name="stop" size={18} /> {demo ? 'End demo ride' : standby ? 'Not skiing today' : 'End ski day'}
+          <button className="btn danger block" onClick={() => stopTracking(demo ? t('Demo ride ended.', 'Demorit gestopt.') : standby ? t('Auto-tracking is paused for today.', 'Automatisch meten staat vandaag uit.') : t('Your day is saved.', 'Je dag is opgeslagen.'), { manual: !demo })}>
+            <Icon name="stop" size={18} /> {demo ? t('End demo ride', 'Stop demorit') : standby ? t('Not skiing today', 'Vandaag niet skiën') : t('End ski day', 'Skidag afsluiten')}
           </button>
         ) : (
           <button className="btn primary block" onClick={() => startTracking()}>
-            <Icon name="play" size={18} /> Start ski day
+            <Icon name="play" size={18} /> {t('Start ski day', 'Start skidag')}
           </button>
         )}
         <div className="center muted small" style={{ marginTop: 10 }}>
           {tracking
             ? demo
-              ? 'Simulated skier at Zettersfeld, in real time'
+              ? t('Simulated skier at Zettersfeld, in real time', 'Gesimuleerde skiër op Zettersfeld, live')
               : standby
-                ? 'Recording starts by itself on your first lift'
+                ? t('Recording starts by itself on your first lift', 'Opname start vanzelf bij je eerste lift')
                 : autoStop
-                  ? `Stops automatically at ${autoStop}`
-                  : 'Tap End ski day after your last run'
+                  ? t(`Stops automatically at ${autoStop}`, `Stopt automatisch om ${autoStop}`)
+                  : t('Tap End ski day after your last run', 'Tik op Skidag afsluiten na je laatste afdaling')
             : autoTrack
-              ? 'Starts by itself on your first lift tomorrow'
-              : 'Start in the morning, stop after your last run'}
+              ? t('Starts by itself on your first lift tomorrow', 'Start morgen vanzelf bij je eerste lift')
+              : t('Start in the morning, stop after your last run', 'Start ’s ochtends, stop na je laatste afdaling')}
         </div>
         {!tracking && (
           <button className="btn sm ghost block" style={{ marginTop: 4 }} onClick={() => startTracking({ demo: true })}>
-            No snow nearby? Watch a live demo ride
+            {t('No snow nearby? Watch a live demo ride', 'Geen sneeuw in de buurt? Bekijk een demorit')}
           </button>
         )}
       </div>
@@ -132,16 +133,16 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
       {tracking && live && <NowLine />}
 
       <div className="grid3" style={{ marginTop: 10 }}>
-        <Stat label="Skied today" value={fmtKm(day?.skiDistance ?? 0)} unit="km" />
-        <Stat label="Top speed" value={Math.round((day?.maxSpeed ?? 0) * 3.6)} unit="km/h" />
-        <Stat label="Runs" value={day?.runs.length ?? 0} />
+        <Stat label={t('Skied', 'Geskied')} value={fmtKm(day?.skiDistance ?? 0)} unit="km" />
+        <Stat label={t('Top speed', 'Topsnelheid')} value={Math.round((day?.maxSpeed ?? 0) * 3.6)} unit="km/h" />
+        <Stat label={t('Runs', 'Afdalingen')} value={day?.runs.length ?? 0} />
       </div>
 
       <ChallengeCard />
 
       {!tracking && !!day?.runs.length && (
         <button className="btn block" style={{ marginTop: 10 }} onClick={() => store.set({ overlay: { kind: 'recap', date: todayKey } })}>
-          <Icon name="trophy" size={18} /> Today’s recap and crew awards
+          <Icon name="trophy" size={18} /> {t('Today’s recap and crew awards', 'Dagoverzicht en crew-awards')}
         </button>
       )}
 
@@ -151,9 +152,9 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
             <Icon name="chart" size={18} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 600 }}>Today’s speed graph and runs</div>
+            <div style={{ fontWeight: 600 }}>{t('Today’s speed graph and runs', 'Snelheidsgrafiek en afdalingen van vandaag')}</div>
             <div className="muted small flex" style={{ gap: 6, marginTop: 2 }}>
-              Last run {day.runs[day.runs.length - 1].primary ? <PisteName id={day.runs[day.runs.length - 1].primary!} size="sm" /> : 'off piste'} {Math.round(day.runs[day.runs.length - 1].maxSpeed * 3.6)} km/h
+              {t('Last run', 'Laatste afdaling')} {day.runs[day.runs.length - 1].primary ? <PisteName id={day.runs[day.runs.length - 1].primary!} size="sm" /> : t('off piste', 'buiten de piste')} {Math.round(day.runs[day.runs.length - 1].maxSpeed * 3.6)} km/h
             </div>
           </div>
           <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
@@ -178,13 +179,13 @@ function NowLine() {
         <Icon name={riding ? 'lift' : 'pin'} size={18} />
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 600 }}>{riding ? `Riding the ${riding.name}` : live.pi ? <PisteName id={live.pi} /> : 'Off piste'}</div>
+        <div style={{ fontWeight: 600 }}>{riding ? t(`Riding the ${riding.name}`, `In de ${riding.name}`) : live.pi ? <PisteName id={live.pi} /> : t('Off piste', 'Buiten de piste')}</div>
         {!riding && nearest && (
           <div className="muted small">
-            Nearest lift: {nearest.l.name} · {nearest.d > 1000 ? `${(nearest.d / 1000).toFixed(1)} km` : `${Math.round(nearest.d / 10) * 10} m`}
+            {t('Nearest lift', 'Dichtstbijzijnde lift')}: {nearest.l.name} · {nearest.d > 1000 ? `${(nearest.d / 1000).toFixed(1)} km` : `${Math.round(nearest.d / 10) * 10} m`}
           </div>
         )}
-        {riding && <div className="muted small">Up to {Math.round(riding.path[riding.path.length - 1][2]).toLocaleString()} m</div>}
+        {riding && <div className="muted small">{t('Up to', 'Tot')} {Math.round(riding.path[riding.path.length - 1][2]).toLocaleString()} m</div>}
       </div>
     </div>
   );
@@ -205,13 +206,13 @@ function ChallengeCard() {
           <Icon name={p >= 1 ? 'check' : c.icon} size={18} />
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="muted small">Today’s challenge</div>
+          <div className="muted small">{t('Today’s challenge', 'Uitdaging van vandaag')}</div>
           <div style={{ fontWeight: 700 }}>{c.title}</div>
           <div className="muted small">{c.desc}</div>
         </div>
         <div style={{ textAlign: 'right' }}>
-          <div className="num" style={{ fontSize: 15, color: p >= 1 ? 'var(--gold)' : 'var(--text)' }}>{p >= 1 ? 'Done' : label}</div>
-          <div className="muted small">{done} in crew</div>
+          <div className="num" style={{ fontSize: 15, color: p >= 1 ? 'var(--gold)' : 'var(--text)' }}>{p >= 1 ? t('Done', 'Gehaald') : label}</div>
+          <div className="muted small">{done} {t('in crew', 'in de crew')}</div>
         </div>
       </div>
       <div className="bar" style={{ marginTop: 10 }}>

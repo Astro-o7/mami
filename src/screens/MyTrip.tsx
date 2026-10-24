@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { t } from '../lib/i18n';
 import { MapView } from '../components/MapView';
 import { Icon } from '../components/icons';
 import { EmptyState, PisteName, Section, Stat } from '../components/ui';
@@ -21,47 +22,47 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
 
   if (!list.length)
     return (
-      <Section title="My trip">
+      <Section title={t('My trip', 'Mijn reis')}>
         <div className="card">
-          <EmptyState icon="chart">Your trip stats appear after your first run.</EmptyState>
+          <EmptyState icon="chart">{t('Your trip stats appear after your first run.', 'Je statistieken verschijnen na je eerste afdaling.')}</EmptyState>
         </div>
       </Section>
     );
 
   return (
     <>
-      <Section title="My trip">
+      <Section title={t('My trip', 'Mijn reis')}>
         <div className="grid2">
-          <Stat hero icon="ski" label="Skied" value={fmtKm(stats.skiDistance)} unit="km" />
-          <Stat hero icon="lift" label="On lifts" value={fmtKm(stats.liftDistance)} unit="km" />
-          <Stat icon="bolt" label="Top speed" value={Math.round(stats.maxSpeed * 3.6)} unit="km/h" />
-          <Stat icon="descent" label="Vertical" value={Math.round(stats.vertical).toLocaleString()} unit="m" />
+          <Stat hero icon="ski" label={t('Skied', 'Geskied')} value={fmtKm(stats.skiDistance)} unit="km" />
+          <Stat hero icon="lift" label={t('On lifts', 'In liften')} value={fmtKm(stats.liftDistance)} unit="km" />
+          <Stat icon="bolt" label={t('Top speed', 'Topsnelheid')} value={Math.round(stats.maxSpeed * 3.6)} unit="km/h" />
+          <Stat icon="descent" label={t('Vertical', 'Hoogtemeters')} value={Math.round(stats.vertical).toLocaleString()} unit="m" />
         </div>
         {(favPiste || favLift) && (
           <div className="card tight mt" style={{ marginTop: 8 }}>
             {favPiste && (
               <div className="row">
                 <div className="grow">
-                  <div className="sub">Favourite piste</div>
+                  <div className="sub">{t('Favourite piste', 'Favoriete piste')}</div>
                   <div className="title">
                     <PisteName id={favPiste[0]} />
                   </div>
                 </div>
                 <span className="value-cell">
                   {favPiste[1]}
-                  <small>runs</small>
+                  <small>{t('runs', 'keer')}</small>
                 </span>
               </div>
             )}
             {favLift && (
               <div className="row">
                 <div className="grow">
-                  <div className="sub">Favourite lift</div>
-                  <div className="title">{liftById.get(favLift[0])?.name ?? 'Lift'}</div>
+                  <div className="sub">{t('Favourite lift', 'Favoriete lift')}</div>
+                  <div className="title">{liftById.get(favLift[0])?.name ?? t('Lift', 'Lift')}</div>
                 </div>
                 <span className="value-cell">
                   {favLift[1]}
-                  <small>rides</small>
+                  <small>{t('rides', 'ritten')}</small>
                 </span>
               </div>
             )}
@@ -70,7 +71,7 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
       </Section>
 
       {Object.keys(stats.bestTimeByPiste ?? {}).length > 0 && (
-        <Section title="Best times">
+        <Section title={t('Best times', 'Beste tijden')}>
           <div className="card tight">
             {resort.pistes
               .filter((p) => stats.bestTimeByPiste?.[p.id])
@@ -87,14 +88,14 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
         </Section>
       )}
 
-      <Section title="Days">
+      <Section title={t('Days', 'Dagen')}>
         <div className="card tight">
           {list.map((d) => (
             <button key={d.date} className="list-item" onClick={() => openDay(d.date)}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600 }}>{new Date(d.date).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })}</div>
                 <div className="muted small">
-                  {d.runs.length} runs · top {Math.round(d.maxSpeed * 3.6)} km/h{d.simulated ? ' · simulated' : ''}
+                  {d.runs.length} {t('runs', 'afdalingen')} · top {Math.round(d.maxSpeed * 3.6)} km/h{d.simulated ? t(' · simulated', ' · gesimuleerd') : ''}
                 </div>
               </div>
               <span className="value-cell">
@@ -107,7 +108,7 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
         </div>
       </Section>
 
-      <Section title="Pistes done" action={<span className="muted small num">{done.size} / {resort.pistes.length}</span>}>
+      <Section title={t('Pistes done', 'Pistes gedaan')} action={<span className="muted small num">{done.size} / {resort.pistes.length}</span>}>
         <div className="map-mini" style={{ height: 260 }}>
           <MapView pistesDone={done} />
         </div>
@@ -115,16 +116,16 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
           <span>
             <i style={{ background: difficultyColor.blue }} />
             <i style={{ background: difficultyColor.red, marginLeft: -2 }} />
-            Skied
+            {t('Skied', 'Geskied')}
           </span>
           <span>
             <i style={{ background: '#6b7a99' }} />
-            Still to do
+            {t('Still to do', 'Nog te doen')}
           </span>
         </div>
         {todo.length > 0 && (
           <div className="flex" style={{ margin: '10px 2px 0', flexWrap: 'wrap', gap: 6 }}>
-            <span className="muted small">Still to do</span>
+            <span className="muted small">{t('Still to do', 'Nog te doen')}</span>
             {todo.map((p) => (
               <PisteName key={p.id} id={p.id} size="sm" />
             ))}

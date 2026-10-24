@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { t } from '../lib/i18n';
 import type L from 'leaflet';
 import { MAP_STYLES, MapView, tileUrl } from '../components/MapView';
 import { MeetupForm, SosModal } from '../components/MeetupForm';
@@ -54,7 +55,7 @@ export function MapScreen() {
       />
 
       <div className="map-overlay-top" style={{ justifyContent: 'flex-end' }}>
-        <button className="icon-btn sos" aria-label="Emergency" onClick={() => setSos(true)}>
+        <button className="icon-btn sos" aria-label={t('Emergency', 'Noodgeval')} onClick={() => setSos(true)}>
           SOS
         </button>
       </div>
@@ -65,31 +66,31 @@ export function MapScreen() {
             <Icon name="pin" size={18} />
           </div>
           <div style={{ flex: 1 }}>
-            <b>Tap the map where you want to meet</b>
+            <b>{t('Tap the map where you want to meet', 'Tik op de kaart waar je wilt afspreken')}</b>
           </div>
           <button className="chip" onClick={() => setPicking(false)}>
-            Cancel
+            {t('Cancel', 'Annuleer')}
           </button>
         </div>
       )}
 
       <div className="map-overlay-right">
-        <button className="icon-btn" aria-label="Map style" onClick={() => setLayersOpen((o) => !o)}>
+        <button className="icon-btn" aria-label={t('Map style', 'Kaartstijl')} onClick={() => setLayersOpen((o) => !o)}>
           <Icon name="layers" />
         </button>
-        <button className="icon-btn" aria-label="Show me" onClick={() => (live ? map.current?.flyTo([live.lat, live.lng], 16) : map.current?.flyToBounds(resort.bounds))}>
+        <button className="icon-btn" aria-label={t('Show me', 'Toon mij')} onClick={() => (live ? map.current?.flyTo([live.lat, live.lng], 16) : map.current?.flyToBounds(resort.bounds))}>
           <Icon name="locate" />
         </button>
-        <button className="icon-btn accent" aria-label="New meetup" onClick={() => setForm(true)}>
+        <button className="icon-btn accent" aria-label={t('New meetup', 'Nieuwe afspraak')} onClick={() => setForm(true)}>
           <Icon name="plus" />
         </button>
       </div>
 
       {layersOpen && (
-        <div className="layer-picker" role="dialog" aria-label="Map style">
+        <div className="layer-picker" role="dialog" aria-label={t('Map style', 'Kaartstijl')}>
           <div className="between" style={{ marginBottom: 10 }}>
-            <b>Map style</b>
-            <button aria-label="Close" onClick={() => setLayersOpen(false)}>
+            <b>{t('Map style', 'Kaartstijl')}</b>
+            <button aria-label={t('Close', 'Sluiten')} onClick={() => setLayersOpen(false)}>
               <Icon name="close" size={18} />
             </button>
           </div>
@@ -104,7 +105,7 @@ export function MapScreen() {
                 }}
               >
                 <img src={tileUrl(m.id, 14, 8773, 5771)} alt="" />
-                <span>{m.label}</span>
+                <span>{t(...m.label)}</span>
               </button>
             ))}
           </div>
@@ -113,17 +114,17 @@ export function MapScreen() {
 
       <div className="sheet" style={{ padding: '12px 0 12px' }}>
         <div className="between" style={{ padding: '0 16px 10px' }}>
-          <b style={{ fontWeight: 700 }}>Your crew</b>
-          <span className="muted small">{share ? (live ? 'You’re visible' : 'Start tracking to show up') : 'You’re hidden'}</span>
+          <b style={{ fontWeight: 700 }}>{t('Your crew', 'Je crew')}</b>
+          <span className="muted small">{share ? (live ? t('You’re visible', 'Je bent zichtbaar') : t('Start tracking to show up', 'Start met meten om zichtbaar te zijn')) : t('You’re hidden', 'Je bent verborgen')}</span>
         </div>
         <div className="chips" style={{ padding: '0 16px', gap: 8 }}>
-          {friends.length === 0 && <span className="muted small">Nobody is on the mountain yet.</span>}
+          {friends.length === 0 && <span className="muted small">{t('Nobody is on the mountain yet.', 'Nog niemand op de berg.')}</span>}
           {friends.map((l) => (
             <button key={l.uid} className="crew-chip" onClick={() => map.current?.flyTo([l.lat, l.lng], 16)}>
               <Avatar name={l.name} color={l.color} />
               <span style={{ display: 'grid', textAlign: 'left' }}>
                 <b>{l.name.split(' ')[0]}</b>
-                <span className="muted">{l.activity === 'ski' ? `${Math.round(l.speed * 3.6)} km/h` : l.activity === 'lift' ? 'On a lift' : 'Break'}{l.dist != null ? ` · ${l.dist > 1000 ? `${(l.dist / 1000).toFixed(1)} km` : `${Math.round(l.dist)} m`}` : ''}</span>
+                <span className="muted">{l.activity === 'ski' ? `${Math.round(l.speed * 3.6)} km/h` : l.activity === 'lift' ? t('On a lift', 'In de lift') : t('Break', 'Pauze')}{l.dist != null ? ` · ${l.dist > 1000 ? `${(l.dist / 1000).toFixed(1)} km` : `${Math.round(l.dist)} m`}` : ''}</span>
               </span>
             </button>
           ))}
