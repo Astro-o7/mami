@@ -6,9 +6,9 @@ import { liftById, resort } from '../data/resort';
 import type { Meetup, MemberStats, Rsvp, SharedTrack, Vote } from './backend/types';
 import { startAirtime } from './airtime';
 import { bingoLines, bingoTicks } from './fun';
-import { ACHIEVEMENTS, progressFor } from './achievements';
+import { achievementsFor, progressFor } from './achievements';
 import { challengeFor } from './challenges';
-import { bumpFlag, dateKey, store, toast } from './store';
+import { bumpFlag, dateKey, speedOn, store, toast } from './store';
 import { analyzeDay, currentActivity } from './tracker/analyze';
 import { Recorder } from './tracker/recorder';
 import { noisyFix, rng, simulateFixes, skier, type SimState } from './tracker/sim';
@@ -279,15 +279,14 @@ export async function simulateDay() {
   }
   const day = { ...analyzeDay(key, pts), simulated: true };
   await set(ptsKey(key), pts);
-  // a couple of jumps and a lunch order, so every card has something to show
+  // a couple of jumps, so the airtime cards have something to show
   const jumps = Array.from({ length: 1 + Math.floor(r() * 4) }, () => {
     const p = pts[Math.floor(r() * pts.length)];
     return { t: p.t, ms: Math.round(250 + r() * 550), lat: p.lat, lng: p.lng };
   });
   store.set((st) => ({
     days: { ...st.days, [key]: day },
-    air: { ...st.air, [key]: jumps },
-    tally: { ...st.tally, [key]: { kaiserschmarrn: 1, gluhwein: Math.floor(r() * 3) } }
+    air: { ...st.air, [key]: jumps }
   }));
   void shareTrack(key);
   await persist();
@@ -303,7 +302,7 @@ export async function clearSimulated() {
   const days = Object.fromEntries(Object.entries(s.days).filter(([, d]) => !d.simulated));
   for (const k of Object.keys(s.days)) if (!days[k]) await del(ptsKey(k));
   const keep = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => days[k] || k === s.todayKey));
-  store.set({ days, unlocked: {}, air: keep(s.air), tally: keep(s.tally) });
+  store.set({ days, unlocked: {}, air: keep(s.air) });
   await set('days', days);
   await checkAchievements();
   await publishStats();
@@ -358,7 +357,6 @@ export function lifetime(): MemberStats {
     achievements: Object.keys(s.unlocked),
     rides: [],
     huts: {},
-    treats: {},
     air: { count: 0, best: 0 },
     bestDay: 0,
     updatedAt: Date.now()
@@ -381,9 +379,8 @@ export function lifetime(): MemberStats {
     for (const h of d.huts ?? []) out.huts![h.id] = (out.huts![h.id] ?? 0) + 1;
     out.bestDay = Math.max(out.bestDay!, d.skiDistance);
   }
-  for (const day of Object.values(s.tally)) for (const [k, v] of Object.entries(day)) out.treats![k] = (out.treats![k] ?? 0) + v;
   for (const jumps of Object.values(s.air)) for (const j of jumps) (out.air!.count++, (out.air!.best = Math.max(out.air!.best, j.ms)));
-  out.bingo = bingoTicks({ life: out, days, flags: s.flags, treats: out.treats!, photos: s.photos.filter((p) => p.by === out.uid).length }, s.bingo);
+  out.bingo = bingoTicks({ life: out, fast: speedOn(), days, flags: s.flags, photos: s.photos.filter((p) => p.by === out.uid).length }, s.bingo);
   const today = s.days[s.todayKey];
   if (today)
     out.today = {
@@ -399,7 +396,6 @@ export function lifetime(): MemberStats {
       avgSpeed: today.avgSpeed,
       lifts: today.lifts.length,
       huts: (today.huts ?? []).map((h) => h.id),
-      treats: s.tally[today.date] ?? {},
       air: { count: (s.air[today.date] ?? []).length, best: Math.max(0, ...(s.air[today.date] ?? []).map((j) => j.ms)) }
     };
   return out;
@@ -413,7 +409,7 @@ export function achievementProgress() {
 async function checkAchievements() {
   const prog = achievementProgress();
   const s = store.get();
-  const fresh = ACHIEVEMENTS.filter((a) => prog[a.id] >= 1 && !s.unlocked[a.id]);
+  const fresh = achievementsFor(speedOn()).filter((a) => prog[a.id] >= 1 && !s.unlocked[a.id]);
   if (!fresh.length) return;
   const unlocked = { ...s.unlocked };
   for (const a of fresh) unlocked[a.id] = Date.now();
@@ -428,7 +424,8 @@ export async function publishStats() {
   const { me, backend } = store.get();
   if (!me || !backend) return;
   lastStatsPublish = Date.now();
-  await backend.publishStats(lifetime()).catch(() => {});
+  const st = lifetime();
+  await backend.publishStats(speedOn() ? st : withoutSpeed(st)).catch(() => {});
 }
 
 // ---------- meetups ----------
@@ -496,15 +493,6 @@ function checkSchedule() {
 
 // ---------- crew games ----------
 
-export function addTreat(id: string, delta = 1) {
-  const s = store.get();
-  const day = { ...(s.tally[s.todayKey] ?? {}) };
-  day[id] = Math.max(0, (day[id] ?? 0) + delta);
-  store.set({ tally: { ...s.tally, [s.todayKey]: day } });
-  void checkBingo();
-  void publishStats();
-}
-
 export function toggleBingo(i: number) {
   const s = store.get();
   store.set({ bingo: s.bingo.includes(i) ? s.bingo.filter((x) => x !== i) : [...s.bingo, i] });
@@ -546,4 +534,17 @@ export async function shareTrack(date: string) {
   }
   const tr: SharedTrack = { uid: me.uid, name: me.name, color: me.color, date, flat };
   await backend.publishTrack(tr).catch(() => {});
+}
+
+/** With speed switched off, nothing speed-related leaves the phone, so you're in no speed ranking. */
+function withoutSpeed(s: MemberStats): MemberStats {
+  return {
+    ...s,
+    maxSpeed: 0,
+    maxAt: undefined,
+    skiTime: 0,
+    bestByPiste: {},
+    bestTimeByPiste: {},
+    today: s.today && { ...s.today, maxSpeed: 0, avgSpeed: undefined }
+  };
 }

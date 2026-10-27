@@ -6,11 +6,12 @@ import { EmptyState, PisteName, Section, Stat } from '../components/ui';
 import { difficultyColor, liftById, resort } from '../data/resort';
 import { fmtKm, fmtRace } from '../lib/geo';
 import { lifetime } from '../lib/services';
-import { useStore } from '../lib/store';
+import { speedOn, useStore } from '../lib/store';
 
 /** Your own numbers for the holiday: totals, each day, and which pistes are still to do. */
 export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
   const days = useStore((s) => s.days);
+  const fast = useStore(speedOn);
   const stats = useMemo(() => lifetime(), [days]);
   const list = Object.values(days)
     .filter((d) => d.runs.length)
@@ -35,7 +36,11 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
         <div className="grid2">
           <Stat hero icon="ski" label={t('Skied', 'Geskied')} value={fmtKm(stats.skiDistance)} unit="km" />
           <Stat hero icon="lift" label={t('On lifts', 'In liften')} value={fmtKm(stats.liftDistance)} unit="km" />
-          <Stat icon="bolt" label={t('Top speed', 'Topsnelheid')} value={Math.round(stats.maxSpeed * 3.6)} unit="km/h" />
+          {fast ? (
+            <Stat icon="bolt" label={t('Top speed', 'Topsnelheid')} value={Math.round(stats.maxSpeed * 3.6)} unit="km/h" />
+          ) : (
+            <Stat icon="repeat" label={t('Runs', 'Afdalingen')} value={stats.runs} />
+          )}
           <Stat icon="descent" label={t('Vertical', 'Hoogtemeters')} value={Math.round(stats.vertical).toLocaleString()} unit="m" />
         </div>
         {(favPiste || favLift) && (
@@ -95,7 +100,7 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600 }}>{new Date(d.date).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })}</div>
                 <div className="muted small">
-                  {d.runs.length} {t('runs', 'afdalingen')} · top {Math.round(d.maxSpeed * 3.6)} km/h{d.simulated ? t(' · simulated', ' · gesimuleerd') : ''}
+                  {d.runs.length} {t('runs', 'afdalingen')} · {fast ? `top ${Math.round(d.maxSpeed * 3.6)} km/h` : `${fmtKm(d.skiDistance)} km`}{d.simulated ? t(' · simulated', ' · gesimuleerd') : ''}
                 </div>
               </div>
               <span className="value-cell">

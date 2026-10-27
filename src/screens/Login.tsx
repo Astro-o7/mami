@@ -31,6 +31,7 @@ export function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [birthYear, setBirthYear] = useState('');
   const [code, setCode] = useState(backend.mode === 'demo' ? GROUP_CODE : '');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -43,7 +44,7 @@ export function Login() {
       if (mode === 'up') {
         if (!name.trim()) throw new Error(t('Enter your name so the group knows who you are.', 'Vul je naam in zodat de groep weet wie je bent.'));
         if (password.length < 6) throw new Error(t('Password needs at least 6 characters.', 'Wachtwoord moet minstens 6 tekens hebben.'));
-        await backend.signUp(email, password, name, code);
+        await backend.signUp(email, password, name, code, Number(birthYear) || undefined);
       } else await backend.signIn(email, password);
     } catch (x) {
       const msg = (x as Error).message.replace('Firebase: ', '');
@@ -94,6 +95,12 @@ export function Login() {
             <span>{t('Password', 'Wachtwoord')}</span>
             <input className="input" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" autoComplete={mode === 'up' ? 'new-password' : 'current-password'} />
           </label>
+          {mode === 'up' && (
+            <label className="field">
+              <span>{t('Birth year', 'Geboortejaar')}</span>
+              <input className="input" type="number" inputMode="numeric" required min={1920} max={new Date().getFullYear()} value={birthYear} onChange={(e) => setBirthYear(e.target.value)} placeholder={t('e.g. 1998', 'bijv. 1998')} autoComplete="bday-year" />
+            </label>
+          )}
           {mode === 'up' && (
             <label className="field">
               <span>{t('Group code', 'Groepscode')}</span>

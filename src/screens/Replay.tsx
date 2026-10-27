@@ -5,7 +5,7 @@ import { Avatar } from '../components/ui';
 import { trackAt, type Mountain3DApi, type ReplayTrack } from '../components/Mountain3D';
 import { fmtTime } from '../lib/geo';
 import { loadPoints } from '../lib/services';
-import { useStore } from '../lib/store';
+import { speedOn, useStore } from '../lib/store';
 
 const Mountain3D = lazy(() => import('../components/Mountain3D').then((m) => ({ default: m.Mountain3D })));
 
@@ -21,6 +21,7 @@ export function Replay({ date, onClose }: { date: string; onClose: () => void })
   const [speed, setSpeed] = useState(SPEEDS[1]);
   const [follow, setFollow] = useState<string | null>(me.uid);
   const api = useRef<Mountain3DApi | null>(null);
+  const fast = useStore(speedOn);
 
   useEffect(() => {
     let alive = true;
@@ -130,7 +131,7 @@ export function Replay({ date, onClose }: { date: string; onClose: () => void })
                     <Avatar name={tr.name} color={tr.color} />
                     <span style={{ display: 'grid', textAlign: 'left' }}>
                       <b>{tr.uid === me.uid ? t('You', 'Jij') : tr.name.split(' ')[0]}</b>
-                      <span className="muted">{at ? `${Math.round(at.v * 3.6)} km/h` : '–'}</span>
+                      <span className="muted">{at ? (fast ? `${Math.round(at.v * 3.6)} km/h` : at.v > 2 ? t('Skiing', 'Skiën') : '·') : '–'}</span>
                     </span>
                   </button>
                 );

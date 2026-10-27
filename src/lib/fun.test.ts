@@ -60,3 +60,25 @@ describe('live activity', async () => {
     expect(currentActivity(pts)).toBe('lift');
   });
 });
+
+describe('speed by age', async () => {
+  const { speedOn, store } = await import('./store');
+  const year = new Date().getFullYear();
+  const as = (birthYear: number | undefined, showSpeed?: boolean) => {
+    store.set((s) => ({ me: { uid: 'u', name: 'U', color: '#fff', birthYear }, settings: { ...s.settings, showSpeed } }));
+    return speedOn();
+  };
+
+  it('is off by default above 25, on for younger people and when unknown', () => {
+    expect(as(year - 55)).toBe(false);
+    expect(as(year - 26)).toBe(false);
+    expect(as(year - 25)).toBe(true);
+    expect(as(year - 17)).toBe(true);
+    expect(as(undefined)).toBe(true);
+  });
+
+  it('follows the setting when someone changes it', () => {
+    expect(as(year - 55, true)).toBe(true);
+    expect(as(year - 17, false)).toBe(false);
+  });
+});

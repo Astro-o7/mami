@@ -1,3 +1,4 @@
+import { speedOn } from './store';
 import { resort } from '../data/resort';
 import { t } from './i18n';
 import type { IconName } from '../components/icons';
@@ -49,4 +50,8 @@ function hash(s: string) {
   return h >>> 0;
 }
 
-export const challengeFor = (date: string) => CHALLENGES[hash(`mami-${date}`) % CHALLENGES.length];
+/** Today's challenge. With speed switched off, the speed challenge is swapped for another. */
+export const challengeFor = (date: string, fast = speedOn()) => {
+  const list = fast ? CHALLENGES : CHALLENGES.filter((c) => c.id !== 'sixty');
+  return list[hash(`mami-${date}`) % list.length];
+};

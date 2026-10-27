@@ -5,7 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import { difficultyColor, difficultyName, pisteLines as linesOf, resort } from '../data/resort';
 import type { LiveLocation, Meetup, Photo } from '../lib/backend/types';
 import type { TrackPoint } from '../lib/tracker/types';
-import { useStore, type MapStyle } from '../lib/store';
+import { speedOn, useStore, type MapStyle } from '../lib/store';
 import { loadDem, renderRelief } from '../lib/dem';
 import { iconHtml, type IconName } from './icons';
 
@@ -241,7 +241,7 @@ export function MapView(props: MapViewProps) {
       })
         .bindTooltip(me ? t('You', 'Jij') : mbr.name.split(' ')[0], { className: 'name-tag', direction: 'top', offset: [0, -8], permanent: false })
         .bindPopup(
-          `<b>${me ? t('You', 'Jij') : mbr.name}</b><br>${mbr.activity === 'lift' ? t('On a lift', 'In de lift') : mbr.activity === 'ski' ? `${t('Skiing', 'Skiën')} · ${Math.round(mbr.speed * 3.6)} km/h` : t('Taking a break', 'Even pauze')}<br><span class="sub">${t('Updated', 'Bijgewerkt')} ${Math.max(0, Math.round((Date.now() - mbr.t) / 60000))} ${t('min ago', 'min geleden')}</span>`
+          `<b>${me ? t('You', 'Jij') : mbr.name}</b><br>${mbr.activity === 'lift' ? t('On a lift', 'In de lift') : mbr.activity === 'ski' ? (speedOn() ? `${t('Skiing', 'Skiën')} · ${Math.round(mbr.speed * 3.6)} km/h` : t('Skiing', 'Skiën')) : t('Taking a break', 'Even pauze')}<br><span class="sub">${t('Updated', 'Bijgewerkt')} ${Math.max(0, Math.round((Date.now() - mbr.t) / 60000))} ${t('min ago', 'min geleden')}</span>`
         )
         .addTo(g);
     }

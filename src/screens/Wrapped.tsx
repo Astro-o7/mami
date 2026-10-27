@@ -4,11 +4,11 @@ import { LogoMark, MOTTO } from '../brand/Logo';
 import { Icon } from '../components/icons';
 import { PisteName } from '../components/ui';
 import { liftById } from '../data/resort';
-import { ACHIEVEMENTS } from '../lib/achievements';
+import { achievementsFor } from '../lib/achievements';
 import { fmtKm, fmtRace, pathLength } from '../lib/geo';
 import { lifetime } from '../lib/services';
-import { useStore } from '../lib/store';
-import { bingoLines, hutName, liftBuddies, TREATS, treatName, VOTE_CATS } from '../lib/fun';
+import { speedOn, useStore } from '../lib/store';
+import { bingoLines, hutName, liftBuddies, VOTE_CATS } from '../lib/fun';
 import { voteWinners } from '../components/Games';
 
 const EVEREST = 8849;
@@ -20,6 +20,7 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
   const days = useStore((s) => s.days);
   const crew = useStore((s) => s.stats);
   const me = useStore((s) => s.me)!;
+  const fast = useStore(speedOn);
   const unlocked = useStore((s) => s.unlocked);
   const st = useMemo(() => lifetime(), [days]);
   const [i, setI] = useState(0);
@@ -37,8 +38,6 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
   const fastestPiste = Object.entries(st.bestByPiste).sort((a, b) => b[1].speed - a[1].speed)[0];
   const votes = useStore((s) => s.votes);
   const photos = useStore((s) => s.photos);
-  const treatTotal = Object.values(st.treats ?? {}).reduce((a, b) => a + b, 0);
-  const topTreat = Object.entries(st.treats ?? {}).sort((a, b) => b[1] - a[1])[0];
   const favHut = Object.entries(st.huts ?? {}).sort((a, b) => b[1] - a[1])[0];
   const titles = useMemo(() => {
     const won: Record<string, number> = {};
@@ -52,7 +51,7 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
     return top && { name: crew.find((c) => c.uid === top[0].split('|').find((u) => u !== me.uid))?.name.split(' ')[0], n: top[1] };
   }, [crew]);
 
-  const slides: { bg: string; body: ReactNode }[] = [
+  const allSlides: { bg: string; body: ReactNode; speed?: boolean }[] = [
     {
       bg: 'linear-gradient(160deg, #14295C, #050C1E)',
       body: (
@@ -95,6 +94,7 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
     },
     {
       bg: 'linear-gradient(160deg, #5a1f2e, #1a0a14)',
+      speed: true,
       body: (
         <>
           <Small>{t('Top speed', 'Topsnelheid')}</Small>
@@ -123,7 +123,7 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
               {t('Favourite lift', 'Favoriete lift')}: <b style={{ color: '#fff' }}>{liftById.get(favLift[0])?.name}</b> · {favLift[1]} {t('rides', 'ritten')}
             </Small>
           )}
-          {bestTime && (
+          {fast && bestTime && (
             <Small>
               {t('Best race', 'Beste race')}: <PisteName id={bestTime[0]} size="sm" /> {t('in', 'in')} <b style={{ color: '#fff' }}>{fmtRace(bestTime[1].ms)}</b>
             </Small>
@@ -131,21 +131,17 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
         </>
       )
     },
-    ...(treatTotal || favHut
+    ...(favHut
       ? [
           {
             bg: 'linear-gradient(160deg, #6b3a1f, #1e0f08)',
             body: (
               <>
-                <Small>{t('Hut life', 'Hüttenleven')}</Small>
-                {topTreat && <div style={{ fontSize: 64 }}>{TREATS.find((x) => x.id === topTreat[0])?.emoji}</div>}
-                <Huge>{treatTotal}</Huge>
-                <Small>{treatTotal === 1 ? t('treat on the mountain', 'lekkernij op de berg') : t('treats on the mountain', 'lekkernijen op de berg')}{topTreat ? `, ${t('mostly', 'vooral')} ${treatName(topTreat[0])} (${topTreat[1]}×)` : ''}</Small>
-                {favHut && (
-                  <Small>
-                    {t('Your hut', 'Jouw hut')}: <b style={{ color: '#fff' }}>{hutName(favHut[0])}</b> · {favHut[1]}× {t('lunch', 'lunch')}
-                  </Small>
-                )}
+                <Small>{t('Your lunch spot', 'Jouw lunchplek')}</Small>
+                <Big>{hutName(favHut[0])}</Big>
+                <Small>
+                  {favHut[1]}× {t('lunch, spotted by the GPS', 'geluncht, gezien door de GPS')}
+                </Small>
               </>
             )
           }
@@ -209,13 +205,15 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
             </>
           )}
           <Small>
-            {ACHIEVEMENTS.filter((a) => unlocked[a.id]).length} {t('of', 'van')} {ACHIEVEMENTS.length} {t('achievements', 'prestaties')}
+            {achievementsFor(fast).filter((a) => unlocked[a.id]).length} {t('of', 'van')} {achievementsFor(fast).length} {t('achievements', 'prestaties')}
           </Small>
           <Big>{MOTTO}</Big>
         </>
       )
     }
   ];
+
+  const slides = allSlides.filter((x) => fast || !x.speed);
 
   useEffect(() => {
     const id = setTimeout(() => setI((n) => Math.min(slides.length - 1, n + 1)), 6000);

@@ -3,10 +3,10 @@ import { t } from '../lib/i18n';
 import { Icon } from './icons';
 import { Avatar, EmptyState, Modal } from './ui';
 import type { MemberStats, Photo, VoteCat } from '../lib/backend/types';
-import { bingoLines, SQUARES, VOTE_CATS } from '../lib/fun';
+import { bingoLines, SQUARES, squareFor, VOTE_CATS } from '../lib/fun';
 import { castVote, lifetime, toggleBingo } from '../lib/services';
 import { pickPhoto } from '../lib/photos';
-import { store, useStore } from '../lib/store';
+import { speedOn, store, useStore } from '../lib/store';
 import { fmtTime } from '../lib/geo';
 
 // ---------- photo wall ----------
@@ -156,10 +156,10 @@ export function voteWinners(votes: { date: string; picks: Partial<Record<VoteCat
 export function BingoCard() {
   const days = useStore((s) => s.days);
   const manual = useStore((s) => s.bingo);
-  const tally = useStore((s) => s.tally);
   const photos = useStore((s) => s.photos);
   const air = useStore((s) => s.air);
-  const ticks = useMemo(() => lifetime().bingo ?? [], [days, manual, tally, photos, air]);
+  const fast = useStore(speedOn);
+  const ticks = useMemo(() => lifetime().bingo ?? [], [days, manual, photos, air, fast]);
   const lines = bingoLines(ticks);
   return (
     <div className="card">
@@ -170,7 +170,8 @@ export function BingoCard() {
         {lines > 0 && <span className="chip" style={{ color: 'var(--gold)' }}>BINGO</span>}
       </div>
       <div className="bingo">
-        {SQUARES.map((sq, i) => {
+        {SQUARES.map((_, i) => {
+          const sq = squareFor(i, fast);
           const on = ticks.includes(i);
           return (
             <button

@@ -29,7 +29,8 @@
 | **🤖 Auto-tracking** | During ski hours Mami waits in the background and starts recording on your first lift ride; the day ends automatically at 16:15. |
 | **🎬 3D replay** | Play a day back on the 3D mountain at ×60–×900, with every crew member who shared their track moving along, and a camera that follows whoever you tap. |
 | **📸 Photo wall** | Snap a photo and it's shared with the crew, pinned on the map where you took it, and shows up in the recap and Wrapped. Photos are shrunk to ~50 kB in the browser and stored in Firestore, so no extra storage setup. |
-| **🎲 Crew games** | Holiday bingo (4×4, most squares tick themselves from tracking), the evening vote (crash / style / MVP of the day), a hut tally (Kaiserschmarrn, Glühwein…) with automatic lunch-stop detection, lift buddies (who rode the same chair) and optional airtime from the motion sensor. |
+| **🎲 Crew games** | Holiday bingo (4×4, most squares tick themselves from tracking), the evening vote (crash / style / MVP of the day), automatic lunch-stop detection, lift buddies (who rode the same chair) and optional airtime from the motion sensor. |
+| **🧓 Speed optional** | Everyone enters a birth year when joining. Over 25, km/h, top speeds, race times and speed rankings are off by default (the Ski screen shows km and vertical instead), and none of their speed data is shared. Anyone can flip it under Me → Show speed. |
 | **🇳🇱 Dutch & English** | Dutch by default, with an English switch under Me. |
 | **📱 Installable** | A PWA that works offline: map tiles are cached for patchy mountain reception and writes sync later. It can also be wrapped as a native iOS/Android app for background GPS. |
 

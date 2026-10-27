@@ -8,9 +8,9 @@ import type { Meetup, MemberStats } from '../lib/backend/types';
 import { fmtKm, fmtRace, fmtTime } from '../lib/geo';
 import { rsvp } from '../lib/services';
 import { ls } from '../lib/safeStorage';
-import { hutName, liftBuddies, TREATS } from '../lib/fun';
+import { liftBuddies } from '../lib/fun';
 import { BingoCard, BingoStandings, PhotoWall, VoteCard } from '../components/Games';
-import { dateKey, useStore } from '../lib/store';
+import { dateKey, speedOn, useStore } from '../lib/store';
 
 type Today = NonNullable<MemberStats['today']>;
 interface MetricDef {
@@ -31,6 +31,8 @@ const METRICS: MetricDef[] = [
   { id: 'air', title: ['Longest airtime', 'Langste airtime'], icon: 'sparkle', all: (s) => s.air?.best ?? 0, today: (t) => t.air?.best ?? 0, fmt: (v) => [(v / 1000).toFixed(2), 's'] },
   { id: 'day', title: ['Biggest day', 'Grootste dag'], icon: 'calendar', all: (s) => s.bestDay ?? 0, fmt: (v) => [fmtKm(v), 'km'] }
 ];
+
+const SPEED_METRICS = new Set(['speed', 'avg']);
 
 type Tab = 'together' | 'ranks' | 'bingo';
 
@@ -57,7 +59,8 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
   const todayKey = dateKey();
   const isToday = (s: MemberStats) => s.today?.date === todayKey;
   const value = (s: MemberStats, m: MetricDef) => (scope === 'all' ? m.all(s) : isToday(s) && m.today ? m.today(s.today!) : 0);
-  const metrics = METRICS.filter((m) => scope === 'all' || m.today);
+  const fast = useStore(speedOn);
+  const metrics = METRICS.filter((m) => (scope === 'all' || m.today) && (fast || !SPEED_METRICS.has(m.id)));
   const name = (uid: string) => (uid === me.uid ? t('You', 'Jij') : stats.find((s) => s.uid === uid)?.name.split(' ')[0] ?? '?');
 
   const slope =
@@ -77,10 +80,6 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
   }, [stats, scope]);
   const myBuddies = buddies.filter(([k]) => k.split('|').includes(me.uid)).slice(0, 3);
 
-  const hutTotals = new Map<string, number>();
-  for (const s of stats) for (const [id, n] of Object.entries(s.huts ?? {})) hutTotals.set(id, (hutTotals.get(id) ?? 0) + n);
-  const favHut = [...hutTotals.entries()].sort((a, b) => b[1] - a[1])[0];
-  const treatsOf = (s: MemberStats) => (scope === 'all' ? s.treats ?? {} : isToday(s) ? s.today!.treats ?? {} : {});
 
   const segBtn = { padding: '5px 10px', fontSize: 12 };
   const scopeToggle = (
@@ -179,6 +178,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
             </div>
           </Section>
 
+          {fast && (
           <Section
             title={t('Fastest per slope', 'Snelste per piste')}
             action={
@@ -223,6 +223,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
               ))}
             </div>
           </Section>
+          )}
 
           <Section title={t('Lift buddies', 'Liftmaatjes')} action={scopeToggle}>
             <div className="card tight">
@@ -250,39 +251,6 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                   </div>
                   <span>
                     {buddies[0][1]} {t('rides', 'ritten')}
-                  </span>
-                </div>
-              )}
-            </div>
-          </Section>
-
-          <Section title={t('Hut life', 'Hüttenleven')} action={scopeToggle}>
-            <div className="card tight">
-              {TREATS.map((x) => {
-                const ranked = stats.filter((s) => (treatsOf(s)[x.id] ?? 0) > 0).sort((a, b) => treatsOf(b)[x.id] - treatsOf(a)[x.id]);
-                const total = ranked.reduce((a, s) => a + treatsOf(s)[x.id], 0);
-                return (
-                  <div key={x.id} className="list-item">
-                    <span style={{ fontSize: 22, width: 36, textAlign: 'center' }}>{x.emoji}</span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="muted small">{t(...x.name)}</div>
-                      <div style={{ fontWeight: 700 }}>{ranked[0] ? `${name(ranked[0].uid)} · ${treatsOf(ranked[0])[x.id]}` : t('Nobody yet', 'Nog niemand')}</div>
-                    </div>
-                    <span className="value-cell">
-                      {total}
-                      <small>{t('crew', 'crew')}</small>
-                    </span>
-                  </div>
-                );
-              })}
-              {favHut && (
-                <div className="list-item muted small">
-                  <Icon name="food" size={16} />
-                  <div style={{ flex: 1 }}>
-                    {t('Crew favourite', 'Favoriet van de crew')}: <b style={{ color: 'var(--text)' }}>{hutName(favHut[0])}</b>
-                  </div>
-                  <span>
-                    {favHut[1]}× {t('lunch', 'lunch')}
                   </span>
                 </div>
               )}

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { t } from '../lib/i18n';
 import { difficultyColor, difficultyName, pisteById, liftById } from '../data/resort';
-import { useStore } from '../lib/store';
+import { speedOn, useStore } from '../lib/store';
 import { Icon, IconBack, type IconName } from './icons';
 
 export function Avatar({ name, color, size }: { name: string; color: string; size?: 'lg' }) {
@@ -123,7 +123,8 @@ export function EmptyState({ icon, children }: { icon: IconName; children: React
 
 /** Activity as a status chip: coloured dot + label, no emoji. */
 export function ActivityChip({ activity, speedKmh }: { activity: 'ski' | 'lift' | 'idle'; speedKmh?: number }) {
-  const text = activity === 'ski' ? (speedKmh != null ? `${t('Skiing', 'Skiën')} · ${speedKmh} km/h` : t('Skiing', 'Skiën')) : activity === 'lift' ? t('On a lift', 'In de lift') : t('Paused', 'Pauze');
+  const fast = useStore(speedOn);
+  const text = activity === 'ski' ? (speedKmh != null && fast ? `${t('Skiing', 'Skiën')} · ${speedKmh} km/h` : t('Skiing', 'Skiën')) : activity === 'lift' ? t('On a lift', 'In de lift') : t('Paused', 'Pauze');
   return (
     <span className={`chip ${activity === 'ski' ? 'good' : activity === 'lift' ? 'warn' : ''}`}>
       <i className="dot" />

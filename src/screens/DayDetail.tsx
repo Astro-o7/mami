@@ -7,7 +7,7 @@ import { Page, PisteName, Stat } from '../components/ui';
 import { liftById } from '../data/resort';
 import { fmtDuration, fmtKm, fmtRace, fmtTime } from '../lib/geo';
 import { loadPoints } from '../lib/services';
-import { store, useStore } from '../lib/store';
+import { speedOn, store, useStore } from '../lib/store';
 import type { DaySummary, TrackPoint } from '../lib/tracker/types';
 
 export function DayDetail({ date: initial, onBack }: { date: string; onBack: () => void }) {
@@ -18,6 +18,7 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
   const [runIdx, setRunIdx] = useState<number | null>(null);
   const [scrub, setScrub] = useState<number | null>(null);
   const day = days[date];
+  const fast = useStore(speedOn);
 
   useEffect(() => {
     let alive = true;
@@ -59,7 +60,7 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
             trackRange={range}
             fitTrack
             scrub={scrub != null ? shown[scrub] : null}
-            maxAt={maxAt && maxSpeed ? { ...maxAt, label: `${Math.round(maxSpeed * 3.6)} km/h` } : null}
+            maxAt={fast && maxAt && maxSpeed ? { ...maxAt, label: `${Math.round(maxSpeed * 3.6)} km/h` } : null}
           />
         )}
         {points.length < 2 && <div className="empty">{t('No track recorded for this day.', 'Geen route opgenomen op deze dag.')}</div>}
@@ -70,19 +71,24 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
         </button>
       )}
       <div className="legend">
-        {[10, 25, 40, 55, 70].map((k) => (
-          <span key={k}>
-            <i style={{ background: speedColor(k / 3.6) }} />
-            {k}
-          </span>
-        ))}
-        <span>km/h</span>
+        {fast && (
+          <>
+            {[10, 25, 40, 55, 70].map((k) => (
+              <span key={k}>
+                <i style={{ background: speedColor(k / 3.6) }} />
+                {k}
+              </span>
+            ))}
+            <span>km/h</span>
+          </>
+        )}
         <span style={{ marginLeft: 'auto' }}>
           <i style={{ background: 'rgba(255,200,87,.35)' }} />
           {t('lift', 'lift')}
         </span>
       </div>
 
+      {fast && (
       <div className="card mt" style={{ padding: '14px 12px 12px' }}>
         <div className="between" style={{ margin: '0 2px 10px' }}>
           <b style={{ fontWeight: 700 }}>{run ? t('Run speed', 'Snelheid afdaling') : t('Speed through the day', 'Snelheid door de dag')}</b>
@@ -94,14 +100,24 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
         </div>
         <SpeedChart points={shown} segments={segs} onScrub={setScrub} />
       </div>
+      )}
 
       {day && !run && (
         <div className="grid3 mt">
           <Stat label={t('Skied', 'Geskied')} value={fmtKm(day.skiDistance)} unit="km" />
           <Stat label={t('Lifts', 'Liften')} value={fmtKm(day.liftDistance)} unit="km" />
           <Stat label={t('Vertical', 'Hoogtemeters')} value={Math.round(day.vertical).toLocaleString()} unit="m" />
-          <Stat label={t('Top', 'Top')} value={Math.round(day.maxSpeed * 3.6)} unit="km/h" />
-          <Stat label={t('Avg', 'Gem.')} value={Math.round(day.avgSpeed * 3.6)} unit="km/h" />
+          {fast ? (
+            <>
+              <Stat label={t('Top', 'Top')} value={Math.round(day.maxSpeed * 3.6)} unit="km/h" />
+              <Stat label={t('Avg', 'Gem.')} value={Math.round(day.avgSpeed * 3.6)} unit="km/h" />
+            </>
+          ) : (
+            <>
+              <Stat label={t('Ski time', 'Skitijd')} value={fmtDuration(day.skiTime)} />
+              <Stat label={t('Lift time', 'Lifttijd')} value={fmtDuration(day.liftTime)} />
+            </>
+          )}
           <Stat label={t('Runs', 'Afdalingen')} value={day.runs.length} />
         </div>
       )}
@@ -126,10 +142,10 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
                     {fmtTime(e.t)}
                   </div>
                   <div style={{ flex: 1, minWidth: 0, fontWeight: 700 }}>{e.piste ? <PisteName id={e.piste} /> : t('Off piste', 'Buiten de piste')}</div>
-                  {e.time != null && <span className="muted num" style={{ fontSize: 14 }}>{fmtRace(e.time)}</span>}
+                  {fast && e.time != null && <span className="muted num" style={{ fontSize: 14 }}>{fmtRace(e.time)}</span>}
                   <div className="value-cell">
-                    {Math.round(e.speed * 3.6)}
-                    <small>km/h</small>
+                    {fast ? Math.round(e.speed * 3.6) : fmtKm(day.runs[e.idx].distance)}
+                    <small>{fast ? 'km/h' : 'km'}</small>
                   </div>
                 </button>
               ) : (

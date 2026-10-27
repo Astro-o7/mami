@@ -1,34 +1,19 @@
-// The group games: hut treats, holiday bingo, lift buddies and the evening vote.
-import { t } from './i18n';
+// The group games: holiday bingo, lift buddies and the evening vote.
 import { resort } from '../data/resort';
 import type { MemberStats, VoteCat } from './backend/types';
 import type { DaySummary } from './tracker/types';
 import type { IconName } from '../components/icons';
 
-// ---------- hut treats ----------
-
-export const TREATS: { id: string; name: [string, string]; emoji: string }[] = [
-  { id: 'kaiserschmarrn', name: ['Kaiserschmarrn', 'Kaiserschmarrn'], emoji: '🥞' },
-  { id: 'germknodel', name: ['Germknödel', 'Germknödel'], emoji: '🥟' },
-  { id: 'strudel', name: ['Apfelstrudel', 'Apfelstrudel'], emoji: '🥧' },
-  { id: 'currywurst', name: ['Currywurst', 'Currywurst'], emoji: '🌭' },
-  { id: 'tosti', name: ['Toastie', 'Tosti'], emoji: '🥪' },
-  { id: 'gluhwein', name: ['Glühwein', 'Glühwein'], emoji: '🍷' },
-  { id: 'beer', name: ['Beer', 'Biertje'], emoji: '🍺' }
-];
-export const treatName = (id: string) => {
-  const x = TREATS.find((q) => q.id === id);
-  return x ? t(...x.name) : id;
-};
 export const hutName = (id: string) => resort.pois.find((p) => p.id === id)?.name ?? id;
 
 // ---------- holiday bingo ----------
 
 export interface BingoCtx {
   life: MemberStats;
+  /** speed shown? otherwise the speed square is swapped */
+  fast: boolean;
   days: DaySummary[];
   flags: Record<string, number>;
-  treats: Record<string, number>;
   photos: number;
 }
 
@@ -36,6 +21,8 @@ export interface Square {
   title: [string, string];
   /** ticks itself; squares without it are ticked by hand */
   auto?: (c: BingoCtx) => boolean;
+  /** used instead when speed is switched off */
+  alt?: Square;
 }
 
 const hour = (ms?: number) => (ms ? new Date(ms).getHours() + new Date(ms).getMinutes() / 60 : NaN);
@@ -46,14 +33,14 @@ const skied = (c: BingoCtx, label: string, diff?: string) => resort.pistes.some(
 export const SQUARES: Square[] = [
   { title: ['First lift before 9:00', 'Eerste lift voor 9:00'], auto: (c) => c.days.some((d) => hour(d.firstLift) < 9) },
   { title: ['Ride every lift', 'Elke lift genomen'], auto: (c) => resort.lifts.every((l) => c.life.liftCounts[l.id]) },
-  { title: ['Kaiserschmarrn', 'Kaiserschmarrn'], auto: (c) => (c.treats.kaiserschmarrn ?? 0) > 0 },
+  { title: ['Lunch at a hut', 'Lunch op de berg'], auto: (c) => c.days.some((d) => d.huts?.length) },
   { title: ['Fall in the snow', 'Op je snufferd'] },
-  { title: ['70 km/h or faster', '70 km/u of harder'], auto: (c) => c.life.maxSpeed * 3.6 >= 70 },
+  { title: ['70 km/h or faster', '70 km/u of harder'], auto: (c) => c.life.maxSpeed * 3.6 >= 70, alt: { title: ['25 km in a day', '25 km op een dag'], auto: (c) => c.days.some((d) => d.skiDistance >= 25_000) } },
   { title: ['Ski the black 2', 'De zwarte 2 geskied'], auto: (c) => skied(c, '2', 'black') },
   { title: ['Sing in the gondola', 'Zingen in de gondel'] },
   { title: ['Lunch at Pepo’s', 'Lunch bij Pepo’s'], auto: (c) => visitedHut(c, /pepo/) },
   { title: ['Pannenkoeken lift ride', 'Ritje Pannenkoekenlift'], auto: (c) => (c.life.liftCounts.bidner ?? 0) > 0 },
-  { title: ['Glühwein on the terrace', 'Glühwein op het terras'], auto: (c) => (c.treats.gluhwein ?? 0) > 0 },
+  { title: ['15 runs in a day', '15 afdalingen op een dag'], auto: (c) => c.days.some((d) => d.runs.length >= 15) },
   { title: ['Catch some air', 'Even vliegen'], auto: (c) => (c.life.air?.count ?? 0) > 0 },
   { title: ['Last run after 16:00', 'Laatste afdaling na 16:00'], auto: (c) => c.days.some((d) => hour(d.lastRun) >= 16) },
   { title: ['Ski route 13', 'Skiroute 13'], auto: (c) => skied(c, '13') },
@@ -68,8 +55,10 @@ const LINES = [
   [0, 5, 10, 15], [3, 6, 9, 12]
 ];
 
+export const squareFor = (i: number, fast: boolean) => (!fast && SQUARES[i].alt) || SQUARES[i];
+
 export function bingoTicks(c: BingoCtx, manual: number[]): number[] {
-  return SQUARES.flatMap((sq, i) => ((sq.auto ? sq.auto(c) : false) || manual.includes(i) ? [i] : []));
+  return SQUARES.map((_, i) => squareFor(i, c.fast)).flatMap((sq, i) => ((sq.auto ? sq.auto(c) : false) || manual.includes(i) ? [i] : []));
 }
 export const bingoLines = (ticks: number[]) => LINES.filter((l) => l.every((i) => ticks.includes(i))).length;
 

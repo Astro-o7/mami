@@ -4,7 +4,7 @@ import { ACHIEVEMENTS } from '../achievements';
 import { pisteLength } from '../tracker/analyze';
 import { dateKey } from '../store';
 import { get, set } from '../safeStorage';
-import { TREATS, VOTE_CATS } from '../fun';
+import { VOTE_CATS } from '../fun';
 import { t } from '../i18n';
 import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type Member, type MemberStats, type Photo, type SharedTrack, type Vote } from './types';
 
@@ -125,14 +125,12 @@ function fakeStats(i: number, name: string, color: string): MemberStats {
   const huts = resort.pois.filter((p) => p.kind === 'hut');
   s.rides = today.rides;
   s.huts = Object.fromEntries(huts.filter(() => r() < 0.5).map((h) => [h.id, 1 + Math.floor(r() * days)]));
-  s.treats = Object.fromEntries(TREATS.filter(() => r() < 0.6).map((x) => [x.id, 1 + Math.floor(r() * 4)]));
   s.bingo = Array.from({ length: 16 }, (_, k) => k).filter(() => r() < 0.25 + skill * 0.15);
   s.air = r() < 0.7 ? { count: 1 + Math.floor(r() * 8), best: Math.round(250 + r() * 700) } : { count: 0, best: 0 };
   s.bestDay = skiDistance / days + r() * 3000;
   s.today!.avgSpeed = (6 + r() * 4) * skill;
   s.today!.lifts = today.rides.length;
   s.today!.huts = Object.keys(s.huts).slice(0, 1);
-  s.today!.treats = Object.fromEntries(Object.entries(s.treats).map(([k, v]) => [k, Math.min(v, 2)]));
   s.today!.air = s.air;
   return s;
 }
@@ -245,9 +243,9 @@ export function createDemoBackend(): Backend {
       save(saved);
       authCbs.forEach((cb) => cb(saved.me));
     },
-    async signUp(_email, _password, name, code) {
+    async signUp(_email, _password, name, code, birthYear) {
       if (code.trim().toUpperCase() !== GROUP_CODE.toUpperCase()) throw new Error(`That group code isn't right. Ask the organiser (demo code: ${GROUP_CODE}).`);
-      saved.me = { uid: 'me', name: name.trim() || 'Skier', color: '#7CC4FF' };
+      saved.me = { uid: 'me', name: name.trim() || 'Skier', color: '#7CC4FF', birthYear };
       save(saved);
       authCbs.forEach((cb) => cb(saved.me));
     },
@@ -259,7 +257,8 @@ export function createDemoBackend(): Backend {
     async updateProfile(p) {
       if (!saved.me) return;
       Object.assign(saved.me, p);
-      if (saved.stats) Object.assign(saved.stats, p);
+      // the birth year stays private: only name and colour show up for the crew
+      if (saved.stats) Object.assign(saved.stats, { name: saved.me.name, color: saved.me.color });
       save(saved);
       authCbs.forEach((cb) => cb({ ...saved.me! }));
       emitStats();

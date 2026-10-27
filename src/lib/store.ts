@@ -16,6 +16,8 @@ export interface Settings {
   notifications: boolean;
   /** jump detection with the motion sensors (just for fun) */
   airtime: boolean;
+  /** km/h, top speeds and race times; unset = decided by age (off above 25) */
+  showSpeed?: boolean;
 }
 
 export interface Jump {
@@ -58,8 +60,6 @@ export interface State {
   toasts: Toast[];
   votes: Vote[];
   photos: Photo[];
-  /** treats per day: date → treat → count */
-  tally: Record<string, Record<string, number>>;
   /** bingo squares ticked by hand */
   bingo: number[];
   /** jumps per day */
@@ -103,7 +103,6 @@ let state: State = {
   toasts: [],
   votes: [],
   photos: [],
-  tally: loadJSON<Record<string, Record<string, number>>>('mami.tally', {}),
   bingo: (() => {
     try {
       return JSON.parse(ls.get('mami.bingo') || '[]') as number[];
@@ -124,7 +123,6 @@ export const store = {
     if (p.settings) ls.set(SETTINGS_KEY, JSON.stringify(state.settings));
     if (p.flags) ls.set('mami.flags', JSON.stringify(state.flags));
     if (p.unlocked) ls.set('mami.unlocked', JSON.stringify(state.unlocked));
-    if (p.tally) ls.set('mami.tally', JSON.stringify(state.tally));
     if (p.bingo) ls.set('mami.bingo', JSON.stringify(state.bingo));
     if (p.air) ls.set('mami.air', JSON.stringify(state.air));
     listeners.forEach((l) => l());
@@ -134,6 +132,15 @@ export const store = {
     return () => listeners.delete(l);
   }
 };
+
+export const SPEED_AGE = 25;
+
+/** Speed features are off by default for anyone over 25; the setting overrides either way. */
+export function speedOn(s: State = state): boolean {
+  if (s.settings.showSpeed != null) return s.settings.showSpeed;
+  const y = s.me?.birthYear;
+  return !(y && new Date().getFullYear() - y > SPEED_AGE);
+}
 
 export function useStore<T>(sel: (s: State) => T): T {
   return useSyncExternalStore(store.subscribe, () => sel(state));

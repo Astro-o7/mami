@@ -5,11 +5,11 @@ import { Avatar, Modal, Section, Switch } from '../components/ui';
 import { Icon } from '../components/icons';
 import { MyTrip } from './MyTrip';
 import { resort } from '../data/resort';
-import { ACHIEVEMENTS, type Achievement } from '../lib/achievements';
+import { achievementsFor, type Achievement } from '../lib/achievements';
 import { AVATAR_COLORS } from '../lib/backend/types';
 import { achievementProgress, clearSimulated, publishStats, simulateDay, stopTracking, syncAirtime } from '../lib/services';
 import { requestMotion } from '../lib/airtime';
-import { store, toast, useStore } from '../lib/store';
+import { SPEED_AGE, speedOn, store, toast, useStore } from '../lib/store';
 
 export function Me({ openDay }: { openDay: (d: string) => void }) {
   const me = useStore((s) => s.me)!;
@@ -22,7 +22,9 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
   const [edit, setEdit] = useState(false);
   const [detail, setDetail] = useState<Achievement | null>(null);
   const [busy, setBusy] = useState(false);
-  const count = ACHIEVEMENTS.filter((a) => unlocked[a.id]).length;
+  const fast = useStore(speedOn);
+  const achs = useMemo(() => achievementsFor(fast), [fast]);
+  const count = achs.filter((a) => unlocked[a.id]).length;
   const hasSim = Object.values(days).some((d) => d.simulated);
   const set = (p: Partial<typeof settings>) => store.set({ settings: { ...settings, ...p } });
 
@@ -34,7 +36,7 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
           <div style={{ minWidth: 0 }}>
             <h1>{me.name}</h1>
             <div className="muted small">
-              {count} of {ACHIEVEMENTS.length} achievements
+              {count} of {achs.length} achievements
             </div>
           </div>
         </div>
@@ -56,9 +58,9 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
 
       <MyTrip openDay={openDay} />
 
-      <Section title={t('Achievements', 'Prestaties')} action={<span className="muted small num">{count} / {ACHIEVEMENTS.length}</span>}>
+      <Section title={t('Achievements', 'Prestaties')} action={<span className="muted small num">{count} / {achs.length}</span>}>
         <div className="ach-grid">
-          {ACHIEVEMENTS.slice()
+          {achs.slice()
             .sort((x, y) => Number(!!unlocked[y.id]) - Number(!!unlocked[x.id]) || (progress[y.id] ?? 0) - (progress[x.id] ?? 0))
             .map((a) => (
               <Medal key={a.id} a={a} p={unlocked[a.id] ? 1 : progress[a.id] ?? 0} onClick={() => setDetail(a)} />
@@ -127,6 +129,19 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
               <div className="sub">{t('Best GPS in a browser; costs battery. Not needed in the installed app', 'Beste GPS in een browser; kost batterij. Niet nodig in de geïnstalleerde app')}</div>
             </div>
             <Switch checked={settings.keepAwake} onChange={(v) => set({ keepAwake: v })} />
+          </div>
+          <div className="row">
+            <div className="grow">
+              <div className="title">{t('Show speed', 'Snelheid tonen')}</div>
+              <div className="sub">{t(`km/h, top speeds, race times and speed rankings. Off by default if you’re over ${SPEED_AGE}`, `km/u, topsnelheden, racetijden en snelheidsranglijsten. Standaard uit als je ouder bent dan ${SPEED_AGE}`)}</div>
+            </div>
+            <Switch
+              checked={speedOn()}
+              onChange={(v) => {
+                set({ showSpeed: v });
+                void publishStats();
+              }}
+            />
           </div>
           <div className="row">
             <div className="grow">
@@ -256,6 +271,7 @@ function EditProfile({ onClose }: { onClose: () => void }) {
   const backend = useStore((s) => s.backend)!;
   const [name, setName] = useState(me.name);
   const [color, setColor] = useState(me.color);
+  const [birthYear, setBirthYear] = useState(me.birthYear ? String(me.birthYear) : '');
   return (
     <Modal onClose={onClose}>
       <h3>{t('Your profile', 'Jouw profiel')}</h3>
@@ -268,6 +284,10 @@ function EditProfile({ onClose }: { onClose: () => void }) {
         <span>{t('Name', 'Naam')}</span>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
       </label>
+      <label className="field">
+        <span>{t('Birth year', 'Geboortejaar')}</span>
+        <input className="input" type="number" inputMode="numeric" min={1920} max={new Date().getFullYear()} value={birthYear} onChange={(e) => setBirthYear(e.target.value)} placeholder={t('e.g. 1998', 'bijv. 1998')} />
+      </label>
       <div className="field">
         <span>{t('Map colour', 'Kleur op de kaart')}</span>
         <div className="flex" style={{ flexWrap: 'wrap' }}>
@@ -279,8 +299,9 @@ function EditProfile({ onClose }: { onClose: () => void }) {
       <button
         className="btn primary block"
         onClick={async () => {
-          await backend.updateProfile({ name: name.trim() || me.name, color });
-          store.set({ me: { ...me, name: name.trim() || me.name, color } });
+          const by = Number(birthYear) || undefined;
+          await backend.updateProfile({ name: name.trim() || me.name, color, ...(by ? { birthYear: by } : {}) });
+          store.set({ me: { ...me, name: name.trim() || me.name, color, birthYear: by ?? me.birthYear } });
           await publishStats();
           onClose();
         }}

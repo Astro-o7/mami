@@ -12,13 +12,14 @@ import { Icon } from '../components/icons';
 import { Avatar } from '../components/ui';
 import { resort } from '../data/resort';
 import { haversine } from '../lib/geo';
-import { store, useStore } from '../lib/store';
+import { speedOn, store, useStore } from '../lib/store';
 
 export function MapScreen() {
   const me = useStore((s) => s.me)!;
   const locations = useStore((s) => s.locations);
   const meetups = useStore((s) => s.meetups);
   const photos = useStore((s) => s.photos);
+  const fast = useStore(speedOn);
   const live = useStore((s) => s.live);
   const myActivity = useStore((s) => s.activity);
   const share = useStore((s) => s.settings.shareLocation);
@@ -159,7 +160,7 @@ export function MapScreen() {
               <Avatar name={l.name} color={l.color} />
               <span style={{ display: 'grid', textAlign: 'left' }}>
                 <b>{l.name.split(' ')[0]}</b>
-                <span className="muted">{l.activity === 'ski' ? `${Math.round(l.speed * 3.6)} km/h` : l.activity === 'lift' ? t('On a lift', 'In de lift') : t('Break', 'Pauze')}{l.dist != null ? ` · ${l.dist > 1000 ? `${(l.dist / 1000).toFixed(1)} km` : `${Math.round(l.dist)} m`}` : ''}</span>
+                <span className="muted">{l.activity === 'ski' ? (fast ? `${Math.round(l.speed * 3.6)} km/h` : t('Skiing', 'Skiën')) : l.activity === 'lift' ? t('On a lift', 'In de lift') : t('Break', 'Pauze')}{l.dist != null ? ` · ${l.dist > 1000 ? `${(l.dist / 1000).toFixed(1)} km` : `${Math.round(l.dist)} m`}` : ''}</span>
               </span>
             </button>
           ))}

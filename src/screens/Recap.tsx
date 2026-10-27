@@ -5,7 +5,7 @@ import { Avatar, Page, PisteName, Section, Stat } from '../components/ui';
 import type { MemberStats } from '../lib/backend/types';
 import { challengeFor } from '../lib/challenges';
 import { fmtKm, fmtRace, fmtTime } from '../lib/geo';
-import { dateKey, store, useStore } from '../lib/store';
+import { dateKey, speedOn, store, useStore } from '../lib/store';
 import { liftBuddies } from '../lib/fun';
 import { PhotoWall, VoteCard } from '../components/Games';
 
@@ -15,19 +15,20 @@ interface Award {
   title: [string, string];
   pick: (t: Today) => number | undefined;
   lowest?: boolean;
+  /** hidden for people who switched speed off */
+  speed?: boolean;
   fmt: (v: number) => string;
 }
 
 // Crew awards for the day; each goes to whoever leads that category.
 const AWARDS: Award[] = [
-  { icon: 'bolt', title: ['Speed of the day', 'Snelste van de dag'], pick: (t) => t.maxSpeed, fmt: (v) => `${Math.round(v * 3.6)} km/h` },
+  { icon: 'bolt', title: ['Speed of the day', 'Snelste van de dag'], pick: (t) => t.maxSpeed, speed: true, fmt: (v) => `${Math.round(v * 3.6)} km/h` },
   { icon: 'ski', title: ['Most kilometres', 'Meeste kilometers'], pick: (t) => t.skiDistance, fmt: (v) => `${fmtKm(v)} km` },
   { icon: 'repeat', title: ['Lap machine', 'Rondjesmachine'], pick: (d) => d.runs, fmt: (v) => `${v} ${t('runs', 'afdalingen')}` },
   { icon: 'sunrise', title: ['First up', 'Eerste in de lift'], pick: (t) => t.firstLift, lowest: true, fmt: (v) => fmtTime(v) },
   { icon: 'sunset', title: ['Last down', 'Laatste beneden'], pick: (t) => t.lastRun, fmt: (v) => fmtTime(v) },
   { icon: 'kids', title: ['Pannenkoeken champion', 'Pannenkoekenkampioen'], pick: (d) => d.liftCounts?.['bidner'] || undefined, fmt: (v) => `${v} ${t('rides', 'ritten')}` },
-  { icon: 'sparkle', title: ['Longest airtime', 'Langste airtime'], pick: (d) => d.air?.best || undefined, fmt: (v) => `${(v / 1000).toFixed(2)} s` },
-  { icon: 'food', title: ['Hut hero', 'Hüttenheld'], pick: (d) => Object.values(d.treats ?? {}).reduce((a, b) => a + b, 0) || undefined, fmt: (v) => `${v}×` }
+  { icon: 'sparkle', title: ['Longest airtime', 'Langste airtime'], pick: (d) => d.air?.best || undefined, fmt: (v) => `${(v / 1000).toFixed(2)} s` }
 ];
 
 /** End-of-day summary: your day, the daily challenge and the crew awards. */
@@ -35,6 +36,7 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
   const day = useStore((s) => s.days[date]);
   const stats = useStore((s) => s.stats);
   const me = useStore((s) => s.me)!;
+  const fast = useStore(speedOn);
   const challenge = challengeFor(date);
   const cp = challenge.progress(day);
 
@@ -43,14 +45,14 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
 
   const awards = useMemo(() => {
     const today = stats.filter((s) => s.today?.date === date);
-    return AWARDS.map((a) => {
+    return AWARDS.filter((a) => fast || !a.speed).map((a) => {
       const ranked = today
         .map((s) => ({ s, v: a.pick(s.today!) }))
         .filter((x): x is { s: MemberStats; v: number } => x.v != null && x.v > 0)
         .sort((x, y) => (a.lowest ? x.v - y.v : y.v - x.v));
       return { a, winner: ranked[0] };
     }).filter((x) => x.winner);
-  }, [stats, date]);
+  }, [stats, date, fast]);
   const doneCount = stats.filter((s) => s.today?.date === date && s.today.challengeDone).length;
   const photos = useStore((s) => s.photos).filter((p) => dateKey(p.t) === date);
   const duo = useMemo(() => {
@@ -70,13 +72,17 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
               <span style={{ fontSize: 18, color: 'var(--muted)', fontFamily: 'var(--font-ui)', fontWeight: 600 }}> km</span>
             </div>
             <div className="grid3 mt2">
-              <Stat label={t('Top speed', 'Topsnelheid')} value={Math.round(day.maxSpeed * 3.6)} unit="km/h" />
+              {fast ? (
+                <Stat label={t('Top speed', 'Topsnelheid')} value={Math.round(day.maxSpeed * 3.6)} unit="km/h" />
+              ) : (
+                <Stat label={t('Lift rides', 'Liftritten')} value={day.lifts.length} />
+              )}
               <Stat label={t('Vertical', 'Hoogtemeters')} value={Math.round(day.vertical).toLocaleString()} unit="m" />
               <Stat label={t('Runs', 'Afdalingen')} value={day.runs.length} />
             </div>
           </div>
 
-          {(fastest || bestTime) && (
+          {fast && (fastest || bestTime) && (
             <div className="card tight mt">
               {fastest?.primary && (
                 <div className="list-item">

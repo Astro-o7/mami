@@ -4,6 +4,8 @@ export interface Member {
   uid: string;
   name: string;
   color: string;
+  /** only used to switch the speed features off by default for grown-ups */
+  birthYear?: number;
 }
 
 export interface MemberStats {
@@ -27,8 +29,6 @@ export interface MemberStats {
   rides?: { l: string; s: number }[];
   /** hut visits (auto-detected lunch stops) per hut */
   huts?: Record<string, number>;
-  /** Kaiserschmarrn, Glühwein & co. */
-  treats?: Record<string, number>;
   /** ticked holiday-bingo squares */
   bingo?: number[];
   /** jumps measured by the motion sensors: count and longest airtime in ms */
@@ -48,7 +48,6 @@ export interface MemberStats {
     avgSpeed?: number;
     lifts?: number;
     huts?: string[];
-    treats?: Record<string, number>;
     air?: { count: number; best: number };
   };
   updatedAt: number;
@@ -120,9 +119,9 @@ export interface Backend {
   mode: 'demo' | 'firebase';
   onAuth(cb: (m: Member | null) => void): Unsub;
   signIn(email: string, password: string): Promise<void>;
-  signUp(email: string, password: string, name: string, code: string): Promise<void>;
+  signUp(email: string, password: string, name: string, code: string, birthYear?: number): Promise<void>;
   signOut(): Promise<void>;
-  updateProfile(p: Partial<Pick<Member, 'name' | 'color'>>): Promise<void>;
+  updateProfile(p: Partial<Pick<Member, 'name' | 'color' | 'birthYear'>>): Promise<void>;
 
   publishLocation(loc: LiveLocation | null): Promise<void>;
   onLocations(cb: (l: LiveLocation[]) => void): Unsub;

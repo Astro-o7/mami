@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
 import { t } from '../lib/i18n';
 import { LogoMark } from '../brand/Logo';
-import { Speedometer } from '../components/Speedometer';
+import { DistanceDial, Speedometer } from '../components/Speedometer';
 import { Icon } from '../components/icons';
 import { PisteName, Stat } from '../components/ui';
 import { liftById, resort } from '../data/resort';
 import { fmtDuration, fmtKm, fmtRace, fmtTime, haversine, pathLength } from '../lib/geo';
-import { addTreat, startTracking, stopTracking } from '../lib/services';
-import { store, useStore } from '../lib/store';
+import { startTracking, stopTracking } from '../lib/services';
+import { speedOn, store, useStore } from '../lib/store';
 import { challengeFor } from '../lib/challenges';
 import { useWeather, weatherIcon } from '../lib/weather';
-import { hutName, TREATS } from '../lib/fun';
+import { hutName } from '../lib/fun';
 import { pickPhoto } from '../lib/photos';
 import { jumpHeight } from '../lib/airtime';
 
@@ -28,6 +28,7 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
   const day = useStore((s) => s.days[s.todayKey]);
   const autoStop = useStore((s) => s.settings.autoStop);
   const wx = useWeather();
+  const fast = useStore(speedOn);
   const [, tick] = useState(0);
   useEffect(() => {
     if (!tracking) return;
@@ -70,7 +71,11 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
         <LiftView />
       ) : (
       <div className="card" style={{ padding: '8px 16px 16px' }}>
-        <Speedometer kmh={stale ? 0 : kmh} maxKmh={(day?.maxSpeed ?? 0) * 3.6} activity={activity} active={tracking} />
+        {fast ? (
+          <Speedometer kmh={stale ? 0 : kmh} maxKmh={(day?.maxSpeed ?? 0) * 3.6} activity={activity} active={tracking} />
+        ) : (
+          <DistanceDial km={(day?.skiDistance ?? 0) / 1000} vertical={day?.vertical ?? 0} activity={activity} active={tracking} />
+        )}
         <div className="between small" style={{ margin: '-4px 0 14px', minHeight: 26 }}>
           <span className="muted flex" style={{ gap: 6 }}>
             {tracking ? (
@@ -84,7 +89,7 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
                   </>
                 )}
               </>
-            ) : day?.maxSpeed ? (
+            ) : fast && day?.maxSpeed ? (
               <>
                 <i style={{ width: 8, height: 8, borderRadius: '50%', border: '2px solid var(--bad)' }} /> {t('Today’s top speed', 'Topsnelheid vandaag')} {Math.round(day.maxSpeed * 3.6)} km/h
               </>
@@ -147,13 +152,16 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
 
       <div className="grid3" style={{ marginTop: 10 }}>
         <Stat label={t('Skied', 'Geskied')} value={fmtKm(day?.skiDistance ?? 0)} unit="km" />
-        <Stat label={t('Top speed', 'Topsnelheid')} value={Math.round((day?.maxSpeed ?? 0) * 3.6)} unit="km/h" />
+        {fast ? (
+          <Stat label={t('Top speed', 'Topsnelheid')} value={Math.round((day?.maxSpeed ?? 0) * 3.6)} unit="km/h" />
+        ) : (
+          <Stat label={t('Vertical', 'Hoogtemeters')} value={Math.round(day?.vertical ?? 0).toLocaleString()} unit="m" />
+        )}
         <Stat label={t('Runs', 'Afdalingen')} value={day?.runs.length ?? 0} />
       </div>
 
       <AirCard />
       <ChallengeCard />
-      <TreatsCard />
 
       {!tracking && !!day?.runs.length && (
         <button className="btn block" style={{ marginTop: 10 }} onClick={() => store.set({ overlay: { kind: 'recap', date: todayKey } })}>
@@ -169,7 +177,7 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 600 }}>{t('Today’s speed graph and runs', 'Snelheidsgrafiek en afdalingen van vandaag')}</div>
             <div className="muted small flex" style={{ gap: 6, marginTop: 2 }}>
-              {t('Last run', 'Laatste afdaling')} {day.runs[day.runs.length - 1].primary ? <PisteName id={day.runs[day.runs.length - 1].primary!} size="sm" /> : t('off piste', 'buiten de piste')} {Math.round(day.runs[day.runs.length - 1].maxSpeed * 3.6)} km/h
+              {t('Last run', 'Laatste afdaling')} {day.runs[day.runs.length - 1].primary ? <PisteName id={day.runs[day.runs.length - 1].primary!} size="sm" /> : t('off piste', 'buiten de piste')} {fast ? `${Math.round(day.runs[day.runs.length - 1].maxSpeed * 3.6)} km/h` : `${fmtKm(day.runs[day.runs.length - 1].distance)} km`}
             </div>
           </div>
           <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
@@ -264,34 +272,6 @@ function AirCard() {
   );
 }
 
-/** Hut treats: one tap per Kaiserschmarrn. Shows where you had lunch if the GPS spotted it. */
-function TreatsCard() {
-  const tally = useStore((s) => s.tally[s.todayKey]) ?? {};
-  const huts = useStore((s) => s.days[s.todayKey]?.huts) ?? [];
-  const [undo, setUndo] = useState(false);
-  return (
-    <div className="card" style={{ marginTop: 10, padding: '12px 14px' }}>
-      <div className="between" style={{ marginBottom: 10 }}>
-        <div>
-          <b>{t('Hut tally', 'Hüttenteller')}</b>
-          <div className="muted small">{huts.length ? `${t('Lunch at', 'Lunch bij')} ${[...new Set(huts.map((h) => hutName(h.id)))].join(', ')}` : t('Tap what you had', 'Tik aan wat je nam')}</div>
-        </div>
-        <button className={`chip ${undo ? 'on' : ''}`} onClick={() => setUndo((u) => !u)} style={{ padding: '4px 10px' }}>
-          {undo ? t('Done', 'Klaar') : '−1'}
-        </button>
-      </div>
-      <div className="flex" style={{ gap: 6 }}>
-        {TREATS.map((x) => (
-          <button key={x.id} className="treat-btn" onClick={() => addTreat(x.id, undo ? -1 : 1)} aria-label={`${t(...x.name)} ${undo ? '−1' : '+1'}`}>
-            <span>{x.emoji}</span>
-            <b>{tally[x.id] ?? 0}</b>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 const EIFFEL = 330;
 
 /**
@@ -306,8 +286,8 @@ function LiftView() {
   const stats = useStore((s) => s.stats);
   const meetups = useStore((s) => s.meetups);
   const autoStop = useStore((s) => s.settings.autoStop);
-  const tally = useStore((s) => s.tally[s.todayKey]) ?? {};
   const since = useStore((s) => s.trackingSince);
+  const fast = useStore(speedOn);
   const lift = liftById.get(live.lf!)!;
   const liftLen = pathLength(lift.path);
   const progress = Math.min(1, Math.max(0, (live.la ?? 0) / liftLen));
@@ -339,7 +319,6 @@ function LiftView() {
   const hutVotes = new Map<string, number>();
   for (const s of stats) for (const [id, n] of Object.entries(s.huts ?? {})) hutVotes.set(id, (hutVotes.get(id) ?? 0) + n);
   const crewHut = [...hutVotes.entries()].sort((a, b) => b[1] - a[1])[0];
-  const treats = TREATS.filter((x) => tally[x.id]);
   const stopIn = (() => {
     if (!autoStop) return null;
     const [h, m] = autoStop.split(':').map(Number);
@@ -388,7 +367,7 @@ function LiftView() {
             {run.primary ? <PisteName id={run.primary} /> : <span className="muted small">{t('off piste', 'buiten de piste')}</span>}
           </div>
 
-          {race ? (
+          {!fast ? null : race ? (
             <div className={`race-box ${race.rank === 1 && race.of > 1 ? 'gold' : ''}`}>
               <div className="between">
                 <div>
@@ -431,12 +410,21 @@ function LiftView() {
           )}
 
           <div className="grid3" style={{ marginTop: 10 }}>
-            <Stat label={t('Top', 'Top')} value={Math.round(run.maxSpeed * 3.6)} unit="km/h" />
-            <Stat label={t('Avg', 'Gem.')} value={Math.round(run.avgSpeed * 3.6)} unit="km/h" />
+            {fast ? (
+              <>
+                <Stat label={t('Top', 'Top')} value={Math.round(run.maxSpeed * 3.6)} unit="km/h" />
+                <Stat label={t('Avg', 'Gem.')} value={Math.round(run.avgSpeed * 3.6)} unit="km/h" />
+              </>
+            ) : (
+              <>
+                <Stat label={t('Distance', 'Afstand')} value={fmtKm(run.distance)} unit="km" />
+                <Stat label={t('Time', 'Tijd')} value={fmtDuration(run.end - run.start)} />
+              </>
+            )}
             <Stat label={t('Drop', 'Daling')} value={Math.round(run.drop)} unit="m" />
           </div>
           <div className="fun-facts">
-            <span>{runs.length === 1 ? t('⚡ First run of the day', '⚡ Eerste afdaling van vandaag') : speedRank === 1 ? t('⚡ Fastest run of the day', '⚡ Snelste afdaling van vandaag') : t(`⚡ #${speedRank} of ${runs.length} runs today on speed`, `⚡ #${speedRank} van ${runs.length} afdalingen vandaag op snelheid`)}</span>
+            {fast && <span>{runs.length === 1 ? t('⚡ First run of the day', '⚡ Eerste afdaling van vandaag') : speedRank === 1 ? t('⚡ Fastest run of the day', '⚡ Snelste afdaling van vandaag') : t(`⚡ #${speedRank} of ${runs.length} runs today on speed`, `⚡ #${speedRank} van ${runs.length} afdalingen vandaag op snelheid`)}</span>}
             <span>
               📏 {fmtKm(run.distance)} km {t('in', 'in')} {fmtDuration(run.end - run.start)}
             </span>
@@ -495,7 +483,6 @@ function LiftView() {
                   : t('Not yet', 'Nog niet')}
               {!lunched && crewHut && hour >= 11 ? ` · ${t('crew favourite', 'crewfavoriet')}: ${hutName(crewHut[0])}` : ''}
             </b>
-            {treats.length > 0 && <div className="muted small">{treats.map((x) => `${x.emoji} ${tally[x.id]}`).join('  ')}</div>}
           </div>
         </div>
         {stopIn && (

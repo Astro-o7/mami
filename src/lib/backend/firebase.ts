@@ -50,7 +50,7 @@ export function createFirebaseBackend(): Backend {
   const auth = getAuth(app);
   void setPersistence(auth, browserLocalPersistence);
   // offline cache: the mountain has dead spots, writes queue up and sync later
-  const db = initializeFirestore(app, { localCache: persistentLocalCache() });
+  const db = initializeFirestore(app, { localCache: persistentLocalCache(), ignoreUndefinedProperties: true });
   let me: Member | null = null;
   let authCb: ((m: Member | null) => void) | null = null;
   let signingUp = false;
@@ -80,22 +80,22 @@ export function createFirebaseBackend(): Backend {
           return;
         }
         const data = snap.data() as Partial<Member> | undefined;
-        me = { uid: u.uid, name: data?.name ?? u.displayName ?? 'Skier', color: data?.color ?? AVATAR_COLORS[0] };
+        me = { uid: u.uid, name: data?.name ?? u.displayName ?? 'Skier', color: data?.color ?? AVATAR_COLORS[0], birthYear: data?.birthYear };
         cb(me);
       });
     },
     async signIn(email, password) {
       await signInWithEmailAndPassword(auth, email.trim(), password);
     },
-    async signUp(email, password, name, code) {
+    async signUp(email, password, name, code, birthYear) {
       if (code.trim().toUpperCase() !== GROUP_CODE.toUpperCase()) throw new Error("That group code isn't right — ask the organiser.");
       signingUp = true;
       try {
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
         const color = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
         await fbUpdateProfile(cred.user, { displayName: name.trim() });
-        await setDoc(doc(db, 'members', cred.user.uid), { uid: cred.user.uid, name: name.trim(), color, code: code.trim().toUpperCase(), joinedAt: Date.now() });
-        me = { uid: cred.user.uid, name: name.trim(), color };
+        await setDoc(doc(db, 'members', cred.user.uid), { uid: cred.user.uid, name: name.trim(), color, code: code.trim().toUpperCase(), joinedAt: Date.now(), ...(birthYear ? { birthYear } : {}) });
+        me = { uid: cred.user.uid, name: name.trim(), color, birthYear };
       } finally {
         signingUp = false;
       }

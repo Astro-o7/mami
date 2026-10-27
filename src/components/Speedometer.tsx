@@ -63,3 +63,33 @@ export function Speedometer({ kmh, maxKmh, activity, active }: { kmh: number; ma
     </div>
   );
 }
+
+/**
+ * The dial for people who'd rather not see their speed: kilometres skied today, with the ring
+ * filling up towards 3,000 m of vertical.
+ */
+export function DistanceDial({ km, vertical, activity, active }: { km: number; vertical: number; activity: Activity; active: boolean }) {
+  const GOAL = 3000;
+  const deg = Math.min(1, vertical / GOAL) * SWEEP;
+  return (
+    <div className="speedo">
+      <svg viewBox="0 0 300 262">
+        <path d={arc(0, SWEEP)} stroke="var(--bg-2)" strokeWidth="10" fill="none" strokeLinecap="round" />
+        {deg > 0.5 && <path d={arc(0, deg)} stroke="var(--accent)" strokeWidth="10" fill="none" strokeLinecap="round" />}
+        <text x={polar(0)[0]} y={polar(0)[1] + 26} textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--muted)" fontFamily="var(--font-num)">
+          0
+        </text>
+        <text x={polar(SWEEP)[0]} y={polar(SWEEP)[1] + 26} textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--muted)" fontFamily="var(--font-num)">
+          3000 m
+        </text>
+      </svg>
+      <div className="readout">
+        <div className="big" style={active || km ? undefined : { color: 'var(--faint)' }}>
+          {km.toFixed(1)}
+        </div>
+        <div className="kmh">{t('km today', 'km vandaag')} · {Math.round(vertical).toLocaleString()} m ↓</div>
+        <div className="badge">{active ? <ActivityChip activity={activity} /> : <span className="chip">{t('Not tracking', 'Niet actief')}</span>}</div>
+      </div>
+    </div>
+  );
+}

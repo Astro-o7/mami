@@ -364,9 +364,6 @@ button.piste-badge.on { border-color: #fff; }
 .bingo-sq.on { background: linear-gradient(160deg, rgba(245, 200, 106, 0.28), rgba(245, 200, 106, 0.1)); border-color: rgba(245, 200, 106, 0.6); color: var(--text); }
 .bingo-sq.on svg { position: absolute; top: 4px; right: 4px; color: var(--gold); }
 .bingo-sq .auto-ico { position: absolute; top: 4px; right: 4px; color: var(--faint); }
-.treat-btn { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line); flex: 1; min-width: 0; }
-.treat-btn span:first-child { font-size: 22px; }
-.treat-btn b { font: 600 14px/1 var(--font-num); }
 .replay-bar { position: absolute; left: 12px; right: 12px; bottom: calc(12px + var(--safe-b)); z-index: 600; background: rgba(16, 29, 61, 0.96); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .replay-bar input[type='range'] { width: 100%; accent-color: var(--accent); }
 .wrapped-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; max-width: 320px; margin: 10px auto; }

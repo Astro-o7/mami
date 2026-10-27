@@ -75,3 +75,6 @@ export function progressFor(stats: MemberStats, days: DaySummary[], flags: Recor
   }
   return out;
 }
+
+/** Without speed, the km/h badges aren't shown or earned. */
+export const achievementsFor = (fast: boolean) => (fast ? ACHIEVEMENTS : ACHIEVEMENTS.filter((a) => !a.id.startsWith('speed-')));
