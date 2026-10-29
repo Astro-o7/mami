@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react';
-import { t } from '../lib/i18n';
-import { LogoMark } from '../brand/Logo';
-import { DistanceDial, Speedometer } from '../components/Speedometer';
+import { t, locale, kmh } from '../lib/i18n';
 import { Icon } from '../components/icons';
 import { PisteName, Stat } from '../components/ui';
-import { liftById, resort } from '../data/resort';
+import { liftById, pisteById, resort } from '../data/resort';
 import { fmtDuration, fmtKm, fmtRace, fmtTime, haversine, pathLength } from '../lib/geo';
 import { startTracking, stopTracking } from '../lib/services';
 import { speedOn, store, useStore } from '../lib/store';
@@ -14,13 +12,12 @@ import { hutName } from '../lib/fun';
 import { pickPhoto } from '../lib/photos';
 import { jumpHeight } from '../lib/airtime';
 
-export function Track({ openDay }: { openDay: (date: string) => void }) {
+export function Track({ openDay, openCrew }: { openDay: (date: string) => void; openCrew: () => void }) {
   const me = useStore((s) => s.me)!;
   const tracking = useStore((s) => s.tracking);
   const demo = useStore((s) => s.demo);
   const standby = useStore((s) => s.standby);
   const autoTrack = useStore((s) => s.settings.autoTrack);
-  const since = useStore((s) => s.trackingSince);
   const live = useStore((s) => s.live);
   const activity = useStore((s) => s.activity);
   const gpsError = useStore((s) => s.gpsError);
@@ -39,128 +36,94 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
 
   const hour = new Date().getHours();
   const greet = hour < 11 ? t('Good morning', 'Goedemorgen') : hour < 17 ? t('Good afternoon', 'Goedemiddag') : t('Good evening', 'Goedenavond');
-  const kmh = (live?.v ?? 0) * 3.6;
-  const stale = live && Date.now() - live.t > 20_000;
-  const acc = live?.acc;
   const onLift = tracking && !standby && activity === 'lift' && !!live?.lf;
+  const today = new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' });
 
   return (
     <div className="screen">
-      <div className="topbar">
-        <div className="brand">
-          <LogoMark size={38} />
-          <div style={{ minWidth: 0 }}>
-            <div className="eyebrow">{greet}</div>
-            <h1>{me.name.split(' ')[0]}</h1>
+      <div className="topbar" style={{ alignItems: 'flex-start' }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="muted small" style={{ fontWeight: 500 }}>
+            {today} · Zettersfeld
           </div>
+          <h1>
+            {greet}, {me.name.split(' ')[0]}
+          </h1>
         </div>
         <div className="flex" style={{ gap: 8 }}>
-        <button className="icon-btn" aria-label={t('Take a photo', 'Foto maken')} onClick={pickPhoto} style={{ width: 40, height: 40 }}>
-          <Icon name="camera" size={19} />
-        </button>
-        {wx && (
-          <div className="chip" title={t('Weather at 2,000 m', 'Weer op 2.000 m')}>
-            <Icon name={weatherIcon(wx.code)} size={16} style={{ color: 'var(--accent)' }} />
-            <span className="num" style={{ fontSize: 15 }}>{Math.round(wx.temp)}°</span>
-            {wx.snowToday > 0 && <span className="muted">· {wx.snowToday.toFixed(0)} {t('cm new', 'cm vers')}</span>}
-          </div>
-        )}
-        </div>
-      </div>
-
-      {onLift ? (
-        <LiftView />
-      ) : (
-      <div className="card" style={{ padding: '8px 16px 16px' }}>
-        {fast ? (
-          <Speedometer kmh={stale ? 0 : kmh} maxKmh={(day?.maxSpeed ?? 0) * 3.6} activity={activity} active={tracking} />
-        ) : (
-          <DistanceDial km={(day?.skiDistance ?? 0) / 1000} vertical={day?.vertical ?? 0} activity={activity} active={tracking} />
-        )}
-        <div className="between small" style={{ margin: '-4px 0 14px', minHeight: 26 }}>
-          <span className="muted flex" style={{ gap: 6 }}>
-            {tracking ? (
-              <>
-                <i style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--good)', animation: 'pulse 1.6s infinite' }} />
-                {standby ? (
-                  t('Waiting for your first lift', 'Wacht op je eerste lift')
-                ) : (
-                  <>
-                    {demo ? t('Demo ride', 'Demorit') : t('Recording', 'Opnemen')} · <span className="num" style={{ fontSize: 14 }}>{since ? fmtDuration(Date.now() - since) : ''}</span>
-                  </>
-                )}
-              </>
-            ) : fast && day?.maxSpeed ? (
-              <>
-                <i style={{ width: 8, height: 8, borderRadius: '50%', border: '2px solid var(--bad)' }} /> {t('Today’s top speed', 'Topsnelheid vandaag')} {Math.round(day.maxSpeed * 3.6)} km/h
-              </>
-            ) : (
-              t('Ready when you are', 'Klaar als jij het bent')
-            )}
-          </span>
-          {tracking && !demo && (
-            <span className={`chip ${!acc ? '' : acc <= 10 ? 'good' : acc <= 25 ? 'warn' : 'bad'}`} style={{ padding: '3px 9px', fontSize: 11.5 }}>
-              <i className="dot" />
-              <span style={{ color: 'var(--text)' }}>GPS {acc ? `±${acc} m` : t('searching', 'zoeken')}</span>
+          {wx && (
+            <span className="chip" title={t('Weather at 2,000 m', 'Weer op 2.000 m')} style={{ height: 40, padding: '0 12px' }}>
+              <Icon name={weatherIcon(wx.code)} size={16} style={{ color: 'var(--accent)' }} />
+              <span className="num">{Math.round(wx.temp)}°</span>
+              {wx.snowToday > 0 && <span className="muted">· {wx.snowToday.toFixed(0)} cm</span>}
             </span>
           )}
+          <button className="icon-btn" aria-label={t('Take a photo', 'Foto maken')} onClick={pickPhoto} style={{ width: 40, height: 40 }}>
+            <Icon name="camera" size={19} />
+          </button>
         </div>
-        {gpsError && (
-          <div className="error">
-            {gpsError}{' '}
-            <button
-              style={{ color: 'var(--accent)', fontWeight: 600 }}
-              onClick={async () => {
-                await stopTracking();
-                await startTracking({ demo: true });
-              }}
-            >
-              {t('Try a demo ride instead', 'Probeer een demorit')}
-            </button>
-          </div>
-        )}
-        {tracking ? (
-          <button className="btn danger block" onClick={() => stopTracking(demo ? t('Demo ride ended.', 'Demorit gestopt.') : standby ? t('Auto-tracking is paused for today.', 'Automatisch meten staat vandaag uit.') : t('Your day is saved.', 'Je dag is opgeslagen.'), { manual: !demo })}>
-            <Icon name="stop" size={18} /> {demo ? t('End demo ride', 'Stop demorit') : standby ? t('Not skiing today', 'Vandaag niet skiën') : t('End ski day', 'Skidag afsluiten')}
-          </button>
-        ) : (
-          <button className="btn primary block" onClick={() => startTracking()}>
-            <Icon name="play" size={18} /> {t('Start ski day', 'Start skidag')}
-          </button>
-        )}
-        <div className="center muted small" style={{ marginTop: 10 }}>
-          {tracking
-            ? demo
-              ? t('Simulated skier at Zettersfeld, in real time', 'Gesimuleerde skiër op Zettersfeld, live')
-              : standby
-                ? t('Recording starts by itself on your first lift', 'Opname start vanzelf bij je eerste lift')
-                : autoStop
-                  ? t(`Stops automatically at ${autoStop}`, `Stopt automatisch om ${autoStop}`)
-                  : t('Tap End ski day after your last run', 'Tik op Skidag afsluiten na je laatste afdaling')
-            : autoTrack
-              ? t('Starts by itself on your first lift tomorrow', 'Start morgen vanzelf bij je eerste lift')
-              : t('Start in the morning, stop after your last run', 'Start ’s ochtends, stop na je laatste afdaling')}
-        </div>
-        {!tracking && (
-          <button className="btn sm ghost block" style={{ marginTop: 4 }} onClick={() => startTracking({ demo: true })}>
-            {t('No snow nearby? Watch a live demo ride', 'Geen sneeuw in de buurt? Bekijk een demorit')}
-          </button>
-        )}
       </div>
+
+      {onLift ? <LiftView /> : <Hero />}
+
+      {gpsError && (
+        <div className="error">
+          {gpsError}{' '}
+          <button
+            style={{ color: 'var(--accent)', fontWeight: 600 }}
+            onClick={async () => {
+              await stopTracking();
+              await startTracking({ demo: true });
+            }}
+          >
+            {t('Try a demo ride instead', 'Probeer een demorit')}
+          </button>
+        </div>
       )}
 
-      {tracking && live && !onLift && <NowLine />}
+      {!onLift && (
+        <div className="statblock">
+          {fast ? (
+            <div>
+              <span>{t('Skied', 'Geskied')}</span>
+              <b>
+                {fmtKm(day?.skiDistance ?? 0)}
+                <small>km</small>
+              </b>
+            </div>
+          ) : (
+            <div>
+              <span>{t('Lift rides', 'Liftritten')}</span>
+              <b>{day?.lifts.length ?? 0}</b>
+            </div>
+          )}
+          <div>
+            <span>{t('Vertical', 'Hoogtemeters')}</span>
+            <b>
+              {Math.round(day?.vertical ?? 0).toLocaleString()}
+              <small>m</small>
+            </b>
+          </div>
+          <div>
+            <span>{t('Runs', 'Afdalingen')}</span>
+            <b>{day?.runs.length ?? 0}</b>
+          </div>
+        </div>
+      )}
 
-      <div className="grid3" style={{ marginTop: 10 }}>
-        <Stat label={t('Skied', 'Geskied')} value={fmtKm(day?.skiDistance ?? 0)} unit="km" />
-        {fast ? (
-          <Stat label={t('Top speed', 'Topsnelheid')} value={Math.round((day?.maxSpeed ?? 0) * 3.6)} unit="km/h" />
-        ) : (
-          <Stat label={t('Vertical', 'Hoogtemeters')} value={Math.round(day?.vertical ?? 0).toLocaleString()} unit="m" />
-        )}
-        <Stat label={t('Runs', 'Afdalingen')} value={day?.runs.length ?? 0} />
-      </div>
+      {!tracking && (
+        <div style={{ marginTop: 16 }}>
+          <button className="btn primary block xl" onClick={() => startTracking()}>
+            <Icon name="play" size={18} /> {t('Start ski day', 'Start skidag')}
+          </button>
+          <div className="center muted small" style={{ marginTop: 10 }}>
+            {autoTrack ? t('Or let it start by itself on your first lift', 'Of laat hem vanzelf starten bij je eerste lift') : t('Start in the morning, stop after your last run', 'Start ’s ochtends, stop na je laatste afdaling')}
+          </div>
+        </div>
+      )}
 
+      {!onLift && <NextUp onOpen={openCrew} />}
+      <Collected />
       <AirCard />
       <ChallengeCard />
 
@@ -176,40 +139,161 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
             <Icon name="chart" size={18} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 600 }}>{t('Today’s speed graph and runs', 'Snelheidsgrafiek en afdalingen van vandaag')}</div>
-            <div className="muted small flex" style={{ gap: 6, marginTop: 2 }}>
-              {t('Last run', 'Laatste afdaling')} {day.runs[day.runs.length - 1].primary ? <PisteName id={day.runs[day.runs.length - 1].primary!} size="sm" /> : t('off piste', 'buiten de piste')} {fast ? `${Math.round(day.runs[day.runs.length - 1].maxSpeed * 3.6)} km/h` : `${fmtKm(day.runs[day.runs.length - 1].distance)} km`}
-            </div>
+            <div style={{ fontWeight: 600 }}>{fast ? t('Speed graph and runs', 'Snelheidsgrafiek en afdalingen') : t('Today’s runs on the map', 'Afdalingen van vandaag op de kaart')}</div>
+            <div className="muted small">{t('Replay, map and every run', 'Terugkijken, kaart en elke afdaling')}</div>
           </div>
           <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
+        </button>
+      )}
+
+      {tracking ? (
+        <div style={{ marginTop: 22 }}>
+          <button className="btn quiet block xl" onClick={() => stopTracking(demo ? t('Demo ride ended.', 'Demorit gestopt.') : standby ? t('Auto-tracking is paused for today.', 'Automatisch meten staat vandaag uit.') : t('Your day is saved.', 'Je dag is opgeslagen.'), { manual: !demo })}>
+            {demo ? t('End demo ride', 'Stop demorit') : standby ? t('Not skiing today', 'Vandaag niet skiën') : t('End ski day', 'Skidag afsluiten')}
+          </button>
+          {!demo && !standby && autoStop && <div className="center muted small" style={{ marginTop: 8 }}>{t(`Or it stops by itself at ${autoStop}`, `Of hij stopt vanzelf om ${autoStop}`)}</div>}
+        </div>
+      ) : (
+        <button className="btn sm ghost block" style={{ marginTop: 14 }} onClick={() => startTracking({ demo: true })}>
+          {t('No snow nearby? Watch a live demo ride', 'Geen sneeuw in de buurt? Bekijk een demorit')}
         </button>
       )}
     </div>
   );
 }
 
-/** Where you are right now: the piste you're on (or lift you're riding) and the closest lift. */
-function NowLine() {
-  const live = useStore((s) => s.live)!;
+/**
+ * The top of the Ski screen: one big number (speed, or km for people who switched speed off),
+ * one line saying where you are, and the recording status. Readable in a two-second glance.
+ */
+function Hero() {
+  const tracking = useStore((s) => s.tracking);
+  const demo = useStore((s) => s.demo);
+  const standby = useStore((s) => s.standby);
+  const since = useStore((s) => s.trackingSince);
+  const live = useStore((s) => s.live);
   const activity = useStore((s) => s.activity);
-  const riding = activity === 'lift' && live.lf ? liftById.get(live.lf) : undefined;
-  const nearest = resort.lifts
-    .filter((l) => l.kind !== 'gondola')
-    .map((l) => ({ l, d: haversine(live.lat, live.lng, l.path[0][0], l.path[0][1]) }))
-    .sort((a, b) => a.d - b.d)[0];
+  const day = useStore((s) => s.days[s.todayKey]);
+  const fast = useStore(speedOn);
+  const stale = !live || Date.now() - live.t > 20_000;
+  const speed = tracking && !standby && !stale ? Math.round(live!.v * 3.6) : 0;
+  const top = Math.round((day?.maxSpeed ?? 0) * 3.6);
+  const acc = live?.acc;
+  const nearest =
+    live &&
+    resort.lifts
+      .filter((l) => l.kind !== 'gondola')
+      .map((l) => ({ l, d: haversine(live.lat, live.lng, l.path[0][0], l.path[0][1]) }))
+      .sort((a, b) => a.d - b.d)[0];
+  const dist = (m: number) => (m > 1000 ? `${fmtKm(m)} km` : `${Math.round(m / 10) * 10} m`);
+
   return (
-    <div className="card" style={{ marginTop: 10, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
-      <div className="ico-tile">
-        <Icon name={riding ? 'lift' : 'pin'} size={18} />
-      </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 600 }}>{riding ? t(`Riding the ${riding.name}`, `In de ${riding.name}`) : live.pi ? <PisteName id={live.pi} /> : t('Off piste', 'Buiten de piste')}</div>
-        {!riding && nearest && (
-          <div className="muted small">
-            {t('Nearest lift', 'Dichtstbijzijnde lift')}: {nearest.l.name} · {nearest.d > 1000 ? `${(nearest.d / 1000).toFixed(1)} km` : `${Math.round(nearest.d / 10) * 10} m`}
-          </div>
+    <div className="hero">
+      <div className="hero-status">
+        <span className="live">
+          {tracking ? (
+            <>
+              <i />
+              {standby ? t('Waiting for your first lift', 'Wacht op je eerste lift') : `${demo ? t('Demo ride', 'Demorit') : t('Recording', 'Opnemen')} · ${since ? fmtDuration(Date.now() - since) : ''}`}
+            </>
+          ) : (
+            t('Not recording', 'Niet aan het opnemen')
+          )}
+        </span>
+        {tracking && !demo && (
+          <span className={`chip ${!acc ? '' : acc <= 10 ? 'good' : acc <= 25 ? 'warn' : 'bad'}`} style={{ padding: '3px 9px', fontSize: 11.5 }}>
+            <i className="dot" />
+            <span style={{ color: 'var(--text)' }}>GPS {acc ? `±${acc} m` : t('searching', 'zoeken')}</span>
+          </span>
         )}
-        {riding && <div className="muted small">{t('Up to', 'Tot')} {Math.round(riding.path[riding.path.length - 1][2]).toLocaleString()} m</div>}
+      </div>
+
+      <div className="hero-number" style={tracking ? undefined : { color: 'var(--faint)' }}>
+        {fast ? (
+          <>
+            <b>{speed}</b>
+            <span>{kmh()}</span>
+          </>
+        ) : (
+          <>
+            <b>{((day?.skiDistance ?? 0) / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</b>
+            <span>{t('km today', 'km vandaag')}</span>
+          </>
+        )}
+      </div>
+
+      <div className="hero-where">
+        {tracking && live && !standby ? (
+          live.pi ? (
+            <>
+              <PisteName id={live.pi} />
+              <span>
+                <strong>{activity === 'idle' ? t('Paused', 'Pauze') : t('Skiing', 'In afdaling')}</strong>
+                {fast && top > 0 ? ` · ${t('top today', 'top vandaag')} ${top} ${kmh()}` : ''}
+              </span>
+            </>
+          ) : (
+            <span>
+              <strong>{t('Off piste', 'Buiten de piste')}</strong>
+              {nearest ? ` · ${nearest.l.name} ${dist(nearest.d)}` : ''}
+            </span>
+          )
+        ) : fast && top > 0 ? (
+          <span>
+            {t('Top speed today', 'Topsnelheid vandaag')} <strong>{top} {kmh()}</strong>
+          </span>
+        ) : (
+          <span>{t('Ready when you are', 'Klaar als jij het bent')}</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The next meetup with a countdown: the one thing worth knowing between runs. */
+function NextUp({ onOpen }: { onOpen: () => void }) {
+  const meetups = useStore((s) => s.meetups);
+  const next = meetups.filter((m) => m.kind === 'meetup' && m.at > Date.now() - 5 * 60_000 && m.at - Date.now() < 12 * 3600_000).sort((a, b) => a.at - b.at)[0];
+  if (!next) return null;
+  const mins = Math.max(0, Math.round((next.at - Date.now()) / 60_000));
+  const coming = Object.values(next.rsvp).filter((r) => r === 'yes').length;
+  return (
+    <button className="card next-up" style={{ marginTop: 12 }} onClick={onOpen}>
+      <span className="count">
+        {mins >= 60 ? `${Math.floor(mins / 60)}u` : mins}
+        <small>{mins >= 60 ? `${mins % 60} min` : 'min'}</small>
+      </span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <b style={{ display: 'block', fontSize: 16 }}>
+          {next.title} · {fmtTime(next.at)}
+        </b>
+        <span className="muted small">
+          {next.place} · {coming} {t('coming', 'komen')}
+        </span>
+      </span>
+      <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
+    </button>
+  );
+}
+
+/** Today's pistes as round signs, in the order you first skied them (like stamps on a pass). */
+function Collected() {
+  const day = useStore((s) => s.days[s.todayKey]);
+  const ids: string[] = [];
+  for (const r of day?.runs ?? []) for (const id of [...r.pistes, r.primary ?? '']) if (id && pisteById.has(id) && !ids.includes(id)) ids.push(id);
+  if (!ids.length) return null;
+  return (
+    <div className="card" style={{ marginTop: 12 }}>
+      <div className="between" style={{ marginBottom: 12 }}>
+        <b>{t('Skied today', 'Vandaag gedaan')}</b>
+        <span className="muted small">
+          {ids.length} {t('of', 'van')} {resort.pistes.length}
+        </span>
+      </div>
+      <div className="collected">
+        {ids.map((id) => (
+          <PisteName key={id} id={id} />
+        ))}
       </div>
     </div>
   );
@@ -413,8 +497,8 @@ function LiftView() {
           <div className="grid3" style={{ marginTop: 10 }}>
             {fast ? (
               <>
-                <Stat label={t('Top', 'Top')} value={Math.round(run.maxSpeed * 3.6)} unit="km/h" />
-                <Stat label={t('Avg', 'Gem.')} value={Math.round(run.avgSpeed * 3.6)} unit="km/h" />
+                <Stat label={t('Top', 'Top')} value={Math.round(run.maxSpeed * 3.6)} unit={kmh()} />
+                <Stat label={t('Avg', 'Gem.')} value={Math.round(run.avgSpeed * 3.6)} unit={kmh()} />
               </>
             ) : (
               <>

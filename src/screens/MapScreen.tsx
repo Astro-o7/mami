@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { t } from '../lib/i18n';
+import { t, kmh } from '../lib/i18n';
 import type L from 'leaflet';
 import { MAP_STYLES, MapView, tileUrl } from '../components/MapView';
 import type { Mountain3DApi } from '../components/Mountain3D';
@@ -160,7 +160,7 @@ export function MapScreen() {
               <Avatar name={l.name} color={l.color} />
               <span style={{ display: 'grid', textAlign: 'left' }}>
                 <b>{l.name.split(' ')[0]}</b>
-                <span className="muted">{l.activity === 'ski' ? (fast ? `${Math.round(l.speed * 3.6)} km/h` : t('Skiing', 'Skiën')) : l.activity === 'lift' ? t('On a lift', 'In de lift') : t('Break', 'Pauze')}{l.dist != null ? ` · ${l.dist > 1000 ? `${(l.dist / 1000).toFixed(1)} km` : `${Math.round(l.dist)} m`}` : ''}</span>
+                <span className="muted">{l.activity === 'ski' ? (fast ? `${Math.round(l.speed * 3.6)} ${kmh()}` : t('Skiing', 'Skiën')) : l.activity === 'lift' ? t('On a lift', 'In de lift') : t('Break', 'Pauze')}{l.dist != null ? ` · ${l.dist > 1000 ? `${(l.dist / 1000).toFixed(1)} km` : `${Math.round(l.dist)} m`}` : ''}</span>
               </span>
             </button>
           ))}

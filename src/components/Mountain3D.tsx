@@ -607,13 +607,21 @@ function pisteSprite(label: string, color: string, diamond = false) {
       ctx.lineTo(32, 43);
       ctx.lineTo(11, 22);
       ctx.closePath();
-    } else roundRect(ctx, 4, 4, 56, 36, 10);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,.9)';
-    ctx.lineWidth = 3;
-    ctx.stroke();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.9)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    } else {
+      // a round sign with a white ring, like the piste map
+      ctx.beginPath();
+      ctx.arc(32, 22, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = '#fff';
+      ctx.stroke();
+    }
     ctx.fillStyle = '#fff';
-    ctx.font = '700 22px "Barlow Semi Condensed", system-ui, sans-serif';
+    ctx.font = `700 ${label.length > 1 ? 17 : 20}px "Inter Tight", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, 32, 23);
@@ -643,7 +651,7 @@ function homeSprite(text: string) {
     ctx.lineTo(27, 18);
     ctx.stroke();
     ctx.fillStyle = '#06162f';
-    ctx.font = '800 16px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.font = '800 16px "Inter Tight", system-ui, sans-serif';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, 37, 20);
   }, (w / 38) * 0.013);
@@ -682,7 +690,7 @@ function textSprite(text: string, bg: string, fg: string) {
     roundRect(ctx, 2, 2, w - 4, 30, 8);
     ctx.fill();
     ctx.fillStyle = fg;
-    ctx.font = '700 17px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.font = '700 17px "Inter Tight", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, w / 2, 18);
@@ -699,11 +707,11 @@ function badgeSprite(name: string, color: string, me: boolean) {
     ctx.strokeStyle = '#fff';
     ctx.stroke();
     ctx.fillStyle = '#06162f';
-    ctx.font = '800 18px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.font = '800 18px "Inter Tight", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(name.slice(0, 1).toUpperCase(), 60, 31);
-    ctx.font = '700 16px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.font = '700 16px "Inter Tight", system-ui, sans-serif';
     const w = ctx.measureText(name).width + 14;
     ctx.fillStyle = 'rgba(8,17,42,.9)';
     roundRect(ctx, 60 - w / 2, 60, w, 24, 6);

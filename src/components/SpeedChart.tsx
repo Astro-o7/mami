@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { t } from '../lib/i18n';
+import { t, kmh } from '../lib/i18n';
 import type { Segment, TrackPoint } from '../lib/tracker/types';
 import { fmtTime } from '../lib/geo';
 import { sustainedSpeed } from '../lib/tracker/analyze';
@@ -281,11 +281,11 @@ export function SpeedChart({ points, segments, onScrub }: { points: TrackPoint[]
         </svg>
         {hp ? (
           <div className="tip" style={{ left: `${Math.min(88, Math.max(12, (model.x(hp.t) / W) * 100))}%` }}>
-            <b>{Math.round(hp.v * 3.6)}</b> km/h · {fmtTime(hp.t)}
+            <b>{Math.round(hp.v * 3.6)}</b> {kmh()} · {fmtTime(hp.t)}
           </div>
         ) : (
           <div className="tip" style={{ left: `${Math.min(88, Math.max(12, (model.x(maxP.t) / W) * 100))}%`, background: 'var(--bad)', color: '#fff' }}>
-            {t('Max', 'Max')} <b>{Math.round(model.maxS * 3.6)}</b> km/h
+            {t('Max', 'Max')} <b>{Math.round(model.maxS * 3.6)}</b> {kmh()}
           </div>
         )}
       </div>

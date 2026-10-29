@@ -75,7 +75,7 @@ export function App() {
   return (
     <div className="app">
       <div className="bg-glow" />
-      {tab === 'ski' && <Track openDay={setDay} />}
+      {tab === 'ski' && <Track openDay={setDay} openCrew={() => setTab('crew')} />}
       {tab === 'map' && <MapScreen />}
       {tab === 'crew' && <Group onShowMap={() => setTab('map')} />}
       {tab === 'me' && <Me openDay={setDay} />}

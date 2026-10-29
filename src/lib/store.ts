@@ -18,6 +18,8 @@ export interface Settings {
   airtime: boolean;
   /** km/h, top speeds and race times; unset = decided by age (off above 25) */
   showSpeed?: boolean;
+  /** 'auto' = daylight theme on the slopes (08:00–17:00), dark otherwise */
+  theme: 'auto' | 'light' | 'dark';
 }
 
 export interface Jump {
@@ -97,7 +99,7 @@ let state: State = {
   locations: [],
   stats: [],
   meetups: [],
-  settings: loadJSON<Settings>(SETTINGS_KEY, { lang: navigator.language?.toLowerCase().startsWith('en') ? 'en' : 'nl', mapStyle: 'mami', shareLocation: true, autoTrack: true, autoStop: '16:15', keepAwake: false, notifications: false, airtime: false }),
+  settings: loadJSON<Settings>(SETTINGS_KEY, { lang: navigator.language?.toLowerCase().startsWith('en') ? 'en' : 'nl', mapStyle: 'mami', shareLocation: true, autoTrack: true, autoStop: '16:15', keepAwake: false, notifications: false, airtime: false, theme: 'auto' }),
   flags: loadJSON<Record<string, number>>('mami.flags', {}),
   unlocked: loadJSON<Record<string, number>>('mami.unlocked', {}),
   toasts: [],

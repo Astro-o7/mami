@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { t } from '../lib/i18n';
+import { t, kmh } from '../lib/i18n';
 import { MapView, speedColor } from '../components/MapView';
 import { SpeedChart } from '../components/SpeedChart';
 import { Icon } from '../components/icons';
@@ -60,7 +60,7 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
             trackRange={range}
             fitTrack
             scrub={scrub != null ? shown[scrub] : null}
-            maxAt={fast && maxAt && maxSpeed ? { ...maxAt, label: `${Math.round(maxSpeed * 3.6)} km/h` } : null}
+            maxAt={fast && maxAt && maxSpeed ? { ...maxAt, label: `${Math.round(maxSpeed * 3.6)} ${kmh()}` } : null}
           />
         )}
         {points.length < 2 && <div className="empty">{t('No track recorded for this day.', 'Geen route opgenomen op deze dag.')}</div>}
@@ -79,7 +79,7 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
                 {k}
               </span>
             ))}
-            <span>km/h</span>
+            <span>{kmh()}</span>
           </>
         )}
         <span style={{ marginLeft: 'auto' }}>
@@ -109,8 +109,8 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
           <Stat label={t('Vertical', 'Hoogtemeters')} value={Math.round(day.vertical).toLocaleString()} unit="m" />
           {fast ? (
             <>
-              <Stat label={t('Top', 'Top')} value={Math.round(day.maxSpeed * 3.6)} unit="km/h" />
-              <Stat label={t('Avg', 'Gem.')} value={Math.round(day.avgSpeed * 3.6)} unit="km/h" />
+              <Stat label={t('Top', 'Top')} value={Math.round(day.maxSpeed * 3.6)} unit={kmh()} />
+              <Stat label={t('Avg', 'Gem.')} value={Math.round(day.avgSpeed * 3.6)} unit={kmh()} />
             </>
           ) : (
             <>
@@ -145,7 +145,7 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
                   {fast && e.time != null && <span className="muted num" style={{ fontSize: 14 }}>{fmtRace(e.time)}</span>}
                   <div className="value-cell">
                     {fast ? Math.round(e.speed * 3.6) : fmtKm(day.runs[e.idx].distance)}
-                    <small>{fast ? 'km/h' : 'km'}</small>
+                    <small>{fast ? kmh() : 'km'}</small>
                   </div>
                 </button>
               ) : (

@@ -36,7 +36,7 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
           <div style={{ minWidth: 0 }}>
             <h1>{me.name}</h1>
             <div className="muted small">
-              {count} of {achs.length} achievements
+              {t(`${count} of ${achs.length} achievements`, `${count} van ${achs.length} prestaties`)}
             </div>
           </div>
         </div>
@@ -129,6 +129,25 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
               <div className="sub">{t('Best GPS in a browser; costs battery. Not needed in the installed app', 'Beste GPS in een browser; kost batterij. Niet nodig in de geïnstalleerde app')}</div>
             </div>
             <Switch checked={settings.keepAwake} onChange={(v) => set({ keepAwake: v })} />
+          </div>
+          <div className="row">
+            <div className="grow">
+              <div className="title">{t('Appearance', 'Weergave')}</div>
+              <div className="sub">{t('Auto: light on the slopes (08:00–17:00) for sun and snow glare, dark in the evening', 'Auto: licht op de piste (08:00–17:00) tegen zon en sneeuw, donker ’s avonds')}</div>
+            </div>
+            <div className="seg" style={{ padding: 2, flex: 'none' }}>
+              {(
+                [
+                  ['auto', 'Auto'],
+                  ['light', t('Light', 'Licht')],
+                  ['dark', t('Dark', 'Donker')]
+                ] as const
+              ).map(([id, label]) => (
+                <button key={id} className={settings.theme === id ? 'on' : ''} onClick={() => set({ theme: id })} style={{ padding: '6px 10px', fontSize: 12 }}>
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="row">
             <div className="grow">

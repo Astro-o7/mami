@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { t } from '../lib/i18n';
+import { t, kmh } from '../lib/i18n';
 import { MapView } from '../components/MapView';
 import { Icon } from '../components/icons';
 import { EmptyState, PisteName, Section, Stat } from '../components/ui';
@@ -37,7 +37,7 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
           <Stat hero icon="ski" label={t('Skied', 'Geskied')} value={fmtKm(stats.skiDistance)} unit="km" />
           <Stat hero icon="lift" label={t('On lifts', 'In liften')} value={fmtKm(stats.liftDistance)} unit="km" />
           {fast ? (
-            <Stat icon="bolt" label={t('Top speed', 'Topsnelheid')} value={Math.round(stats.maxSpeed * 3.6)} unit="km/h" />
+            <Stat icon="bolt" label={t('Top speed', 'Topsnelheid')} value={Math.round(stats.maxSpeed * 3.6)} unit={kmh()} />
           ) : (
             <Stat icon="repeat" label={t('Runs', 'Afdalingen')} value={stats.runs} />
           )}
@@ -100,7 +100,7 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600 }}>{new Date(d.date).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })}</div>
                 <div className="muted small">
-                  {d.runs.length} {t('runs', 'afdalingen')} · {fast ? `top ${Math.round(d.maxSpeed * 3.6)} km/h` : `${fmtKm(d.skiDistance)} km`}{d.simulated ? t(' · simulated', ' · gesimuleerd') : ''}
+                  {d.runs.length} {t('runs', 'afdalingen')} · {fast ? `top ${Math.round(d.maxSpeed * 3.6)} ${kmh()}` : `${fmtKm(d.skiDistance)} km`}{d.simulated ? t(' · simulated', ' · gesimuleerd') : ''}
                 </div>
               </div>
               <span className="value-cell">

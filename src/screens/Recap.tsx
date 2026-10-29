@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { t } from '../lib/i18n';
+import { t, kmh } from '../lib/i18n';
 import { Icon, type IconName } from '../components/icons';
 import { Avatar, Page, PisteName, Section, Stat } from '../components/ui';
 import type { MemberStats } from '../lib/backend/types';
@@ -22,7 +22,7 @@ interface Award {
 
 // Crew awards for the day; each goes to whoever leads that category.
 const AWARDS: Award[] = [
-  { icon: 'bolt', title: ['Speed of the day', 'Snelste van de dag'], pick: (t) => t.maxSpeed, speed: true, fmt: (v) => `${Math.round(v * 3.6)} km/h` },
+  { icon: 'bolt', title: ['Speed of the day', 'Snelste van de dag'], pick: (t) => t.maxSpeed, speed: true, fmt: (v) => `${Math.round(v * 3.6)} ${kmh()}` },
   { icon: 'ski', title: ['Most kilometres', 'Meeste kilometers'], pick: (t) => t.skiDistance, fmt: (v) => `${fmtKm(v)} km` },
   { icon: 'repeat', title: ['Lap machine', 'Rondjesmachine'], pick: (d) => d.runs, fmt: (v) => `${v} ${t('runs', 'afdalingen')}` },
   { icon: 'sunrise', title: ['First up', 'Eerste in de lift'], pick: (t) => t.firstLift, lowest: true, fmt: (v) => fmtTime(v) },
@@ -73,7 +73,7 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
             </div>
             <div className="grid3 mt2">
               {fast ? (
-                <Stat label={t('Top speed', 'Topsnelheid')} value={Math.round(day.maxSpeed * 3.6)} unit="km/h" />
+                <Stat label={t('Top speed', 'Topsnelheid')} value={Math.round(day.maxSpeed * 3.6)} unit={kmh()} />
               ) : (
                 <Stat label={t('Lift rides', 'Liftritten')} value={day.lifts.length} />
               )}
@@ -95,7 +95,7 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
                   </div>
                   <span className="value-cell">
                     {Math.round(fastest.maxSpeed * 3.6)}
-                    <small>km/h</small>
+                    <small>{kmh()}</small>
                   </span>
                 </div>
               )}

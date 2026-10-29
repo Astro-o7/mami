@@ -13,3 +13,6 @@ export function lang(): Lang {
 
 /** Locale for dates and numbers. */
 export const locale = () => (lang() === 'nl' ? 'nl-NL' : 'en-GB');
+
+/** The speed unit: km/u in Dutch, km/h in English. */
+export const kmh = () => t('km/h', 'km/u');

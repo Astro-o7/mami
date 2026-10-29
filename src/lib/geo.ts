@@ -1,3 +1,5 @@
+import { locale } from './i18n';
+
 const R = 6_371_008.8;
 const rad = (d: number) => (d * Math.PI) / 180;
 
@@ -75,8 +77,9 @@ export function pointAlong(path: readonly (readonly number[])[], meters: number)
 
 export const kmh = (ms: number) => ms * 3.6;
 
+/** Kilometres with the local decimal sign (3,2 in Dutch), whole numbers from 10 km. */
 export function fmtKm(m: number): string {
-  return m >= 10_000 ? Math.round(m / 1000).toLocaleString() : (m / 1000).toFixed(1);
+  return m >= 10_000 ? Math.round(m / 1000).toLocaleString(locale()) : (m / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
 export function fmtDuration(ms: number): string {

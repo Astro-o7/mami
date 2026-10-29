@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { t } from '../lib/i18n';
+import { t, kmh } from '../lib/i18n';
 import { LogoMark, MOTTO } from '../brand/Logo';
 import { Icon } from '../components/icons';
 import { PisteName } from '../components/ui';
@@ -100,7 +100,7 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
           <Small>{t('Top speed', 'Topsnelheid')}</Small>
           <Huge>
             {Math.round(st.maxSpeed * 3.6)}
-            <Unit>km/h</Unit>
+            <Unit>{kmh()}</Unit>
           </Huge>
           {fastestPiste && (
             <Small>
