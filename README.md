@@ -31,6 +31,7 @@
 | **📸 Photo wall** | Snap a photo and it's shared with the crew, pinned on the map where you took it, and shows up in the recap and Wrapped. Photos are shrunk to ~50 kB in the browser and stored in Firestore, so no extra storage setup. |
 | **🎲 Crew games** | Holiday bingo (4×4, most squares tick themselves from tracking), the evening vote (crash / style / MVP of the day), automatic lunch-stop detection, lift buddies (who rode the same chair) and optional airtime from the motion sensor. |
 | **🧓 Speed optional** | Everyone enters a birth year when joining. Over 25, km/h, top speeds, race times and speed rankings are off by default (the Ski screen shows km and vertical instead), and none of their speed data is shared. Anyone can flip it under Me → Show speed. |
+| **🔋 Battery friendly** | Standing still for 5 minutes (breakfast, lunch) puts the GPS in still mode until you move 40 m. In a pocket the app analyses every 2 min, saves only new points, shares your position every 20 s while moving, and stops streaming the crew's data; the 3D map only draws when something changes. `battery.test.ts` runs a full simulated day and enforces the budget. |
 | **🇳🇱 Dutch & English** | Dutch by default, with an English switch under Me. |
 | **📱 Installable** | A PWA that works offline: map tiles are cached for patchy mountain reception and writes sync later. It can also be wrapped as a native iOS/Android app for background GPS. |
 

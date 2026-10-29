@@ -32,7 +32,8 @@ export function Track({ openDay }: { openDay: (date: string) => void }) {
   const [, tick] = useState(0);
   useEffect(() => {
     if (!tracking) return;
-    const id = setInterval(() => tick((n) => n + 1), 1000);
+    // the recording clock; skipped while the app is in the background
+    const id = setInterval(() => document.visibilityState === 'visible' && tick((n) => n + 1), 1000);
     return () => clearInterval(id);
   }, [tracking]);
 

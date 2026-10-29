@@ -70,6 +70,8 @@ export function Mountain3D({
   const dynamic = useRef<THREE.Group | null>(null);
   const replayGroup = useRef<{ group: THREE.Group; badges: Map<string, THREE.Sprite> } | null>(null);
   const toWorld = useRef<((lat: number, lng: number, lift?: number) => THREE.Vector3) | null>(null);
+  // the scene only redraws when asked (saves the battery a 60 fps loop would eat)
+  const redraw = useRef<() => void>(() => {});
   const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading');
 
   useEffect(() => {
@@ -78,7 +80,7 @@ export function Mountain3D({
     loadDem().then((dem) => {
       if (disposed) return;
       if (!dem) return setState('missing');
-      cleanup = build(el.current!, dem, dynamic, toWorld, onReady);
+      cleanup = build(el.current!, dem, dynamic, toWorld, redraw, onReady);
       setState('ready');
     });
     return () => {
@@ -108,6 +110,7 @@ export function Mountain3D({
       s.position.copy(w(m.lat, m.lng, 90));
       g.add(s);
     }
+    redraw.current();
   }, [members, meUid, meetups, state]);
 
   // replay: the day's lines are drawn once, the badges move with replayT
@@ -138,6 +141,7 @@ export function Mountain3D({
       replayGroup.current = null;
     };
   }, [replay, state, meUid]);
+  useEffect(() => redraw.current(), [replay]);
 
   useEffect(() => {
     const r = replayGroup.current;
@@ -150,6 +154,7 @@ export function Mountain3D({
       b.visible = !!at;
       if (at) b.position.copy(w(at.lat, at.lng, 70));
     }
+    redraw.current();
   }, [replayT, replay, state]);
 
   return (
@@ -165,6 +170,7 @@ function build(
   dem: Dem,
   dynamicRef: React.MutableRefObject<THREE.Group | null>,
   toWorldRef: React.MutableRefObject<((lat: number, lng: number, lift?: number) => THREE.Vector3) | null>,
+  redrawRef: React.MutableRefObject<() => void>,
   onReady?: (api: Mountain3DApi) => void
 ) {
   const lat0 = (CROP.s + CROP.n) / 2;
@@ -181,7 +187,8 @@ function build(
 
   // ---- renderer, scene, camera ----
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+  // 1.5× is sharp enough for a stylised model and draws ~45% fewer pixels than 2× on most phones
+  renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   host.appendChild(renderer.domElement);
   renderer.domElement.style.display = 'block';
@@ -468,6 +475,7 @@ function build(
   scene.add(dynamic);
   dynamicRef.current = dynamic;
 
+  let raf = 0; // pending frame; see redraw() below
   // ---- camera & controls ----
   const centre = toWorld(46.869, 12.789);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -479,6 +487,9 @@ function build(
   controls.autoRotate = true;
   controls.autoRotateSpeed = 0.35;
   controls.addEventListener('start', () => (controls.autoRotate = false));
+  controls.addEventListener('change', () => redraw());
+  // a short slow turn to show it's 3D, then it holds still until you touch it
+  const introTurn = setTimeout(() => (controls.autoRotate = false), 12_000);
   const home = () => {
     // far enough to see the whole diorama, block edges and all
     controls.target.set(centre.x, centre.y - 150, centre.z - 200);
@@ -492,6 +503,7 @@ function build(
     controls.autoRotate = false;
     const dir = camera.position.clone().sub(controls.target).normalize();
     anim = { from: controls.target.clone(), to: target, cFrom: camera.position.clone(), cTo: target.clone().add(dir.multiplyScalar(dist)), t0: performance.now() };
+    redraw();
   };
 
   const resize = () => {
@@ -502,13 +514,13 @@ function build(
     renderer.domElement.style.height = '100%';
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    redraw();
   };
-  const ro = new ResizeObserver(resize);
-  ro.observe(host);
-  resize();
 
-  let raf = 0;
+  // Render on demand: a frame when something changed, and keep going only while the camera is
+  // still moving (fly-to, damping after a swipe, the intro turn).
   const loop = (now: number) => {
+    raf = 0;
     if (anim) {
       const k = Math.min(1, (now - anim.t0) / 900);
       const e = 1 - Math.pow(1 - k, 3);
@@ -518,9 +530,21 @@ function build(
     }
     controls.update();
     renderer.render(scene, camera);
-    raf = requestAnimationFrame(loop);
+    // damping eases out for hundreds of frames in steps nobody can see; stop below 30 cm a frame
+    const moved = camera.position.distanceTo(lastCam) + controls.target.distanceTo(lastTarget);
+    lastCam.copy(camera.position);
+    lastTarget.copy(controls.target);
+    if (anim || controls.autoRotate || moved > 0.3) redraw();
   };
-  raf = requestAnimationFrame(loop);
+  const lastCam = new THREE.Vector3();
+  const lastTarget = new THREE.Vector3();
+  function redraw() {
+    if (!raf) raf = requestAnimationFrame(loop);
+  }
+  redrawRef.current = redraw;
+  const ro = new ResizeObserver(resize);
+  ro.observe(host);
+  resize(); // sizes the canvas and draws the first frame
 
   onReady?.({
     focus: (lat, lng) => flyTo(toWorld(lat, lng)),
@@ -531,15 +555,19 @@ function build(
       const delta = to.clone().sub(controls.target);
       controls.target.add(delta);
       camera.position.add(delta);
+      redraw();
     },
     reset: () => {
       anim = null;
       home();
+      redraw();
     }
   });
 
   return () => {
     cancelAnimationFrame(raf);
+    clearTimeout(introTurn);
+    redrawRef.current = () => {};
     ro.disconnect();
     controls.dispose();
     scene.traverse(disposeObject);

@@ -12,12 +12,27 @@ import { bumpFlag, dateKey, speedOn, store, toast } from './store';
 import { analyzeDay, currentActivity } from './tracker/analyze';
 import { Recorder } from './tracker/recorder';
 import { noisyFix, rng, simulateFixes, skier, type SimState } from './tracker/sim';
-import { startFixSource, type FixSource } from './tracker/source';
+import { startFixSource, STILL_DISTANCE, type FixSource, type GpsMode } from './tracker/source';
 import type { DaySummary, RawFix, TrackPoint } from './tracker/types';
 
 const TRACKING_KEY = 'mami.tracking';
 const STOPPED_KEY = 'mami.stoppedOn'; // date the user ended their day by hand
-const ptsKey = (d: string) => `pts:${d}`;
+const ptsKey = (d: string) => `pts:${d}`; // before chunking: one array per day
+
+// ---- battery budget ----
+// The phone spends the day in a pocket, so everything is paced for "hidden" and runs faster
+// only while someone looks at the screen. The numbers are checked by battery.test.ts.
+const ANALYZE_MS = { visible: 15_000, hidden: 120_000 };
+const PERSIST_MS = { visible: 30_000, hidden: 60_000 };
+const UI_MS = 10_000; // how often a hidden app pushes the live position into the UI state
+const SHARE_MIN_MS = 20_000; // live position: at most this often while moving…
+const SHARE_MOVE_M = 40; // …and only after moving this far (or changing activity)
+const SHARE_MAX_MS = 120_000; // heartbeat while standing still
+const STATS_MS = 15 * 60_000;
+const STILL_AFTER_MS = 5 * 60_000; // standing within STILL_RADIUS this long → GPS still mode
+const STILL_RADIUS = 30;
+
+const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
 
 let recorder = new Recorder();
 let source: FixSource | null = null;
@@ -29,6 +44,12 @@ let lastActivity = 0;
 let standbyBuf: TrackPoint[] = [];
 let lastStandbyCheck = 0;
 let lastShared: { lat: number; lng: number; activity: string } | null = null;
+let lastUi = 0;
+let daysDirty = false;
+// GPS still mode: where we stopped, and recent fixes to decide we've stopped
+let gpsMode: GpsMode = 'active';
+let anchor: { lat: number; lng: number; t: number } | null = null;
+let recent: { t: number; lat: number; lng: number }[] = [];
 
 // ---------- boot ----------
 
@@ -38,20 +59,38 @@ export async function boot() {
 
   const days = (await get<Record<string, DaySummary>>('days')) ?? {};
   const todayKey = dateKey();
-  const todayPoints = (await get<TrackPoint[]>(ptsKey(todayKey))) ?? [];
+  const todayPoints = await readPoints(todayKey);
   store.set({ days, todayKey, todayPoints });
 
   let subs: (() => void)[] = [];
+  // Everyone's positions, stats, votes and photos stream in all day. Nobody sees them with the
+  // phone in a pocket, and every update wakes the radio, so only listen while the app is open.
+  // Meetups stay subscribed: they're what pings you.
+  let screenSubs: (() => void)[] = [];
+  const watchScreen = () => {
+    const me = store.get().me;
+    const want = !!me && !isHidden();
+    if (want && !screenSubs.length) {
+      screenSubs = [
+        backend.onLocations((locations) => store.set({ locations })),
+        backend.onStats((stats) => store.set({ stats })),
+        backend.onVotes((votes) => store.set({ votes })),
+        backend.onPhotos((photos) => store.set({ photos }))
+      ];
+    } else if (!want && screenSubs.length) {
+      screenSubs.forEach((u) => u());
+      screenSubs = [];
+    }
+  };
   backend.onAuth((me) => {
     store.set({ me, authChecked: true });
     subs.forEach((u) => u());
     subs = [];
+    screenSubs.forEach((u) => u());
+    screenSubs = [];
     if (!me) return;
-    subs.push(backend.onLocations((locations) => store.set({ locations })));
-    subs.push(backend.onStats((stats) => store.set({ stats })));
     subs.push(backend.onMeetups(onMeetups));
-    subs.push(backend.onVotes((votes) => store.set({ votes })));
-    subs.push(backend.onPhotos((photos) => store.set({ photos })));
+    watchScreen();
     void publishStats();
     // resume tracking after a reload or the OS killing the tab
     if (ls.get(TRACKING_KEY) === '1' && !store.get().tracking) void startTracking();
@@ -60,7 +99,14 @@ export async function boot() {
 
   setInterval(checkSchedule, 30_000);
   document.addEventListener('visibilitychange', () => {
+    watchScreen();
     if (document.visibilityState !== 'visible') return;
+    // catch the screen up on what happened in the pocket
+    const s = store.get();
+    if (s.tracking && s.todayPoints.length) {
+      lastAnalyze = 0;
+      store.set({ live: s.todayPoints[s.todayPoints.length - 1], todayPoints: s.todayPoints });
+    }
     if (store.get().tracking && store.get().settings.keepAwake) void requestWakeLock();
     maybeAutoStart();
   });
@@ -88,6 +134,9 @@ export async function startTracking(opts: { demo?: boolean; standby?: boolean } 
   rollDay();
   recorder = new Recorder();
   standbyBuf = [];
+  gpsMode = 'active';
+  anchor = null;
+  recent = [];
   if (!opts.demo) ls.set(TRACKING_KEY, '1');
   store.set({ tracking: true, demo: !!opts.demo, standby: !!opts.standby && !opts.demo, trackingSince: Date.now(), gpsError: undefined });
   source = opts.demo ? demoSource(onPoint) : await startFixSource(onPoint, (msg) => store.set({ gpsError: msg }));
@@ -139,52 +188,96 @@ export async function stopTracking(reason?: string, opts: { manual?: boolean } =
   if (reason) toast('moon', t('Tracking stopped', 'Meten gestopt'), reason);
 }
 
-function onPoint(fix: Parameters<Recorder['push']>[0]) {
-  rollDay();
-  const p = recorder.push(fix);
-  if (!p) return;
-  const s = store.get();
-  const now = Date.now();
-  if (s.standby) {
-    onStandbyPoint(p, now);
+/** Standing still for a while (breakfast, lunch, a long chat) puts the GPS in still mode. */
+function trackStillness(fix: RawFix) {
+  if (!source || store.get().demo) return;
+  if (gpsMode === 'still') {
+    if (anchor && haversine(anchor.lat, anchor.lng, fix.lat, fix.lng) > STILL_DISTANCE) {
+      gpsMode = 'active';
+      source.setMode('active');
+      // close the stop with a point at the spot, so a lunch counts for its whole length
+      const back = recorder.push({ t: fix.t - 1000, lat: anchor.lat, lng: anchor.lng, alt: null, acc: 10, speed: 0, heading: null });
+      if (back) keepPoint(back);
+      anchor = null;
+      recent = [];
+    }
     return;
   }
+  if (fix.acc > 40) return;
+  recent.push({ t: fix.t, lat: fix.lat, lng: fix.lng });
+  while (recent.length && fix.t - recent[0].t > STILL_AFTER_MS) recent.shift();
+  if (recent.length < 30 || fix.t - recent[0].t < STILL_AFTER_MS - 5000) return;
+  const lat = recent.reduce((a, q) => a + q.lat, 0) / recent.length;
+  const lng = recent.reduce((a, q) => a + q.lng, 0) / recent.length;
+  if (recent.every((q) => haversine(lat, lng, q.lat, q.lng) < STILL_RADIUS)) {
+    gpsMode = 'still';
+    anchor = { lat, lng, t: fix.t };
+    source.setMode('still');
+  }
+}
+
+/** Adds a recorded point to today's track (or to the standby buffer before the first lift). */
+function keepPoint(p: TrackPoint): boolean {
+  const s = store.get();
+  if (s.standby) {
+    onStandbyPoint(p, Date.now());
+    return false;
+  }
+  s.todayPoints.push(p); // mutated in place; a new state object is published below
+  return true;
+}
+
+function onPoint(fix: RawFix) {
+  rollDay();
+  trackStillness(fix);
+  const p = recorder.push(fix);
+  if (!p || !keepPoint(p)) return;
+  const s = store.get();
+  const now = Date.now();
+  const hidden = isHidden();
   const todayPoints = s.todayPoints;
-  todayPoints.push(p); // mutated in place; we publish a new state object below
-  const patch: Partial<typeof s> = { live: p, gpsError: undefined, todayPoints };
+  const patch: Partial<typeof s> = {};
   if (now - lastActivity > 4000) {
-    patch.activity = currentActivity(todayPoints);
+    const activity = currentActivity(todayPoints);
     lastActivity = now;
     // boarding a lift: analyse right away so the lift screen shows the run you just finished
-    if (patch.activity === 'lift' && s.activity !== 'lift') lastAnalyze = 0;
+    if (activity === 'lift' && s.activity !== 'lift') lastAnalyze = 0;
+    if (activity !== s.activity) patch.activity = activity;
   }
-  store.set(patch);
+  // in a pocket nobody watches the speedometer: refresh the UI state now and then only
+  if (!hidden || now - lastUi > UI_MS || patch.activity) {
+    lastUi = now;
+    Object.assign(patch, { live: p, gpsError: undefined, todayPoints });
+  }
+  if (Object.keys(patch).length) store.set(patch);
 
-  if (now - lastAnalyze > (s.demo ? 5000 : 15_000)) {
+  if (now - lastAnalyze > (s.demo ? 5000 : hidden ? ANALYZE_MS.hidden : ANALYZE_MS.visible)) {
     lastAnalyze = now;
     const day = analyzeDay(s.todayKey, todayPoints);
     if (s.demo || s.days[s.todayKey]?.simulated) day.simulated = true;
+    daysDirty = true;
     store.set((st) => ({ days: { ...st.days, [st.todayKey]: day } }));
     checkChallenge(day);
     void checkAchievements();
     void checkBingo();
   }
-  if (now - lastPersist > 20_000) {
+  if (now - lastPersist > (hidden ? PERSIST_MS.hidden : PERSIST_MS.visible)) {
     lastPersist = now;
-    void persist();
+    void persist(false);
   }
-  // Share position when it meaningfully changed (≥25 m or new activity, at most every 10 s) or every
-  // minute regardless — keeps 50 phones at roughly 80k writes a day instead of 200k+.
-  const { me, backend, settings, activity } = store.get();
+  // Share position after moving 40 m or changing activity (at most every 20 s), and every two
+  // minutes regardless: about 1,500 writes a day per phone instead of 4,000+.
+  const { me, backend, settings } = store.get();
+  const activity = patch.activity ?? s.activity;
   const moved = lastShared ? haversine(lastShared.lat, lastShared.lng, p.lat, p.lng) : Infinity;
-  if ((now - lastPublish > 10_000 && (moved > 25 || activity !== lastShared?.activity)) || now - lastPublish > 60_000) {
+  if ((now - lastPublish > SHARE_MIN_MS && (moved > SHARE_MOVE_M || activity !== lastShared?.activity)) || now - lastPublish > SHARE_MAX_MS) {
     lastPublish = now;
     if (me && backend && settings.shareLocation) {
       lastShared = { lat: p.lat, lng: p.lng, activity };
       void backend.publishLocation({ uid: me.uid, name: me.name, color: me.color, lat: p.lat, lng: p.lng, speed: p.v, activity, t: now }).catch(() => {});
     }
   }
-  if (now - lastStatsPublish > 5 * 60_000) void publishStats();
+  if (now - lastStatsPublish > STATS_MS) void publishStats();
 }
 
 function checkChallenge(day: DaySummary) {
@@ -202,7 +295,10 @@ function checkChallenge(day: DaySummary) {
 function onStandbyPoint(p: TrackPoint, now: number) {
   standbyBuf.push(p);
   while (standbyBuf.length && p.t - standbyBuf[0].t > 20 * 60_000) standbyBuf.shift();
-  store.set({ live: p, gpsError: undefined });
+  if (!isHidden() || now - lastUi > UI_MS) {
+    lastUi = now;
+    store.set({ live: p, gpsError: undefined });
+  }
   if (now - lastStandbyCheck < 10_000) return;
   lastStandbyCheck = now;
   const ride = analyzeDay('', standbyBuf).lifts.find((l) => l.liftId !== 'unknown' || l.gain > 80);
@@ -224,10 +320,46 @@ function rollDay() {
   recorder.reset();
 }
 
-async function persist() {
+// Points are stored in chunks of 1,000. Finished chunks never change, so a save only writes
+// the last one instead of the whole day (a full day is ~4 MB).
+const CHUNK = 1000;
+const chunkKey = (d: string, n: number) => `pts:${d}:${n}`;
+const countKey = (d: string) => `ptsn:${d}`;
+const savedFull = new Map<string, number>(); // date → chunks already saved complete
+
+async function writePoints(date: string, pts: TrackPoint[], all = false) {
+  const chunks = Math.ceil(pts.length / CHUNK);
+  const from = all ? 0 : Math.min(savedFull.get(date) ?? 0, chunks);
+  for (let n = from; n < chunks; n++) await set(chunkKey(date, n), pts.slice(n * CHUNK, (n + 1) * CHUNK));
+  savedFull.set(date, Math.floor(pts.length / CHUNK));
+  await set(countKey(date), chunks);
+}
+
+async function readPoints(date: string): Promise<TrackPoint[]> {
+  const n = await get<number>(countKey(date));
+  if (n == null) return (await get<TrackPoint[]>(ptsKey(date))) ?? []; // saved before chunking
+  const out: TrackPoint[] = [];
+  for (let k = 0; k < n; k++) out.push(...((await get<TrackPoint[]>(chunkKey(date, k))) ?? []));
+  savedFull.set(date, Math.floor(out.length / CHUNK));
+  return out;
+}
+
+async function deletePoints(date: string) {
+  const n = (await get<number>(countKey(date))) ?? 0;
+  for (let k = 0; k < n; k++) await del(chunkKey(date, k));
+  await del(countKey(date));
+  await del(ptsKey(date));
+  savedFull.delete(date);
+}
+
+/** Saves today's points; the day summaries only when they changed (or `days` is asked for). */
+async function persist(days = true) {
   const s = store.get();
-  await set(ptsKey(s.todayKey), s.todayPoints);
-  await set('days', s.days);
+  await writePoints(s.todayKey, s.todayPoints);
+  if (days || daysDirty) {
+    daysDirty = false;
+    await set('days', s.days);
+  }
 }
 
 async function finalizeToday() {
@@ -245,7 +377,7 @@ async function finalizeToday() {
 export async function loadPoints(date: string): Promise<TrackPoint[]> {
   const s = store.get();
   if (date === s.todayKey) return s.todayPoints;
-  return (await get<TrackPoint[]>(ptsKey(date))) ?? [];
+  return readPoints(date);
 }
 
 /** Fills a day with a realistic simulated session so every screen can be explored at home. */
@@ -278,7 +410,7 @@ export async function simulateDay() {
     }
   }
   const day = { ...analyzeDay(key, pts), simulated: true };
-  await set(ptsKey(key), pts);
+  await writePoints(key, pts, true);
   // a couple of jumps, so the airtime cards have something to show
   const jumps = Array.from({ length: 1 + Math.floor(r() * 4) }, () => {
     const p = pts[Math.floor(r() * pts.length)];
@@ -300,7 +432,7 @@ export async function simulateDay() {
 export async function clearSimulated() {
   const s = store.get();
   const days = Object.fromEntries(Object.entries(s.days).filter(([, d]) => !d.simulated));
-  for (const k of Object.keys(s.days)) if (!days[k]) await del(ptsKey(k));
+  for (const k of Object.keys(s.days)) if (!days[k]) await deletePoints(k);
   const keep = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => days[k] || k === s.todayKey));
   store.set({ days, unlocked: {}, air: keep(s.air) });
   await set('days', days);
@@ -321,7 +453,7 @@ function demoSource(onFix: (f: RawFix) => void): FixSource {
     // the demo skier catches some air now and then, so the airtime card can be seen working
     if (st.activity === 'ski' && st.speed > 8 && r() < 0.006) onJump(Math.round(280 + r() * 520));
   }, 1000);
-  return { stop: () => clearInterval(id) };
+  return { stop: () => clearInterval(id), setMode() {} };
 }
 
 async function requestWakeLock() {

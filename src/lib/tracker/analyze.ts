@@ -37,16 +37,35 @@ function dist(pts: TrackPoint[], i0: number, i1: number) {
  * Checks every piste, because pistes share starts and finishes and the nearest-piste tag
  * can't tell which one you're on there.
  */
+// Bounding boxes grown by the 40 m race corridor: a point outside one can't be on that piste,
+// which skips almost every projection (the race timer was most of the day analysis' CPU time).
+const RACE_RANGE = 40;
+const boxes = new Map<string, [number, number, number, number]>();
+function raceBox(id: string, path: readonly (readonly number[])[]) {
+  let b = boxes.get(id);
+  if (!b) {
+    const lat = path.map((q) => q[0]);
+    const lng = path.map((q) => q[1]);
+    const dLat = RACE_RANGE / 111_320;
+    const dLng = RACE_RANGE / (111_320 * Math.cos((lat[0] * Math.PI) / 180));
+    b = [Math.min(...lat) - dLat, Math.max(...lat) + dLat, Math.min(...lng) - dLng, Math.max(...lng) + dLng];
+    boxes.set(id, b);
+  }
+  return b;
+}
+
 function raceTimes(pts: TrackPoint[], i0: number, i1: number): Record<string, number> {
   const out: Record<string, number> = {};
   for (const piste of resort.pistes) {
     const len = pisteLength(piste.id);
+    const [s, n, w, e] = raceBox(piste.id, piste.path);
     let started: number | null = null;
     let off = 0;
     for (let i = i0; i <= i1; i++) {
       const p = pts[i];
-      const pr = projectOnPath(p.lat, p.lng, piste.path);
-      if (pr.dist > 40) {
+      const inBox = p.lat >= s && p.lat <= n && p.lng >= w && p.lng <= e;
+      const pr = inBox ? projectOnPath(p.lat, p.lng, piste.path) : null;
+      if (!pr || pr.dist > RACE_RANGE) {
         if (++off > 5) started = null; // left the piste
         continue;
       }
