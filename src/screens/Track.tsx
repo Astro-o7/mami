@@ -494,7 +494,7 @@ function LiftView() {
             <div className="muted small" style={{ margin: '8px 0 2px' }}>{t('Not a full top-to-bottom run, so no race time this time.', 'Geen volledige afdaling van boven naar beneden, dus deze keer geen racetijd.')}</div>
           )}
 
-          <div className="grid3" style={{ marginTop: 10 }}>
+          <div className="grid3 statgrid" style={{ marginTop: 10 }}>
             {fast ? (
               <>
                 <Stat label={t('Top', 'Top')} value={Math.round(run.maxSpeed * 3.6)} unit={kmh()} />

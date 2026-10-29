@@ -103,7 +103,7 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
       )}
 
       {day && !run && (
-        <div className="grid3 mt">
+        <div className="grid3 statgrid mt">
           <Stat label={t('Skied', 'Geskied')} value={fmtKm(day.skiDistance)} unit="km" />
           <Stat label={t('Lifts', 'Liften')} value={fmtKm(day.liftDistance)} unit="km" />
           <Stat label={t('Vertical', 'Hoogtemeters')} value={Math.round(day.vertical).toLocaleString()} unit="m" />
@@ -122,7 +122,7 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
         </div>
       )}
       {run && (
-        <div className="grid3 mt">
+        <div className="grid3 statgrid mt">
           <Stat label={t('Distance', 'Afstand')} value={fmtKm(run.distance)} unit="km" />
           <Stat label={t('Drop', 'Daling')} value={Math.round(run.drop)} unit="m" />
           <Stat label={t('Time', 'Tijd')} value={fmtDuration(run.end - run.start)} />

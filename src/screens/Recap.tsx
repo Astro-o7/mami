@@ -71,7 +71,7 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
               {fmtKm(day.skiDistance)}
               <span style={{ fontSize: 18, color: 'var(--muted)', fontFamily: 'var(--font-ui)', fontWeight: 600 }}> km</span>
             </div>
-            <div className="grid3 mt2">
+            <div className="grid3 statgrid mt2">
               {fast ? (
                 <Stat label={t('Top speed', 'Topsnelheid')} value={Math.round(day.maxSpeed * 3.6)} unit={kmh()} />
               ) : (

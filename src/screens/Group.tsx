@@ -97,7 +97,9 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
     <div className="screen">
       <div className="topbar">
         <div>
-          <div className="eyebrow">{t('Snow happy together', 'Snow happy together')}</div>
+          <div className="muted small" style={{ fontWeight: 500 }}>
+            Snow happy together · {stats.length} {t('in the crew', 'in de crew')}
+          </div>
           <h1>Crew</h1>
         </div>
         <button className="btn sm primary" onClick={() => setForm(true)}>
@@ -295,7 +297,7 @@ function MeetupCard({ m, me, total, onMap, onDelete }: { m: Meetup; me: string; 
         </div>
         <div style={{ textAlign: 'center', flex: 'none' }}>
           <div className="num" style={{ fontSize: 30, fontWeight: 600, lineHeight: 1, color: mins <= 10 ? 'var(--warn)' : 'var(--accent)' }}>
-            {mins <= 0 ? t('Now', 'Nu') : mins >= 12 * 60 ? <Icon name="calendar" size={24} /> : mins >= 60 ? `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}` : mins}
+            {mins <= 0 ? t('Now', 'Nu') : mins >= 12 * 60 ? <Icon name="calendar" size={24} /> : mins >= 60 ? `${Math.floor(mins / 60)}${t('h', 'u')}${String(mins % 60).padStart(2, '0')}` : mins}
           </div>
           {mins > 0 && mins < 60 && <div className="muted small">min</div>}
           {mins >= 12 * 60 && <div className="muted small">{new Date(m.at).toLocaleDateString([], { weekday: 'short' })}</div>}

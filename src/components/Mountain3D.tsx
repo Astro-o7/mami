@@ -194,8 +194,10 @@ function build(
   renderer.domElement.style.display = 'block';
 
   const scene = new THREE.Scene();
-  scene.background = skyTexture();
-  scene.fog = new THREE.Fog(0x0d1b3d, 9000, 22000);
+  // a pale winter sky in the daylight theme, a deep evening one otherwise
+  const day = document.documentElement.dataset.theme === 'light';
+  scene.background = skyTexture(day);
+  scene.fog = new THREE.Fog(day ? 0xdfe9f4 : 0x0d1b3d, 9000, 22000);
   const camera = new THREE.PerspectiveCamera(38, 1, 20, 40000);
   scene.add(new THREE.HemisphereLight(0xdce8ff, 0x23365e, 0.75));
   // low afternoon sun from the west-southwest so ridges and gullies read clearly
@@ -749,15 +751,16 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-function skyTexture() {
+function skyTexture(day: boolean) {
   const c = document.createElement('canvas');
   c.width = 2;
   c.height = 256;
   const ctx = c.getContext('2d')!;
   const g = ctx.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, '#050c1e');
-  g.addColorStop(0.55, '#14295c');
-  g.addColorStop(1, '#3a5fa8');
+  const stops = day ? ['#9cc3ea', '#cfe2f5', '#eef4fa'] : ['#050c1e', '#14295c', '#3a5fa8'];
+  g.addColorStop(0, stops[0]);
+  g.addColorStop(0.55, stops[1]);
+  g.addColorStop(1, stops[2]);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 2, 256);
   const tex = new THREE.CanvasTexture(c);
