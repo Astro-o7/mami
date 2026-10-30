@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { difficultyColor, pisteLines, resort } from '../data/resort';
+import { difficultyColor, difficultyName, pisteLines, resort } from '../data/resort';
 import { iconHtml, POI_ICON, type IconName } from './icons';
 import type { LiveLocation, Meetup } from '../lib/backend/types';
 import { gridHeight, loadDem, toGrid, type Dem } from '../lib/dem';
@@ -104,11 +104,13 @@ export function Mountain3D({
       const me = m.uid === meUid;
       const s = badgeSprite(me ? t('You', 'Jij') : m.name.split(' ')[0], me ? '#7cc4ff' : m.color, me);
       s.position.copy(w(m.lat, m.lng, 70));
+      s.renderOrder = me ? 31 : 30; // people are drawn over everything else
       g.add(s);
     }
     for (const m of meetups) {
       const s = pinSprite(m.kind === 'sos' ? '#f87171' : '#7cc4ff');
       s.position.copy(w(m.lat, m.lng, 90));
+      s.renderOrder = 25;
       g.add(s);
     }
     redraw.current();
@@ -130,6 +132,7 @@ export function Mountain3D({
       group.add(line);
       const me = tr.uid === meUid;
       const b = badgeSprite(me ? t('You', 'Jij') : tr.name.split(' ')[0], me ? '#7cc4ff' : tr.color, me);
+      b.renderOrder = 30;
       b.visible = false;
       badges.set(tr.uid, b);
       group.add(b);
@@ -189,7 +192,9 @@ function build(
   // ---- renderer, scene, camera ----
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   // 1.5× is sharp enough for a stylised model and draws ~45% fewer pixels than 2× on most phones
-  renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio));
+  // full sharpness: the map only draws when something changes, so this costs little battery
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+  spritePx = SPRITE_K * (host.clientHeight || 700) * renderer.getPixelRatio();
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   host.appendChild(renderer.domElement);
   renderer.domElement.style.display = 'block';
@@ -305,6 +310,8 @@ function build(
     return fx + fy <= 1 ? y00 + fx * (y01 - y00) + fy * (y10 - y00) : y11 + (1 - fx) * (y10 - y11) + (1 - fy) * (y01 - y11);
   };
   const statics = new THREE.Group();
+  // things that show their name on a tap (lifts, places, piste numbers)
+  const pickables: { pos: THREE.Vector3; title: string; sub?: string }[] = [];
   scene.add(statics);
   const pistePaths = resort.pistes.flatMap(pisteLines);
   const slopeMat = new Map<string, THREE.Material>();
@@ -334,6 +341,7 @@ function build(
       const label = pisteSprite(p.label ?? String(p.number), difficultyColor[p.difficulty], route);
       label.position.copy(toWorld(mid[0], mid[1], 55));
       statics.add(label);
+      pickables.push({ pos: label.position.clone(), title: `${difficultyName[p.difficulty]} ${p.label ?? p.number}` });
     }
   }
 
@@ -411,10 +419,8 @@ function build(
       station.position.copy(toWorld(end[0], end[1], 11));
       statics.add(station);
     }
-    const top = pts[pts.length - 1];
-    const tag = textSprite(l.name.replace(' lift', ''), '#ffe08a', '#1a1406');
-    tag.position.copy(toWorld(top[0], top[1], 80));
-    statics.add(tag);
+    // names only on a tap, like the 2D map
+    for (const end of [pts[0], pts[pts.length - 1]]) pickables.push({ pos: toWorld(end[0], end[1], 11), title: l.name, sub: l.official });
   }
 
   // ---- huts ----
@@ -433,8 +439,9 @@ function build(
   // ---- place icons: the same black squares with white icons as the 2D map ----
   for (const poi of resort.pois.filter((p) => p.kind !== 'home' && POI_ICON[p.kind] && inCrop(p.pos[0], p.pos[1]))) {
     const s = poiSprite(POI_ICON[poi.kind], () => redraw());
-    s.position.copy(toWorld(poi.pos[0], poi.pos[1], poi.kind === 'hut' ? 32 : 40)); // just above the hut, under the lift labels
+    s.position.copy(toWorld(poi.pos[0], poi.pos[1], poi.kind === 'hut' ? 32 : 40)); // just above the hut
     statics.add(s);
+    pickables.push({ pos: s.position.clone(), title: poi.name });
   }
 
   // ---- our stay ----
@@ -445,10 +452,10 @@ function build(
     const cap = new THREE.Mesh(new THREE.ConeGeometry(34, 22, 4), new THREE.MeshStandardMaterial({ color: 0x7cc4ff, emissive: 0x7cc4ff, emissiveIntensity: 0.25, roughness: 0.7 }));
     cap.position.set(g.x, g.y + 37, g.z);
     cap.rotation.y = Math.PI / 4;
-    const tag = homeSprite(poi.name);
-    tag.position.copy(toWorld(poi.pos[0], poi.pos[1], 95));
-    tag.renderOrder = 12; // our stay stays readable over piste numbers
-    statics.add(house, cap, tag);
+    const icon = poiSprite('home', () => redraw());
+    icon.position.copy(toWorld(poi.pos[0], poi.pos[1], 70));
+    statics.add(house, cap, icon);
+    pickables.push({ pos: icon.position.clone(), title: poi.name });
   }
 
   // ---- forest: instanced pines below the tree line, kept off the pistes ----
@@ -540,12 +547,61 @@ function build(
     }
     controls.update();
     renderer.render(scene, camera);
+    placeTip();
     // damping eases out for hundreds of frames in steps nobody can see; stop below 30 cm a frame
     const moved = camera.position.distanceTo(lastCam) + controls.target.distanceTo(lastTarget);
     lastCam.copy(camera.position);
     lastTarget.copy(controls.target);
     if (anim || controls.autoRotate || moved > 0.3) redraw();
   };
+  // ---- names on a tap: a small label over the nearest station, place or piste sign ----
+  const tip = document.createElement('div');
+  tip.className = 'map3d-tip';
+  tip.hidden = true;
+  host.appendChild(tip);
+  let tipAt: THREE.Vector3 | null = null;
+  const screenOf = (v: THREE.Vector3) => {
+    const p = v.clone().project(camera);
+    return { x: ((p.x + 1) / 2) * host.clientWidth, y: ((1 - p.y) / 2) * host.clientHeight, behind: p.z > 1 };
+  };
+  function placeTip() {
+    if (!tipAt) return;
+    const { x, y, behind } = screenOf(tipAt);
+    tip.hidden = behind;
+    tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, calc(-100% - 18px))`;
+  }
+  let down: { x: number; y: number; t: number } | null = null;
+  const onDown = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY, t: performance.now() });
+  const onUp = (e: PointerEvent) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || performance.now() - down.t > 500) return;
+    const r = host.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    let best: (typeof pickables)[number] | null = null;
+    let bd = 34;
+    for (const p of pickables) {
+      const sp = screenOf(p.pos);
+      const d = Math.hypot(sp.x - x, sp.y - y);
+      if (!sp.behind && d < bd) (bd = d), (best = p);
+    }
+    tipAt = best ? best.pos : null;
+    tip.hidden = !best;
+    if (best) {
+      tip.replaceChildren();
+      const b = document.createElement('b');
+      b.textContent = best.title;
+      tip.append(b);
+      if (best.sub) {
+        const sub = document.createElement('span');
+        sub.textContent = best.sub;
+        tip.append(sub);
+      }
+    }
+    redraw();
+  };
+  renderer.domElement.addEventListener('pointerdown', onDown);
+  renderer.domElement.addEventListener('pointerup', onUp);
+
   const lastCam = new THREE.Vector3();
   const lastTarget = new THREE.Vector3();
   function redraw() {
@@ -577,6 +633,7 @@ function build(
   return () => {
     cancelAnimationFrame(raf);
     clearTimeout(introTurn);
+    tip.remove();
     redrawRef.current = () => {};
     ro.disconnect();
     controls.dispose();
@@ -591,15 +648,29 @@ function build(
 // ---------- sprites ----------
 
 /** Labels keep the same size on screen at any zoom (sizeAttenuation off); width is a fraction of the view. */
+// A sprite with sizeAttenuation off spans scale × SPRITE_K × the canvas height on screen
+// (SPRITE_K = 1 / (2·tan(fov/2)) for the 38° camera). Label canvases are drawn at exactly that
+// many device pixels and sampled without mipmaps, so text stays crisp instead of smeared.
+const SPRITE_K = 1 / (2 * Math.tan((38 * Math.PI) / 360));
+let spritePx = SPRITE_K * 700 * 2;
+
+function crisp(tex: THREE.CanvasTexture) {
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  return tex;
+}
+
 function canvasSprite(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, screenWidth: number) {
   const c = document.createElement('canvas');
-  c.width = w * 2;
-  c.height = h * 2;
+  const k = Math.max(0.5, (screenWidth * spritePx) / w);
+  c.width = Math.round(w * k);
+  c.height = Math.round(h * k);
   const ctx = c.getContext('2d')!;
-  ctx.scale(2, 2);
+  ctx.scale(c.width / w, c.height / h);
   draw(ctx);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = crisp(new THREE.CanvasTexture(c));
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
   s.scale.set(screenWidth, (screenWidth * h) / w, 1);
   s.renderOrder = 10;
@@ -641,16 +712,16 @@ function pisteSprite(label: string, color: string, diamond = false) {
 /** A black rounded square with a white icon, drawn from the same SVG paths as the 2D pins. */
 function poiSprite(icon: IconName, onLoad: () => void) {
   const c = document.createElement('canvas');
-  c.width = c.height = 64;
+  c.width = c.height = Math.max(32, Math.round(0.017 * spritePx));
   const ctx = c.getContext('2d')!;
+  ctx.scale(c.width / 64, c.height / 64);
   ctx.fillStyle = '#0b1324';
   roundRect(ctx, 4, 4, 56, 56, 14);
   ctx.fill();
   ctx.lineWidth = 4;
   ctx.strokeStyle = '#fff';
   ctx.stroke();
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = crisp(new THREE.CanvasTexture(c));
   const img = new Image();
   img.onload = () => {
     ctx.drawImage(img, 14, 14, 36, 36);
@@ -662,35 +733,6 @@ function poiSprite(icon: IconName, onLoad: () => void) {
   s.scale.set(0.017, 0.017, 1);
   s.renderOrder = 9;
   return s;
-}
-
-function homeSprite(text: string) {
-  const w = Math.max(120, text.length * 12 + 46);
-  return canvasSprite(w, 38, (ctx) => {
-    ctx.fillStyle = '#7cc4ff';
-    roundRect(ctx, 2, 2, w - 4, 34, 17);
-    ctx.fill();
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    // little house
-    ctx.strokeStyle = '#06162f';
-    ctx.lineWidth = 2.4;
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(12, 20);
-    ctx.lineTo(21, 12);
-    ctx.lineTo(30, 20);
-    ctx.moveTo(15, 18);
-    ctx.lineTo(15, 27);
-    ctx.lineTo(27, 27);
-    ctx.lineTo(27, 18);
-    ctx.stroke();
-    ctx.fillStyle = '#06162f';
-    ctx.font = '800 16px "Inter Tight", system-ui, sans-serif';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, 37, 20);
-  }, (w / 38) * 0.013);
 }
 
 /** Groomed-snow texture for a slope: the piste colour with corduroy lines and bright edges. Dashed for the ski route. */
@@ -717,20 +759,6 @@ function slopeTexture(color: string, dashed: boolean) {
   tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 4;
   return tex;
-}
-
-function textSprite(text: string, bg: string, fg: string) {
-  const w = Math.max(80, text.length * 13 + 24);
-  return canvasSprite(w, 34, (ctx) => {
-    ctx.fillStyle = bg;
-    roundRect(ctx, 2, 2, w - 4, 30, 8);
-    ctx.fill();
-    ctx.fillStyle = fg;
-    ctx.font = '700 17px "Inter Tight", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, w / 2, 18);
-  }, (w / 34) * 0.012);
 }
 
 function badgeSprite(name: string, color: string, me: boolean) {
