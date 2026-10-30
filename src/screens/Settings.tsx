@@ -1,0 +1,249 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { t } from '../lib/i18n';
+import { Avatar, Page, Switch } from '../components/ui';
+import { Icon, type IconName } from '../components/icons';
+import { EditProfile } from '../components/EditProfile';
+import { LogoMark, MOTTO, Wordmark } from '../brand/Logo';
+import { resort } from '../data/resort';
+import { requestMotion } from '../lib/airtime';
+import { clearSimulated, publishStats, simulateDay, stopTracking, syncAirtime } from '../lib/services';
+import { SPEED_AGE, speedOn, store, toast, useStore, type Settings as SettingsT } from '../lib/store';
+
+type GroupId = 'look' | 'profile' | 'day' | 'speed' | 'privacy' | 'alerts' | 'try' | 'about';
+const GROUPS: { id: GroupId; icon: IconName; label: [string, string] }[] = [
+  { id: 'look', icon: 'sun', label: ['Display', 'Weergave'] },
+  { id: 'profile', icon: 'user', label: ['Profile', 'Profiel'] },
+  { id: 'day', icon: 'ski', label: ['Ski day', 'Skidag'] },
+  { id: 'speed', icon: 'gauge', label: ['Speed', 'Snelheid'] },
+  { id: 'privacy', icon: 'locate', label: ['Privacy', 'Privacy'] },
+  { id: 'alerts', icon: 'bell', label: ['Alerts', 'Meldingen'] },
+  { id: 'try', icon: 'play', label: ['Try out', 'Uitproberen'] },
+  { id: 'about', icon: 'heart', label: ['About', 'Over'] }
+];
+
+/**
+ * All settings on one page, grouped, with a contents rail on the left: tap a group to jump
+ * there, and the rail follows along as you scroll.
+ */
+export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d: string) => void }) {
+  const me = useStore((s) => s.me)!;
+  const backend = useStore((s) => s.backend)!;
+  const settings = useStore((s) => s.settings);
+  const days = useStore((s) => s.days);
+  const fast = useStore(speedOn);
+  const set = (p: Partial<SettingsT>) => store.set({ settings: { ...settings, ...p } });
+  const [active, setActive] = useState<GroupId>('look');
+  const [edit, setEdit] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+  const jumping = useRef(false);
+
+  // the rail follows the group at the top of the screen
+  useEffect(() => {
+    const root = body.current?.closest('.page') ?? null;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (jumping.current) return;
+        const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (top) setActive(top.target.id.replace('set-', '') as GroupId);
+      },
+      { root, rootMargin: '-90px 0px -55% 0px' }
+    );
+    body.current?.querySelectorAll('section').forEach((s) => io.observe(s));
+    return () => io.disconnect();
+  }, []);
+
+  const jump = (id: GroupId) => {
+    setActive(id);
+    jumping.current = true;
+    document.getElementById(`set-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => (jumping.current = false), 700);
+  };
+
+  return (
+    <Page title={t('Settings', 'Instellingen')} onBack={onBack}>
+      <div className="settings">
+        <nav className="settings-nav" aria-label={t('Settings groups', 'Groepen instellingen')}>
+          {GROUPS.map((g) => (
+            <button key={g.id} className={active === g.id ? 'on' : ''} onClick={() => jump(g.id)} aria-current={active === g.id ? 'true' : undefined}>
+              <Icon name={g.icon} size={20} />
+              <span>{t(...g.label)}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="settings-body" ref={body}>
+          <Group id="look" title={t('Display', 'Weergave')}>
+            <div className="sub" style={{ marginBottom: 10 }}>
+              {t('Light reads best in sun and snow glare. Auto is light 08:00–17:00 and dark in the evening.', 'Licht leest het best in zon en sneeuw. Auto is licht van 08:00 tot 17:00 en donker ’s avonds.')}
+            </div>
+            <div className="theme-pick">
+              {(
+                [
+                  ['auto', 'Auto'],
+                  ['light', t('Light', 'Licht')],
+                  ['dark', t('Dark', 'Donker')]
+                ] as const
+              ).map(([id, label]) => (
+                <button key={id} className={settings.theme === id ? 'on' : ''} onClick={() => set({ theme: id })} aria-pressed={settings.theme === id}>
+                  <span className={`theme-swatch ${id}`} aria-hidden="true">
+                    <i />
+                    <i />
+                  </span>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="sub" style={{ margin: '16px 0 8px' }}>
+              {t('Language', 'Taal')}
+            </div>
+            <div className="seg">
+              <button className={settings.lang === 'nl' ? 'on' : ''} onClick={() => set({ lang: 'nl' })}>
+                Nederlands
+              </button>
+              <button className={settings.lang === 'en' ? 'on' : ''} onClick={() => set({ lang: 'en' })}>
+                English
+              </button>
+            </div>
+          </Group>
+
+          <Group id="profile" title={t('Profile', 'Profiel')}>
+            <button className="row" style={{ width: '100%', textAlign: 'left' }} onClick={() => setEdit(true)}>
+              <Avatar name={me.name} color={me.color} />
+              <div className="grow">
+                <div className="title">{me.name}</div>
+                <div className="sub">{me.birthYear ? `${t('Born', 'Geboren')} ${me.birthYear}` : t('Add your birth year', 'Voeg je geboortejaar toe')}</div>
+              </div>
+              <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
+            </button>
+          </Group>
+
+          <Group id="day" title={t('Ski day', 'Skidag')}>
+            <Row title={t('Start on my first lift', 'Start bij mijn eerste lift')} sub={t('Recording starts by itself when you ride your first lift', 'Opnemen start vanzelf zodra je in je eerste lift stapt')}>
+              <Switch checked={settings.autoTrack} onChange={(v) => set({ autoTrack: v })} />
+            </Row>
+            <Row title={t('Stop at', 'Stoppen om')} sub={t('Our hotel is on the mountain', 'Ons hotel ligt op de berg')}>
+              <input className="input" type="time" value={settings.autoStop} onChange={(e) => set({ autoStop: e.target.value })} style={{ width: 118, height: 40, padding: '0 8px' }} aria-label={t('Stop at', 'Stoppen om')} />
+            </Row>
+            <Row title={t('Keep screen awake', 'Scherm aan houden')} sub={t('Only for the browser version; costs battery', 'Alleen voor de browserversie; kost batterij')}>
+              <Switch checked={settings.keepAwake} onChange={(v) => set({ keepAwake: v })} />
+            </Row>
+          </Group>
+
+          <Group id="speed" title={t('Speed', 'Snelheid')}>
+            <Row title={t('Show speed', 'Snelheid tonen')} sub={t(`km/h, top speeds, race times and rankings. Off by default over ${SPEED_AGE}`, `km/u, topsnelheden, racetijden en ranglijsten. Standaard uit boven de ${SPEED_AGE}`)}>
+              <Switch
+                checked={fast}
+                onChange={(v) => {
+                  set({ showSpeed: v });
+                  void publishStats();
+                }}
+              />
+            </Row>
+            <Row title={t('Airtime', 'Airtime')} sub={t('Jumps from the motion sensor, just for fun', 'Sprongen via de bewegingssensor, voor de lol')}>
+              <Switch
+                checked={settings.airtime}
+                onChange={async (v) => {
+                  if (v && !(await requestMotion())) return toast('alert', t('Motion sensor blocked', 'Bewegingssensor geblokkeerd'), t('Allow motion access in your phone settings.', 'Sta bewegingstoegang toe in je telefooninstellingen.'));
+                  set({ airtime: v });
+                  syncAirtime();
+                }}
+              />
+            </Row>
+          </Group>
+
+          <Group id="privacy" title={t('Privacy', 'Privacy')}>
+            <Row title={t('Share my location', 'Deel mijn locatie')} sub={t('The crew sees you on the live map', 'De crew ziet je op de live kaart')}>
+              <Switch
+                checked={settings.shareLocation}
+                onChange={(v) => {
+                  set({ shareLocation: v });
+                  if (!v) void backend.publishLocation(null);
+                }}
+              />
+            </Row>
+          </Group>
+
+          <Group id="alerts" title={t('Alerts', 'Meldingen')}>
+            <Row title={t('Meetups and SOS', 'Afspraken en SOS')} sub={t('A ping when someone calls a meetup', 'Een melding bij een nieuwe afspraak')}>
+              <Switch
+                checked={settings.notifications}
+                onChange={async (v) => {
+                  if (v && !(await backend.enablePush())) return toast('bell', t('Notifications blocked', 'Meldingen geblokkeerd'), t('Allow them in your browser or phone settings.', 'Sta ze toe in je browser- of telefooninstellingen.'));
+                  set({ notifications: v });
+                }}
+              />
+            </Row>
+          </Group>
+
+          <Group id="try" title={t('Try out', 'Uitproberen')}>
+            <div className="sub" style={{ marginBottom: 10 }}>
+              {t('Not on the mountain yet? Make a realistic ski day to explore the app.', 'Nog niet op de berg? Maak een realistische skidag om de app te verkennen.')}
+            </div>
+            <button
+              className="btn block"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                const d = await simulateDay();
+                setBusy(false);
+                openDay(d);
+              }}
+            >
+              {busy ? t('Generating…', 'Bezig…') : t('Simulate a ski day', 'Simuleer een skidag')}
+            </button>
+            {Object.values(days).some((d) => d.simulated) && (
+              <button className="btn sm ghost block mt" onClick={() => clearSimulated()}>
+                {t('Remove simulated days', 'Gesimuleerde dagen verwijderen')}
+              </button>
+            )}
+          </Group>
+
+          <Group id="about" title={t('About', 'Over')}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14 }}>
+              <LogoMark size={30} />
+              <Wordmark size={24} />
+            </div>
+            <div className="sub" style={{ marginTop: 8 }}>
+              {MOTTO} · {resort.name}
+              <br />
+              {backend.mode === 'demo' ? t('Demo mode: data stays on this device', 'Demomodus: data blijft op dit toestel') : t('Connected to the group', 'Verbonden met de groep')}
+            </div>
+            <button
+              className="btn quiet block"
+              style={{ marginTop: 14, color: 'var(--bad)' }}
+              onClick={async () => {
+                await stopTracking();
+                await backend.signOut();
+              }}
+            >
+              {t('Sign out', 'Uitloggen')}
+            </button>
+          </Group>
+        </div>
+      </div>
+      {edit && <EditProfile onClose={() => setEdit(false)} />}
+    </Page>
+  );
+}
+
+function Group({ id, title, children }: { id: GroupId; title: string; children: ReactNode }) {
+  return (
+    <section id={`set-${id}`}>
+      <h2>{title}</h2>
+      <div className="card">{children}</div>
+    </section>
+  );
+}
+
+function Row({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) {
+  return (
+    <div className="row">
+      <div className="grow">
+        <div className="title">{title}</div>
+        {sub && <div className="sub">{sub}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}
