@@ -8,6 +8,9 @@ import type { KickerSize, ParkJump } from '../lib/backend/types';
 
 const ParkScene = lazy(() => import('../components/ParkScene').then((m) => ({ default: m.ParkScene })));
 
+/** When you compare one person's jumps, each jump gets its own colour. */
+const JUMP_COLORS = ['#2F7DF6', '#E5484D', '#F5A524', '#12A594', '#8E4EC6', '#E54666', '#0090FF', '#46A758'];
+
 const num = (v: number, d: number) => v.toLocaleString(locale(), { minimumFractionDigits: d, maximumFractionDigits: d });
 
 /**
@@ -24,6 +27,7 @@ export function Park({ onBack }: { onBack: () => void }) {
   const [on, setOn] = useState(false);
   const [inAir, setInAir] = useState(false);
   const [pocket, setPocket] = useState(false);
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
   const stop = useRef<(() => void) | null>(null);
   const kickerRef = useRef(kicker);
   kickerRef.current = kicker;
@@ -34,15 +38,36 @@ export function Park({ onBack }: { onBack: () => void }) {
     keepGpsActive(false);
   }, []);
 
+  const onKicker = useMemo(() => jumps.filter((j) => j.kicker === kicker), [jumps, kicker]);
+  // everyone who jumped on this kicker today, me first
+  const people = useMemo(() => {
+    const m = new Map<string, { uid: string; name: string; color: string; n: number }>();
+    for (const j of onKicker) {
+      const p = m.get(j.by) ?? { uid: j.by, name: j.by === me.uid ? t('You', 'Jij') : j.byName.split(' ')[0], color: j.color, n: 0 };
+      p.n++;
+      m.set(j.by, p);
+    }
+    return [...m.values()].sort((a, b) => (a.uid === me.uid ? -1 : b.uid === me.uid ? 1 : a.name.localeCompare(b.name)));
+  }, [onKicker, me.uid]);
   const shown = useMemo(
     () =>
-      jumps
-        .filter((j) => j.kicker === kicker)
+      onKicker
+        .filter((j) => !hidden.has(j.by))
         .map((j) => ({ ...j, f: flight(KICKERS[j.kicker], j.airMs) }))
         .sort((a, b) => b.t - a.t),
-    [jumps, kicker]
+    [onKicker, hidden]
   );
-  const scene = useMemo(() => shown.map((j) => ({ id: j.id, color: j.color, flight: j.f })), [shown]);
+  const solo = new Set(shown.map((j) => j.by)).size === 1;
+  const colorOf = (j: (typeof shown)[number], i: number) => (solo ? JUMP_COLORS[(shown.length - 1 - i) % JUMP_COLORS.length] : j.color);
+  const scene = useMemo(() => shown.map((j, i) => ({ id: j.id, color: colorOf(j, i), flight: j.f })), [shown, solo]);
+  const toggle = (uid: string) =>
+    setHidden((h) => {
+      const n = new Set(h);
+      if (n.has(uid)) n.delete(uid);
+      else n.add(uid);
+      return n;
+    });
+  const only = (uid: string) => setHidden(new Set(people.filter((p) => p.uid !== uid).map((p) => p.uid)));
 
   // a new jump of mine: show it straight away
   const mineCount = jumps.filter((j) => j.by === me.uid).length;
@@ -100,11 +125,32 @@ export function Park({ onBack }: { onBack: () => void }) {
           </div>
         </div>
 
+        {people.length > 1 && (
+          <div className="chips park-people">
+            <button className={`chip ${hidden.size === 0 ? 'on' : ''}`} onClick={() => setHidden(new Set())}>
+              {t('Everyone', 'Iedereen')}
+            </button>
+            {people.some((p) => p.uid === me.uid) && (
+              <button className={`chip ${solo && !hidden.has(me.uid) ? 'on' : ''}`} onClick={() => only(me.uid)}>
+                {t('Just me', 'Alleen ik')}
+              </button>
+            )}
+            {people.map((p) => (
+              <button key={p.uid} className={`crew-chip ${hidden.has(p.uid) ? 'off' : 'on'}`} onClick={() => toggle(p.uid)} aria-pressed={!hidden.has(p.uid)}>
+                <Avatar name={p.name} color={p.color} />
+                <span>
+                  <b>{p.name}</b> <span className="muted">{p.n}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="park-stage">
           <Suspense fallback={<div className="park-scene" />}>
             <ParkScene kicker={KICKERS[kicker]} jumps={scene} selected={selected} play={play} />
           </Suspense>
-          {!shown.length && <div className="park-empty muted small">{t('No jumps on this kicker today yet.', 'Nog geen sprongen op deze schans vandaag.')}</div>}
+          {!shown.length && <div className="park-empty muted small">{onKicker.length ? t('Everyone is switched off.', 'Iedereen staat uit.') : t('No jumps on this kicker today yet.', 'Nog geen sprongen op deze schans vandaag.')}</div>}
         </div>
 
         <div className="card park-tracker">
@@ -150,11 +196,11 @@ export function Park({ onBack }: { onBack: () => void }) {
         )}
 
         <div className="park-list">
-          {shown.map((j) => (
+          {shown.map((j, i) => (
             <button key={j.id} className={`list-item ${selected === j.id ? 'on' : ''}`} onClick={() => (setSelected(j.id), setPlay((p) => p + 1))}>
-              <Avatar name={j.byName} color={j.color} />
+              {solo ? <span className="park-swatch" style={{ background: colorOf(j, i) }} aria-hidden="true" /> : <Avatar name={j.byName} color={j.color} />}
               <span style={{ flex: 1, minWidth: 0 }}>
-                <b style={{ display: 'block' }}>{j.by === me.uid ? t('You', 'Jij') : j.byName}</b>
+                <b style={{ display: 'block' }}>{solo ? `${t('Jump', 'Sprong')} ${shown.length - i}` : j.by === me.uid ? t('You', 'Jij') : j.byName}</b>
                 <span className="muted small num">
                   {num(j.airMs / 1000, 2)} s · {new Date(j.t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}
                   {spin(j.deg) ? ` · ${spin(j.deg)}°` : ''}
