@@ -460,7 +460,9 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .theme-swatch.auto i:first-child { background: #f3f5f8; }
 .theme-swatch.auto i:last-child { background: #0b1324; }
 /* crew sheet on the map: folded row of faces, pulled up into a list */
-.crew-sheet { padding: 6px 0 12px; }
+.crew-sheet { padding: 6px 0 12px; overflow: hidden; }
+.crew-sheet .scroll { min-height: 0; flex: 1 1 auto; }
+.crew-sheet .sheet-head, .crew-sheet:not(.open) { touch-action: pan-x; user-select: none; -webkit-user-select: none; }
 .crew-sheet.open { max-height: 72%; }
 .sheet-head { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; padding: 2px 16px 10px; text-align: left; }
 .sheet-head .grab { margin: 2px auto 6px; }

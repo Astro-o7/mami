@@ -169,6 +169,93 @@ export function MapScreen() {
   );
 }
 
+/**
+ * Drag the sheet up and down with your finger; it follows along and settles open or folded
+ * depending on where you let go and how fast you flicked. A plain tap still toggles.
+ */
+function useSheetDrag(open: boolean, setOpen: (o: boolean) => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  const folded = useRef(150);
+  const g = useRef<{ id: number; y0: number; h0: number; moved: boolean; y: number; t: number; v: number } | null>(null);
+  const dragged = useRef(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (el && !open && !el.style.height) folded.current = el.offsetHeight;
+  });
+
+  const maxH = () => (ref.current?.parentElement?.clientHeight ?? 700) * 0.72;
+  const settle = (el: HTMLDivElement, toOpen: boolean) => {
+    // the open sheet is only as tall as the list, so measure where it will rest
+    const from = el.style.height;
+    el.style.height = '';
+    const openH = el.offsetHeight;
+    el.style.height = from;
+    void el.offsetHeight;
+    el.style.transition = 'height 0.26s cubic-bezier(0.2, 0.9, 0.3, 1)';
+    el.style.height = `${toOpen ? openH : folded.current}px`;
+    const done = () => {
+      el.removeEventListener('transitionend', done);
+      el.style.transition = '';
+      el.style.height = '';
+      setOpen(toOpen);
+    };
+    el.addEventListener('transitionend', done);
+    setTimeout(done, 320);
+  };
+
+  const handlers = {
+    onPointerDown: (e: React.PointerEvent) => {
+      const el = ref.current;
+      if (!el || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      // folded, the whole sheet is a handle; open, only the header is (the list scrolls)
+      if (open && !(e.target as HTMLElement).closest('.sheet-head')) return;
+      g.current = { id: e.pointerId, y0: e.clientY, h0: el.offsetHeight, moved: false, y: e.clientY, t: e.timeStamp, v: 0 };
+      dragged.current = false;
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const d = g.current;
+      const el = ref.current;
+      if (!d || !el || d.id !== e.pointerId) return;
+      const dy = d.y0 - e.clientY;
+      if (!d.moved) {
+        if (Math.abs(dy) < 8) return;
+        d.moved = dragged.current = true;
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        el.style.transition = 'none';
+        if (!open) setOpen(true); // show the list while it grows
+      }
+      el.style.height = `${Math.max(folded.current * 0.8, Math.min(maxH(), d.h0 + dy))}px`;
+      const dt = e.timeStamp - d.t;
+      if (dt > 0) d.v = 0.7 * ((d.y - e.clientY) / dt) + 0.3 * d.v;
+      d.y = e.clientY;
+      d.t = e.timeStamp;
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      const d = g.current;
+      const el = ref.current;
+      g.current = null;
+      if (!d?.moved || !el) return;
+      const h = el.offsetHeight;
+      const toOpen = Math.abs(d.v) > 0.4 ? d.v > 0 : h > (folded.current + maxH()) / 2;
+      settle(el, toOpen);
+      e.preventDefault();
+    },
+    onPointerCancel: (e: React.PointerEvent) => handlers.onPointerUp(e)
+  };
+
+  // a drag ends with a click on whatever was under the finger; that's not a tap
+  const swallowClick = (e: React.MouseEvent) => {
+    if (dragged.current) {
+      dragged.current = false;
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  };
+
+  return { ref, handlers, swallowClick };
+}
+
 type Friend = LiveLocation & { dist: number | null };
 const STALE = 10 * 60_000;
 
@@ -179,6 +266,7 @@ const STALE = 10 * 60_000;
 function CrewSheet({ friends, visible, onFocus }: { friends: Friend[]; visible: string; onFocus: (lat: number, lng: number) => void }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
+  const drag = useSheetDrag(open, setOpen);
   const fast = useStore(speedOn);
   const rows = useMemo(() => friends.map((f) => ({ ...f, place: describePlace(f.lat, f.lng, f.activity) })), [friends]);
   const shown = rows.filter((f) => f.name.toLowerCase().includes(q.trim().toLowerCase()));
@@ -189,7 +277,7 @@ function CrewSheet({ friends, visible, onFocus }: { friends: Friend[]; visible: 
   };
 
   return (
-    <div className={`sheet crew-sheet ${open ? 'open' : ''}`}>
+    <div className={`sheet crew-sheet ${open ? 'open' : ''}`} ref={drag.ref} {...drag.handlers} onClickCapture={drag.swallowClick}>
       <button className="sheet-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         <span className="grab" aria-hidden="true" />
         <span className="between" style={{ width: '100%' }}>
