@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { t, kmh } from '../lib/i18n';
+import { t, kmh, locale } from '../lib/i18n';
 import { MeetupForm } from '../components/MeetupForm';
 import { Icon, type IconName } from '../components/icons';
 import { Avatar, EmptyState, Rank, Section } from '../components/ui';
 import { difficultyColor, difficultyName, resort } from '../data/resort';
-import type { Meetup, MemberStats } from '../lib/backend/types';
+import type { Meetup, MemberStats, Rsvp } from '../lib/backend/types';
 import { fmtKm, fmtRace, fmtTime } from '../lib/geo';
 import { rsvp } from '../lib/services';
 import { ls } from '../lib/safeStorage';
@@ -123,6 +123,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
 
       {tab === 'together' && (
         <>
+          <OnMountain onMap={onShowMap} />
           <Section title={t('Meetups', 'Afspraken')}>
             {upcoming.length === 0 && (
               <div className="card">
@@ -130,7 +131,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
               </div>
             )}
             {upcoming.map((m) => (
-              <MeetupCard key={m.id} m={m} me={me.uid} total={stats.length} onMap={onShowMap} onDelete={m.by === me.uid ? () => backend.deleteMeetup(m.id) : undefined} />
+              <MeetupCard key={m.id} m={m} me={me.uid} people={stats} onMap={onShowMap} onDelete={m.by === me.uid ? () => backend.deleteMeetup(m.id) : undefined} />
             ))}
           </Section>
 
@@ -277,53 +278,86 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
   );
 }
 
-function MeetupCard({ m, me, total, onMap, onDelete }: { m: Meetup; me: string; total: number; onMap: () => void; onDelete?: () => void }) {
+/** Faces overlapping in a row, with "+N" for the rest. */
+function Faces({ people, max = 6 }: { people: { uid: string; name: string; color: string }[]; max?: number }) {
+  return (
+    <span className="faces">
+      {people.slice(0, max).map((p) => (
+        <Avatar key={p.uid} name={p.name} color={p.color} />
+      ))}
+      {people.length > max && <span className="avatar more">+{people.length - max}</span>}
+    </span>
+  );
+}
+
+/** Who's out there right now, at a glance; tap for the map. */
+function OnMountain({ onMap }: { onMap: () => void }) {
+  const me = useStore((s) => s.me)!;
+  const locations = useStore((s) => s.locations);
+  const here = locations.filter((l) => l.uid !== me.uid && Date.now() - l.t < 30 * 60_000);
+  if (!here.length) return null;
+  const n = (a: string) => here.filter((l) => l.activity === a).length;
+  return (
+    <button className="card list-item" style={{ marginTop: 4, padding: '14px 16px' }} onClick={onMap}>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <b style={{ display: 'block', fontSize: 16 }}>
+          {here.length} {t('on the mountain', 'op de berg')}
+        </b>
+        <span className="muted small">
+          {n('ski')} {t('skiing', 'skiën')} · {n('lift')} {t('on a lift', 'in de lift')} · {n('idle')} {t('on a break', 'pauze')}
+        </span>
+      </span>
+      <Faces people={here} max={4} />
+      <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
+    </button>
+  );
+}
+
+function MeetupCard({ m, me, people, onMap, onDelete }: { m: Meetup; me: string; people: MemberStats[]; onMap: () => void; onDelete?: () => void }) {
   const mins = Math.round((m.at - Date.now()) / 60_000);
-  const time = new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  const when = new Date(m.at).toDateString() === new Date().toDateString() ? time : `${new Date(m.at).toLocaleDateString([], { weekday: 'short' })} ${time}`;
-  const yes = Object.values(m.rsvp).filter((r) => r === 'yes').length;
-  const late = Object.values(m.rsvp).filter((r) => r === 'late').length;
+  const time = fmtTime(m.at);
+  const today = new Date(m.at).toDateString() === new Date().toDateString();
+  const when = today ? time : `${new Date(m.at).toLocaleDateString(locale(), { weekday: 'short' })} ${time}`;
+  const who = (r: Rsvp) => Object.entries(m.rsvp).filter(([, v]) => v === r).map(([uid]) => people.find((p) => p.uid === uid) ?? { uid, name: uid === me ? t('You', 'Jij') : '?', color: '#94a3b8' });
+  const coming = who('yes');
+  const late = who('late').length;
   const mine = m.rsvp[me];
   const sos = m.kind === 'sos';
+  const countdown = mins <= 0 ? t('Now', 'Nu') : !today ? when : mins >= 60 ? t(`in ${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}`, `over ${Math.floor(mins / 60)}u${String(mins % 60).padStart(2, '0')}`) : t(`in ${mins} min`, `over ${mins} min`);
   return (
-    <div className="card" style={sos ? { borderColor: 'rgba(248,113,113,.45)' } : undefined}>
+    <div className="card meetup" style={sos ? { borderColor: 'var(--bad)' } : undefined}>
       <div className="between">
-        <div style={{ minWidth: 0 }}>
-          <div className="eyebrow" style={sos ? { color: 'var(--bad)' } : undefined}>{sos ? t('Help needed', 'Hulp nodig') : `${t('Meetup', 'Afspraak')} · ${t('by', 'door')} ${m.by === me ? t('you', 'jou') : m.byName}`}</div>
-          <div style={{ fontSize: 17, fontWeight: 700, marginTop: 4 }}>{sos ? `${m.byName} needs help` : m.title}</div>
-          <div className="muted">
-            {m.place} · {when}
-          </div>
-        </div>
-        <div style={{ textAlign: 'center', flex: 'none' }}>
-          <div className="num" style={{ fontSize: 30, fontWeight: 600, lineHeight: 1, color: mins <= 10 ? 'var(--warn)' : 'var(--accent)' }}>
-            {mins <= 0 ? t('Now', 'Nu') : mins >= 12 * 60 ? <Icon name="calendar" size={24} /> : mins >= 60 ? `${Math.floor(mins / 60)}${t('h', 'u')}${String(mins % 60).padStart(2, '0')}` : mins}
-          </div>
-          {mins > 0 && mins < 60 && <div className="muted small">min</div>}
-          {mins >= 12 * 60 && <div className="muted small">{new Date(m.at).toLocaleDateString([], { weekday: 'short' })}</div>}
-        </div>
+        <span className={`pill ${sos ? 'bad' : mins <= 10 ? 'warn' : ''}`}>
+          <Icon name={sos ? 'alert' : 'clock'} size={14} /> {sos ? t('Help needed', 'Hulp nodig') : countdown}
+        </span>
+        <span className="muted small">{m.by === me ? t('by you', 'door jou') : `${t('by', 'door')} ${m.byName}`}</span>
+      </div>
+      <div style={{ fontSize: 18, fontWeight: 700, marginTop: 10 }}>{sos ? t(`${m.byName} needs help`, `${m.byName} heeft hulp nodig`) : m.title}</div>
+      <div className="muted">
+        {m.place} · {when}
       </div>
       {m.note && <div style={{ marginTop: 8 }}>{m.note}</div>}
       {!sos && (
         <>
-          <div className="bar mt">
-            <i style={{ width: `${total ? (yes / total) * 100 : 0}%` }} />
+          <div className="flex" style={{ gap: 10, marginTop: 12 }}>
+            {coming.length > 0 && <Faces people={coming} max={5} />}
+            <span className="muted small">
+              {coming.length ? `${coming.length} ${t('coming', 'komen')}` : t('Nobody has answered yet', 'Nog niemand heeft gereageerd')}
+              {late ? ` · ${late} ${t('late', 'later')}` : ''}
+            </span>
           </div>
-          <div className="muted small" style={{ marginTop: 6 }}>
-            {yes} {t('coming', 'komen')}{late ? ` · ${late} ${t('running late', 'later')}` : ''}
-          </div>
-          <div className="flex mt">
+          <div className="seg" style={{ marginTop: 12 }}>
             {(['yes', 'late', 'no'] as const).map((r) => (
-              <button key={r} className="btn sm" style={{ flex: 1, ...(mine === r ? { background: 'var(--accent)', color: 'var(--accent-ink)', border: 0 } : {}) }} onClick={() => rsvp(m.id, r)}>
+              <button key={r} className={mine === r ? 'on' : ''} onClick={() => rsvp(m.id, r)} aria-pressed={mine === r}>
                 {r === 'yes' ? t('Coming', 'Ik kom') : r === 'late' ? t('Late', 'Later') : t('Can’t', 'Kan niet')}
               </button>
             ))}
           </div>
         </>
       )}
-      <div className="flex mt">
-        <button className="btn sm ghost" onClick={onMap}>
-          {t('Show on map', 'Toon op kaart')}
+      <div className="flex" style={{ marginTop: 8 }}>
+        <button className="btn sm ghost" onClick={onMap} style={{ paddingLeft: 0 }}>
+          <Icon name="map" size={15} /> {t('Show on map', 'Toon op kaart')}
         </button>
         <div className="spacer" />
         {onDelete && (

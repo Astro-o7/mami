@@ -9,9 +9,11 @@ import { ls } from '../lib/safeStorage';
 const Mountain3D = lazy(() => import('../components/Mountain3D').then((m) => ({ default: m.Mountain3D })));
 import { MeetupForm, SosModal } from '../components/MeetupForm';
 import { Icon } from '../components/icons';
-import { Avatar } from '../components/ui';
-import { resort } from '../data/resort';
-import { haversine } from '../lib/geo';
+import { Avatar, PisteName } from '../components/ui';
+import { pisteById, resort } from '../data/resort';
+import { fmtKm, haversine } from '../lib/geo';
+import { ago, describePlace } from '../lib/place';
+import type { LiveLocation } from '../lib/backend/types';
 import { speedOn, store, useStore } from '../lib/store';
 
 export function MapScreen() {
@@ -19,7 +21,6 @@ export function MapScreen() {
   const locations = useStore((s) => s.locations);
   const meetups = useStore((s) => s.meetups);
   const photos = useStore((s) => s.photos);
-  const fast = useStore(speedOn);
   const live = useStore((s) => s.live);
   const myActivity = useStore((s) => s.activity);
   const share = useStore((s) => s.settings.shareLocation);
@@ -148,24 +149,7 @@ export function MapScreen() {
         </div>
       )}
 
-      <div className="sheet" style={{ padding: '12px 0 12px' }}>
-        <div className="between" style={{ padding: '0 16px 10px' }}>
-          <b style={{ fontWeight: 700 }}>{t('Your crew', 'Je crew')}</b>
-          <span className="muted small">{share ? (live ? t('You’re visible', 'Je bent zichtbaar') : t('Start tracking to show up', 'Start met meten om zichtbaar te zijn')) : t('You’re hidden', 'Je bent verborgen')}</span>
-        </div>
-        <div className="chips" style={{ padding: '0 16px', gap: 8 }}>
-          {friends.length === 0 && <span className="muted small">{t('Nobody is on the mountain yet.', 'Nog niemand op de berg.')}</span>}
-          {friends.map((l) => (
-            <button key={l.uid} className="crew-chip" onClick={() => focus(l.lat, l.lng)}>
-              <Avatar name={l.name} color={l.color} />
-              <span style={{ display: 'grid', textAlign: 'left' }}>
-                <b>{l.name.split(' ')[0]}</b>
-                <span className="muted">{l.activity === 'ski' ? (fast ? `${Math.round(l.speed * 3.6)} ${kmh()}` : t('Skiing', 'Skiën')) : l.activity === 'lift' ? t('On a lift', 'In de lift') : t('Break', 'Pauze')}{l.dist != null ? ` · ${l.dist > 1000 ? `${(l.dist / 1000).toFixed(1)} km` : `${Math.round(l.dist)} m`}` : ''}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
+      <CrewSheet friends={friends} visible={share ? (live ? t('You’re visible', 'Je bent zichtbaar') : t('You’re not tracking', 'Je meet niet')) : t('You’re hidden', 'Je bent verborgen')} onFocus={focus} />
 
       {form && (
         <MeetupForm
@@ -181,6 +165,81 @@ export function MapScreen() {
         />
       )}
       {sos && <SosModal onClose={() => setSos(false)} />}
+    </div>
+  );
+}
+
+type Friend = LiveLocation & { dist: number | null };
+const STALE = 10 * 60_000;
+
+/**
+ * The crew under the map. Folded: a row of faces with where each person is. Pulled up: a
+ * searchable list (a group of 50 doesn't fit in a row), nearest first.
+ */
+function CrewSheet({ friends, visible, onFocus }: { friends: Friend[]; visible: string; onFocus: (lat: number, lng: number) => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const fast = useStore(speedOn);
+  const rows = useMemo(() => friends.map((f) => ({ ...f, place: describePlace(f.lat, f.lng, f.activity) })), [friends]);
+  const shown = rows.filter((f) => f.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const dist = (m: number | null) => (m == null ? '' : m > 1000 ? `${fmtKm(m)} km` : `${Math.round(m / 10) * 10} m`);
+  const go = (f: Friend) => {
+    setOpen(false);
+    onFocus(f.lat, f.lng);
+  };
+
+  return (
+    <div className={`sheet crew-sheet ${open ? 'open' : ''}`}>
+      <button className="sheet-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <span className="grab" aria-hidden="true" />
+        <span className="between" style={{ width: '100%' }}>
+          <b>
+            {t('Your crew', 'Je crew')} <span className="muted" style={{ fontWeight: 500 }}>· {rows.length} {t('on the mountain', 'op de berg')}</span>
+          </b>
+          <span className="muted small">{open ? t('Close', 'Sluiten') : visible}</span>
+        </span>
+      </button>
+
+      {!open && (
+        <div className="chips" style={{ padding: '0 16px', gap: 8 }}>
+          {rows.length === 0 && <span className="muted small">{t('Nobody is on the mountain yet.', 'Nog niemand op de berg.')}</span>}
+          {rows.map((f) => (
+            <button key={f.uid} className="crew-chip" onClick={() => go(f)} style={Date.now() - f.t > STALE ? { opacity: 0.55 } : undefined}>
+              <Avatar name={f.name} color={f.color} />
+              <span style={{ display: 'grid', textAlign: 'left' }}>
+                <b>{f.name.split(' ')[0]}</b>
+                <span className="muted">{f.place.piste ? `${pisteById.get(f.place.piste)?.label} · ` : ''}{f.place.text.replace(/^(In de |In the |Bij |At )/, '')}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {open && (
+        <div className="scroll" style={{ padding: '0 16px' }}>
+          {rows.length > 6 && (
+            <input className="input" placeholder={t('Search the crew', 'Zoek in de crew')} value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 6 }} aria-label={t('Search the crew', 'Zoek in de crew')} />
+          )}
+          {shown.map((f) => (
+            <button key={f.uid} className="list-item" onClick={() => go(f)} style={Date.now() - f.t > STALE ? { opacity: 0.55 } : undefined}>
+              <Avatar name={f.name} color={f.color} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <b style={{ display: 'block' }}>{f.name}</b>
+                <span className="muted small flex" style={{ gap: 6 }}>
+                  {f.place.piste && <PisteName id={f.place.piste} size="sm" />}
+                  {f.place.text}
+                  {f.activity === 'ski' && fast ? ` · ${Math.round(f.speed * 3.6)} ${kmh()}` : ''}
+                </span>
+              </span>
+              <span style={{ textAlign: 'right' }}>
+                <span className="num" style={{ display: 'block', fontWeight: 600 }}>{dist(f.dist)}</span>
+                <span className="muted small">{ago(f.t)}</span>
+              </span>
+            </button>
+          ))}
+          {!shown.length && <div className="empty small">{rows.length ? t('Nobody by that name', 'Niemand met die naam') : t('Nobody is on the mountain yet.', 'Nog niemand op de berg.')}</div>}
+        </div>
+      )}
     </div>
   );
 }
