@@ -179,7 +179,7 @@ export function createDemoBackend(): Backend {
 
   // seed one friendly meetup so the feature is discoverable
   if (!saved.meetups.length) {
-    const hut = resort.pois.find((p) => /pepo/i.test(p.name)) ?? resort.pois.find((p) => p.kind === 'hut') ?? resort.pois[0] ?? { name: 'Zettersfeld', pos: resort.center };
+    const hut = resort.pois.find((p) => /pep+o/i.test(p.name)) ?? resort.pois.find((p) => p.kind === 'hut') ?? resort.pois[0] ?? { name: 'Zettersfeld', pos: resort.center };
     const at = new Date();
     at.setHours(12, 30, 0, 0);
     if (at.getTime() < Date.now()) at.setDate(at.getDate() + 1);

@@ -156,10 +156,14 @@ const LIFT_CODES: Record<string, string> = { zettersfeldbahn: 'Z1', steinermandl
 const LIFT_KINDS: Record<string, Lift['kind']> = { faschingalm: 'chair6' };
 /** Piste numbers as on the official piste map, where OSM differs. */
 const PISTE_LABELS: Record<string, string> = { peheimabfahrt: '8a', bidneralm: '10' };
+/** What our group calls the pistes and huts. */
+const PISTE_NAMES: Record<string, string> = { faschingalm: 'Fasching' };
+const POI_NAMES: Record<string, string> = { 'alpengasthof-bidner': 'Bidner', 'die-alm': 'Alm', moar: 'Peppo’s', 'mecki-s': 'Mecki’s' };
 /** Our stay, halfway up the Pannenkoeken lift on its left (south-west) side. */
 const HOME: Poi = { id: 'pension-zettersfeld', name: 'Pension Zettersfeld', kind: 'home', pos: [46.86312, 12.79312] };
 // Only the huts and tops people actually meet at; OSM also has peaks well off the pistes.
-const HIDDEN_POIS = new Set(['goiselemandl']);
+// "Pepo's am Berg" sits next to the Alm at the bottom of the Peppo lift; for us Peppo's is the hut at the top.
+const HIDDEN_POIS = new Set(['goiselemandl', 'pepo-s-am-berg']);
 
 function withGroupNames(r: Resort): Resort {
   return {
@@ -167,7 +171,7 @@ function withGroupNames(r: Resort): Resort {
     pistes: r.pistes
       .map((p) => {
         const label = PISTE_LABELS[p.id] ?? p.label ?? String(p.number);
-        return { ...p, label, number: parseInt(label) };
+        return { ...p, name: PISTE_NAMES[p.id] ?? p.name, label, number: parseInt(label) };
       })
       .sort((a, b) => parseInt(a.label) - parseInt(b.label) || a.label.localeCompare(b.label)),
     lifts: r.lifts.map((l) => ({
@@ -175,7 +179,7 @@ function withGroupNames(r: Resort): Resort {
       kind: LIFT_KINDS[l.id] ?? l.kind,
       ...(NICKNAMES[l.id] ? { official: `${LIFT_CODES[l.id] ? LIFT_CODES[l.id] + ' · ' : ''}${l.name}`, name: NICKNAMES[l.id] } : {})
     })),
-    pois: [HOME, ...r.pois.filter((p) => !HIDDEN_POIS.has(p.id))]
+    pois: [HOME, ...r.pois.filter((p) => !HIDDEN_POIS.has(p.id)).map((p) => ({ ...p, name: POI_NAMES[p.id] ?? p.name }))]
   };
 }
 

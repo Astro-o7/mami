@@ -38,7 +38,7 @@ export const SQUARES: Square[] = [
   { title: ['70 km/h or faster', '70 km/u of harder'], auto: (c) => c.life.maxSpeed * 3.6 >= 70, alt: { title: ['25 km in a day', '25 km op een dag'], auto: (c) => c.days.some((d) => d.skiDistance >= 25_000) } },
   { title: ['Ski the black 2', 'De zwarte 2 geskied'], auto: (c) => skied(c, '2', 'black') },
   { title: ['Sing in the gondola', 'Zingen in de gondel'] },
-  { title: ['Lunch at Pepo’s', 'Lunch bij Pepo’s'], auto: (c) => visitedHut(c, /pepo/) },
+  { title: ['Lunch at Peppo’s', 'Lunch bij Peppo’s'], auto: (c) => visitedHut(c, /^moar$/) },
   { title: ['Pannenkoeken lift ride', 'Ritje Pannenkoekenlift'], auto: (c) => (c.life.liftCounts.bidner ?? 0) > 0 },
   { title: ['15 runs in a day', '15 afdalingen op een dag'], auto: (c) => c.days.some((d) => d.runs.length >= 15) },
   { title: ['Catch some air', 'Even vliegen'], auto: (c) => (c.life.air?.count ?? 0) > 0 },

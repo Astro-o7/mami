@@ -1,4 +1,4 @@
-// Where someone is, in words: "In the Peppo lift", "At Pepo's", "On 4a". Used by the live
+// Where someone is, in words: "In the Peppo lift", "At Peppo's", "On 4a". Used by the live
 // crew list, where a dot on a map is less useful than a sentence.
 import { t } from './i18n';
 import { pisteLines, resort } from '../data/resort';
