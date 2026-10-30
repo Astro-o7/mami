@@ -263,7 +263,7 @@ textarea.input { height: 84px; padding: 12px 14px; resize: none; }
 .meet-pin { width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--accent); display: grid; place-items: center; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); }
 .meet-pin svg { transform: rotate(45deg); }
 .meet-pin.sos { background: var(--bad); }
-.poi-pin { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; background: rgba(8, 17, 42, 0.92); border: 1px solid var(--line-2); color: var(--accent-2); }
+.poi-pin { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; background: #0b1324; border: 1.5px solid #fff; color: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); } /* fixed colours: readable on every map layer and theme */
 .scrub-pin { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 5px solid var(--accent); box-shadow: 0 0 0 5px rgba(124, 196, 255, 0.3); }
 .max-pin { font: 600 12px/1 var(--font-ui); background: var(--bad); color: #fff; padding: 5px 7px; border-radius: 7px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); transform: translate(-50%, -140%); display: inline-block; }
 

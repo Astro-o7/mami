@@ -88,6 +88,9 @@ export function Icon({ name, size = 20, style, className, ...rest }: { name: Ico
 }
 
 /** Same icons as an HTML string, for Leaflet markers. */
+/** One icon per kind of place, shared by the 2D and the 3D map. */
+export const POI_ICON: Record<string, IconName> = { hut: 'food', lift: 'lift', park: 'park', kids: 'kids', summit: 'peak', meet: 'pin', home: 'home' };
+
 export function iconHtml(name: IconName, size = 16, color = 'currentColor') {
   return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${PATHS[name]}</svg>`;
 }

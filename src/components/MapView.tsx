@@ -7,7 +7,7 @@ import type { LiveLocation, Meetup, Photo } from '../lib/backend/types';
 import type { TrackPoint } from '../lib/tracker/types';
 import { speedOn, useStore, type MapStyle } from '../lib/store';
 import { loadDem, renderRelief } from '../lib/dem';
-import { iconHtml, type IconName } from './icons';
+import { iconHtml, POI_ICON } from './icons';
 
 // Background tiles for Zettersfeld ship with the app (public/tiles/<style>, fetched by the
 // map-data workflow), so every style works offline on the mountain.
@@ -23,7 +23,6 @@ export const tileUrl = (style: MapStyle, z: number, x: number, y: number) => `${
 /** Below this zoom the map stays calm: no piste numbers or lift names. */
 const LABEL_ZOOM = 15;
 
-const POI_ICON: Record<string, IconName> = { hut: 'food', lift: 'lift', park: 'park', kids: 'kids', summit: 'peak', meet: 'pin', home: 'home' };
 const GREY = '#6b7a99';
 
 /** Speed → colour ramp used for recorded tracks (slow ice blue → fast hot pink). */
@@ -125,8 +124,8 @@ export function MapView(props: MapViewProps) {
       const html =
         poi.kind === 'home'
           ? `<div class="home-pin">${iconHtml('home', 13)}<span>${poi.name}</span></div>`
-          : `<div class="poi-pin">${iconHtml(POI_ICON[poi.kind], 12)}</div>`;
-      L.marker(poi.pos, { pane: 'labels', zIndexOffset: poi.kind === 'home' ? 500 : 0, icon: L.divIcon({ className: '', html, iconSize: [20, 20], iconAnchor: [10, 10] }) })
+          : `<div class="poi-pin">${iconHtml(POI_ICON[poi.kind], 14)}</div>`;
+      L.marker(poi.pos, { pane: 'labels', zIndexOffset: poi.kind === 'home' ? 500 : 0, icon: L.divIcon({ className: '', html, iconSize: [24, 24], iconAnchor: [12, 12] }) })
         .bindPopup(`<b>${poi.name}</b>`)
         .addTo(pistes);
     }

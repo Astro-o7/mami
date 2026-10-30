@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { difficultyColor, pisteLines, resort } from '../data/resort';
+import { iconHtml, POI_ICON, type IconName } from './icons';
 import type { LiveLocation, Meetup } from '../lib/backend/types';
 import { gridHeight, loadDem, toGrid, type Dem } from '../lib/dem';
 import { pathLength, pointAlong, projectOnPath } from '../lib/geo';
@@ -429,6 +430,13 @@ function build(
     statics.add(house, cap);
   }
 
+  // ---- place icons: the same black squares with white icons as the 2D map ----
+  for (const poi of resort.pois.filter((p) => p.kind !== 'home' && POI_ICON[p.kind] && inCrop(p.pos[0], p.pos[1]))) {
+    const s = poiSprite(POI_ICON[poi.kind], () => redraw());
+    s.position.copy(toWorld(poi.pos[0], poi.pos[1], poi.kind === 'hut' ? 32 : 40)); // just above the hut, under the lift labels
+    statics.add(s);
+  }
+
   // ---- our stay ----
   for (const poi of resort.pois.filter((p) => p.kind === 'home' && inCrop(p.pos[0], p.pos[1]))) {
     const g = toWorld(poi.pos[0], poi.pos[1]);
@@ -628,6 +636,32 @@ function pisteSprite(label: string, color: string, diamond = false) {
     ctx.textBaseline = 'middle';
     ctx.fillText(label, 32, 23);
   }, 0.021);
+}
+
+/** A black rounded square with a white icon, drawn from the same SVG paths as the 2D pins. */
+function poiSprite(icon: IconName, onLoad: () => void) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#0b1324';
+  roundRect(ctx, 4, 4, 56, 56, 14);
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#fff';
+  ctx.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const img = new Image();
+  img.onload = () => {
+    ctx.drawImage(img, 14, 14, 36, 36);
+    tex.needsUpdate = true;
+    onLoad();
+  };
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" ${iconHtml(icon, 36, '#ffffff').slice(5)}`)}`;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
+  s.scale.set(0.017, 0.017, 1);
+  s.renderOrder = 9;
+  return s;
 }
 
 function homeSprite(text: string) {
