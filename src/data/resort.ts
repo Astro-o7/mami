@@ -197,6 +197,9 @@ export const difficultyColor: Record<Difficulty, string> = {
 export const pisteById = new Map(resort.pistes.map((p) => [p.id, p]));
 export const liftById = new Map(resort.lifts.map((l) => [l.id, l]));
 
+/** Branches at least this long (m) get their own number sign on the maps. */
+export const SIGN_MIN_M = 350;
+
 export const pisteLabel = (id: string) => pisteById.get(id)?.label ?? '?';
 export const difficultyName: Record<Difficulty, string> = {
   get blue() {

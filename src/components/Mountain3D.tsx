@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { difficultyColor, difficultyName, pisteLines, resort } from '../data/resort';
+import { difficultyColor, difficultyName, pisteLines, resort, SIGN_MIN_M } from '../data/resort';
 import { iconHtml, POI_ICON, type IconName } from './icons';
 import type { LiveLocation, Meetup } from '../lib/backend/types';
 import { gridHeight, loadDem, toGrid, type Dem } from '../lib/dem';
@@ -335,9 +335,10 @@ function build(
       mesh.renderOrder = 1 + LAYER[p.difficulty];
       statics.add(mesh);
     }
-    const len = pathLength(p.path);
-    const mid = pointAlong(p.path, len / 2);
-    if (inCrop(mid[0], mid[1])) {
+    // a sign on every stretch long enough to ski, not just the main line
+    for (const line of pisteLines(p).filter((l, i) => i === 0 || pathLength(l) >= SIGN_MIN_M)) {
+      const mid = pointAlong(line, pathLength(line) / 2);
+      if (!inCrop(mid[0], mid[1])) continue;
       const label = pisteSprite(p.label ?? String(p.number), difficultyColor[p.difficulty], route);
       label.position.copy(toWorld(mid[0], mid[1], 55));
       statics.add(label);

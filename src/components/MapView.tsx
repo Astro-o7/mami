@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react';
 import { t, kmh } from '../lib/i18n';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { difficultyColor, difficultyName, pisteLines as linesOf, resort } from '../data/resort';
+import { difficultyColor, difficultyName, pisteLines as linesOf, resort, SIGN_MIN_M } from '../data/resort';
+import { pathLength, pointAlong } from '../lib/geo';
 import type { LiveLocation, Meetup, Photo } from '../lib/backend/types';
 import type { TrackPoint } from '../lib/tracker/types';
 import { speedOn, useStore, type MapStyle } from '../lib/store';
@@ -104,11 +105,13 @@ export function MapView(props: MapViewProps) {
         pisteLines.current.push([casing, route ? 0.3 : 0.45, p.id, 'casing'], [line, 0.95, p.id, 'line']);
         line.bindPopup(popup);
       }
-      const ll = p.path.map((q) => [q[0], q[1]] as [number, number]);
-      const mid = ll[Math.floor(ll.length / 2)];
-      L.marker(mid, { icon: L.divIcon({ className: '', html: `<div class="piste-no${route ? ' route' : ''}" style="background:${difficultyColor[p.difficulty]}"><span>${p.label}</span></div>`, iconSize: [20, 20] }), pane: 'labels' })
-        .bindPopup(popup)
-        .addTo(labels);
+      // a sign on every stretch long enough to ski, not just the main line
+      for (const line of linesOf(p).filter((l, i) => i === 0 || pathLength(l) >= SIGN_MIN_M)) {
+        const [lat, lng] = pointAlong(line, pathLength(line) / 2);
+        L.marker([lat, lng], { icon: L.divIcon({ className: '', html: `<div class="piste-no${route ? ' route' : ''}" style="background:${difficultyColor[p.difficulty]}"><span>${p.label}</span></div>`, iconSize: [20, 20] }), pane: 'labels' })
+          .bindPopup(popup)
+          .addTo(labels);
+      }
     }
     for (const l of resort.lifts) {
       const ll = l.path.map((q) => [q[0], q[1]] as [number, number]);
