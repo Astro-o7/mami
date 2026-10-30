@@ -159,21 +159,16 @@ const PISTE_LABELS: Record<string, string> = { peheimabfahrt: '8a', bidneralm: '
 /** What our group calls the pistes and huts. */
 const PISTE_NAMES: Record<string, string> = { faschingalm: 'Fasching' };
 const POI_NAMES: Record<string, string> = { 'alpengasthof-bidner': 'Bidner', 'die-alm': 'Alm', moar: 'Peppo’s', 'mecki-s': 'Mecki’s' };
-/**
- * The fun park: a turn-off from blue 1 that comes out at the bottom of the Bidner lift.
- * Drawn by hand from the group's description; OSM doesn't have it.
- */
+/** The fun park ("de speeltuin"): blue 7 from where the Fasching crosses it down to the bottom of the Bidner lift. */
 export const PARK_LINE: LatLngAlt[] = [
-  [46.87152, 12.79959, 2105],
-  [46.87050, 12.80080, 2068],
-  [46.86900, 12.80050, 2010],
-  [46.86700, 12.79950, 1935],
-  [46.86500, 12.79880, 1860],
-  [46.86350, 12.79800, 1810],
-  [46.86230, 12.79700, 1770]
+  [46.86653, 12.79513, 1890],
+  [46.86512, 12.79605, 1850],
+  [46.86402, 12.79714, 1822],
+  [46.86352, 12.79752, 1802],
+  [46.86335, 12.79737, 1799],
+  [46.8625, 12.79583, 1778]
 ];
-
-const PARK: Poi = { id: 'fun-park', name: 'Fun park', kind: 'park', pos: [PARK_LINE[1][0], PARK_LINE[1][1]] };
+const PARK: Poi = { id: 'fun-park', name: 'Fun park', kind: 'park', pos: [PARK_LINE[0][0], PARK_LINE[0][1]] };
 
 /** Our stay, halfway up the Pannenkoeken lift on its left (south-west) side. */
 const HOME: Poi = { id: 'pension-zettersfeld', name: 'Zettersfeld', kind: 'home', pos: [46.86312, 12.79312] };
