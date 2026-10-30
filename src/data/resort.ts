@@ -161,6 +161,8 @@ const PISTE_NAMES: Record<string, string> = { faschingalm: 'Fasching' };
 const POI_NAMES: Record<string, string> = { 'alpengasthof-bidner': 'Bidner', 'die-alm': 'Alm', moar: 'Peppo’s', 'mecki-s': 'Mecki’s' };
 /** Our stay, halfway up the Pannenkoeken lift on its left (south-west) side. */
 const HOME: Poi = { id: 'pension-zettersfeld', name: 'Zettersfeld', kind: 'home', pos: [46.86312, 12.79312] };
+/** Not in OpenStreetMap; position from tirol.at (Vinzenz-Biedner-Hütte, 1,850 m). */
+const EXTRA_HUTS: Poi[] = [{ id: 'naturfreundehuette', name: 'Naturfreundehütte', kind: 'hut', pos: [46.86547, 12.80954] }];
 // Only our huts, no peaks: "Pepo's am Berg" sits next to the Alm, and for us Peppo's is the hut at the top.
 const HIDDEN_POIS = new Set(['goiselemandl', 'steinermandl', 'schoberkopfl', 'pepo-s-am-berg', 'faschingalm']);
 
@@ -178,7 +180,7 @@ function withGroupNames(r: Resort): Resort {
       kind: LIFT_KINDS[l.id] ?? l.kind,
       ...(NICKNAMES[l.id] ? { official: `${LIFT_CODES[l.id] ? LIFT_CODES[l.id] + ' · ' : ''}${l.name}`, name: NICKNAMES[l.id] } : {})
     })),
-    pois: [HOME, ...r.pois.filter((p) => !HIDDEN_POIS.has(p.id)).map((p) => ({ ...p, name: POI_NAMES[p.id] ?? p.name }))]
+    pois: [HOME, ...EXTRA_HUTS, ...r.pois.filter((p) => !HIDDEN_POIS.has(p.id)).map((p) => ({ ...p, name: POI_NAMES[p.id] ?? p.name }))]
   };
 }
 
