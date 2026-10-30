@@ -115,7 +115,7 @@ export function MapView(props: MapViewProps) {
     }
     // the fun park, drawn like a ski route but in the park colour
     L.polyline(PARK_LINE.map((q) => [q[0], q[1]] as [number, number]), { pane: 'pistes', color: '#F5A524', weight: 4, opacity: 0.95, dashArray: '2 7', lineCap: 'round' })
-      .bindPopup(`<b>Fun park</b>`)
+      .bindPopup(`<b>Speeltuin</b>`)
       .addTo(pistes);
     for (const l of resort.lifts) {
       const ll = l.path.map((q) => [q[0], q[1]] as [number, number]);

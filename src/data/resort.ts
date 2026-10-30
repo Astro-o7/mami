@@ -168,7 +168,7 @@ export const PARK_LINE: LatLngAlt[] = [
   [46.86335, 12.79737, 1799],
   [46.8625, 12.79583, 1778]
 ];
-const PARK: Poi = { id: 'fun-park', name: 'Fun park', kind: 'park', pos: [PARK_LINE[0][0], PARK_LINE[0][1]] };
+const PARK: Poi = { id: 'fun-park', name: 'Speeltuin', kind: 'park', pos: [PARK_LINE[0][0], PARK_LINE[0][1]] };
 
 /** Our stay, halfway up the Pannenkoeken lift on its left (south-west) side. */
 const HOME: Poi = { id: 'pension-zettersfeld', name: 'Zettersfeld', kind: 'home', pos: [46.86312, 12.79312] };

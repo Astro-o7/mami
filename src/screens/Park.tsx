@@ -112,7 +112,7 @@ export function Park({ onBack }: { onBack: () => void }) {
   ];
 
   return (
-    <Page title={t('Fun park', 'Fun park')} onBack={onBack}>
+    <Page title="Speeltuin" onBack={onBack}>
       <div className="park">
         <div className="between" style={{ margin: '4px 0 10px' }}>
           <span className="muted small">{t('Kicker size', 'Schansmaat')}</span>

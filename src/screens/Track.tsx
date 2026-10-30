@@ -298,7 +298,7 @@ function ParkCard() {
           <Icon name="park" size={26} />
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>
-          <b style={{ display: 'block', fontSize: 16 }}>{t('At the fun park?', 'Bij de fun park?')}</b>
+          <b style={{ display: 'block', fontSize: 16 }}>{t('At the Speeltuin?', 'Bij de Speeltuin?')}</b>
           <span className="muted small">{t('Turn on the park tracker and see your jumps in 3D', 'Zet de park tracker aan en zie je sprongen in 3D')}</span>
         </span>
         <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
@@ -309,7 +309,7 @@ function ParkCard() {
     <button className="card row" style={{ marginTop: 12, width: '100%', textAlign: 'left' }} onClick={open}>
       <Icon name="park" size={20} style={{ color: 'var(--accent)' }} />
       <span className="grow">
-        <b>{t('Fun park', 'Fun park')}</b> <span className="muted small">· {count} {t('jumps today', 'sprongen vandaag')}</span>
+        <b>{'Speeltuin'}</b> <span className="muted small">· {count} {t('jumps today', 'sprongen vandaag')}</span>
       </span>
       <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
     </button>
