@@ -3,6 +3,7 @@ import { t } from '../lib/i18n';
 import { Avatar, Page, Switch } from '../components/ui';
 import { Icon, type IconName } from '../components/icons';
 import { EditProfile } from '../components/EditProfile';
+import { JumpTest } from '../components/JumpTest';
 import { LogoMark, MOTTO, Wordmark } from '../brand/Logo';
 import { resort } from '../data/resort';
 import { requestMotion } from '../lib/airtime';
@@ -34,6 +35,7 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
   const set = (p: Partial<SettingsT>) => store.set({ settings: { ...settings, ...p } });
   const [active, setActive] = useState<GroupId>('look');
   const [edit, setEdit] = useState(false);
+  const [jumpTest, setJumpTest] = useState(false);
   const [busy, setBusy] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const jumping = useRef(false);
@@ -150,6 +152,9 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
                 }}
               />
             </Row>
+            <button className="btn sm ghost block" onClick={() => setJumpTest(true)}>
+              {t('Test the jump meter', 'Test de sprongmeter')}
+            </button>
           </Group>
 
           <Group id="privacy" title={t('Privacy', 'Privacy')}>
@@ -223,6 +228,7 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
         </div>
       </div>
       {edit && <EditProfile onClose={() => setEdit(false)} />}
+      {jumpTest && <JumpTest onClose={() => setJumpTest(false)} />}
     </Page>
   );
 }

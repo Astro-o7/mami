@@ -163,6 +163,18 @@ const POI_NAMES: Record<string, string> = { 'alpengasthof-bidner': 'Bidner', 'di
 const HOME: Poi = { id: 'pension-zettersfeld', name: 'Zettersfeld', kind: 'home', pos: [46.86312, 12.79312] };
 /** Not in OpenStreetMap; position from tirol.at (Vinzenz-Biedner-Hütte, 1,850 m). */
 const EXTRA_HUTS: Poi[] = [{ id: 'naturfreundehuette', name: 'Naturfreundehütte', kind: 'hut', pos: [46.86547, 12.80954] }];
+/** Ski paths OSM doesn't have, as extra lines on a piste: the traverse from 8a to the Naturfreundehütte. */
+const EXTRA_BRANCHES: Record<string, LatLngAlt[][]> = {
+  peheimabfahrt: [
+    [
+      [46.86522, 12.80619, 1876],
+      [46.86532, 12.80700, 1870],
+      [46.86541, 12.80790, 1863],
+      [46.86546, 12.80875, 1856],
+      [46.86547, 12.80954, 1850]
+    ]
+  ]
+};
 // Only our huts, no peaks: "Pepo's am Berg" sits next to the Alm, and for us Peppo's is the hut at the top.
 const HIDDEN_POIS = new Set(['goiselemandl', 'steinermandl', 'schoberkopfl', 'pepo-s-am-berg', 'faschingalm']);
 
@@ -172,7 +184,8 @@ function withGroupNames(r: Resort): Resort {
     pistes: r.pistes
       .map((p) => {
         const label = PISTE_LABELS[p.id] ?? p.label ?? String(p.number);
-        return { ...p, name: PISTE_NAMES[p.id] ?? p.name, label, number: parseInt(label) };
+        const extra = EXTRA_BRANCHES[p.id];
+        return { ...p, name: PISTE_NAMES[p.id] ?? p.name, label, number: parseInt(label), ...(extra ? { branches: [...(p.branches ?? []), ...extra] } : {}) };
       })
       .sort((a, b) => parseInt(a.label) - parseInt(b.label) || a.label.localeCompare(b.label)),
     lifts: r.lifts.map((l) => ({

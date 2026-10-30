@@ -1,7 +1,7 @@
 // Jump detection from the motion sensors. In free fall the accelerometer reads close to zero;
 // the landing is a hard spike. Just for fun: a phone in a jacket pocket only roughly agrees.
 
-const FREE_FALL = 2.5; // m/s², well under gravity
+export const FREE_FALL = 2.5; // m/s², well under gravity
 const LANDED = 6;
 const MIN_MS = 180;
 const MAX_MS = 2500;
@@ -20,24 +20,38 @@ export async function requestMotion(): Promise<boolean> {
   }
 }
 
-export function startAirtime(onJump: (ms: number) => void): () => void {
-  if (typeof window === 'undefined' || typeof DeviceMotionEvent === 'undefined') return () => {};
+/**
+ * Feed it the strength of the acceleration (m/s²) with a timestamp; it returns the airtime in
+ * ms when a jump has just landed. Pure, so it can be tested with made-up sensor data.
+ */
+export function jumpDetector() {
   let fallStart: number | null = null;
-  let lastJump = 0;
-  const onMotion = (e: DeviceMotionEvent) => {
-    const a = e.accelerationIncludingGravity;
-    if (!a || a.x == null || a.y == null || a.z == null) return;
-    const g = Math.hypot(a.x, a.y, a.z);
-    const now = performance.now();
+  let lastJump = -Infinity;
+  return (g: number, now: number): number | null => {
     if (g < FREE_FALL) fallStart ??= now;
     else if (fallStart != null && g > LANDED) {
       const ms = now - fallStart;
       fallStart = null;
       if (ms >= MIN_MS && ms <= MAX_MS && now - lastJump > 1500) {
         lastJump = now;
-        onJump(Math.round(ms));
+        return Math.round(ms);
       }
     }
+    return null;
+  };
+}
+
+/** Listens to the motion sensor; `onSample` sees every reading (for the test screen). */
+export function startAirtime(onJump: (ms: number) => void, onSample?: (g: number, falling: boolean) => void): () => void {
+  if (typeof window === 'undefined' || typeof DeviceMotionEvent === 'undefined') return () => {};
+  const detect = jumpDetector();
+  const onMotion = (e: DeviceMotionEvent) => {
+    const a = e.accelerationIncludingGravity;
+    if (!a || a.x == null || a.y == null || a.z == null) return;
+    const g = Math.hypot(a.x, a.y, a.z);
+    const ms = detect(g, performance.now());
+    onSample?.(g, g < FREE_FALL);
+    if (ms != null) onJump(ms);
   };
   window.addEventListener('devicemotion', onMotion);
   return () => window.removeEventListener('devicemotion', onMotion);
