@@ -479,3 +479,21 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .map3d-tip { position: absolute; left: 0; top: 0; z-index: 400; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 11px; border-radius: 12px; background: var(--glass); color: var(--text); border: 1px solid var(--line-2); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); white-space: nowrap; font-size: 13.5px; }
 .map3d-tip span { font-size: 11.5px; color: var(--muted); }
 .map3d-tip[hidden] { display: none; }
+
+/* ---------- fun park ---------- */
+.park { padding: 4px 16px 0; }
+.park-stage { position: relative; height: 42vh; min-height: 260px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--card-line); box-shadow: var(--shadow); }
+.park-scene { position: absolute; inset: 0; touch-action: none; }
+.park-empty { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; pointer-events: none; }
+.park-tracker { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; padding: 14px; }
+.park-actions { display: flex; gap: 8px; width: 100%; }
+.park-actions .btn { flex: 1; }
+.park-tracker .grow { flex: 1; min-width: 0; }
+.park-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 4px color-mix(in srgb, var(--good) 25%, transparent); flex: none; }
+.park-dot.air { background: var(--warn); box-shadow: 0 0 0 8px color-mix(in srgb, var(--warn) 30%, transparent); }
+.park-records { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 12px; }
+.park-records .stat { text-align: left; display: grid; gap: 2px; }
+.park-records .value { font-size: 21px; }
+.park-list { margin-top: 6px; }
+.park-list .list-item.on b { color: var(--accent); }
+.pocket { position: fixed; inset: 0; z-index: 3000; background: #000; color: #555; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }

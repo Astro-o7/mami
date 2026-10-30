@@ -25,7 +25,7 @@ import {
   query,
   where
 } from 'firebase/firestore';
-import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type Member, type MemberStats, type Photo, type SharedTrack, type Vote } from './types';
+import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type Member, type MemberStats, type ParkJump, type Photo, type SharedTrack, type Vote } from './types';
 
 // Firestore layout (see firestore.rules):
 //   members/{uid}   profile + FCM tokens
@@ -35,6 +35,7 @@ import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup
 //   votes/{date_uid}  evening vote (crash / style / MVP of the day)
 //   photos/{id}     crew photo wall, small JPEGs inline
 //   tracks/{date_uid} downsampled day track for the 3D crew replay
+//   jumps/{id}      fun park jumps (airtime, speed, rotation)
 
 export function createFirebaseBackend(): Backend {
   const env = import.meta.env;
@@ -159,6 +160,13 @@ export function createFirebaseBackend(): Backend {
     },
     onPhotos(cb) {
       return onSnapshot(collection(db, 'photos'), (s) => cb(s.docs.map((d) => ({ ...(d.data() as Omit<Photo, 'id'>), id: d.id })).sort((a, b) => b.t - a.t)), logErr('photos'));
+    },
+    async addJump(j) {
+      const u = requireMe();
+      await addDoc(collection(db, 'jumps'), { ...j, by: u.uid, byName: u.name, color: u.color });
+    },
+    onJumps(date, cb) {
+      return onSnapshot(query(collection(db, 'jumps'), where('date', '==', date)), (s) => cb(s.docs.map((d) => ({ ...(d.data() as Omit<ParkJump, 'id'>), id: d.id })).sort((a, b) => a.t - b.t)), logErr('jumps'));
     },
     async publishTrack(tr) {
       await setDoc(doc(db, 'tracks', `${tr.date}_${requireMe().uid}`), tr);

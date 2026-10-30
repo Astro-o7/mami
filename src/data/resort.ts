@@ -159,6 +159,22 @@ const PISTE_LABELS: Record<string, string> = { peheimabfahrt: '8a', bidneralm: '
 /** What our group calls the pistes and huts. */
 const PISTE_NAMES: Record<string, string> = { faschingalm: 'Fasching' };
 const POI_NAMES: Record<string, string> = { 'alpengasthof-bidner': 'Bidner', 'die-alm': 'Alm', moar: 'Peppo’s', 'mecki-s': 'Mecki’s' };
+/**
+ * The fun park: a turn-off from blue 1 that comes out at the bottom of the Bidner lift.
+ * Drawn by hand from the group's description; OSM doesn't have it.
+ */
+export const PARK_LINE: LatLngAlt[] = [
+  [46.87152, 12.79959, 2105],
+  [46.87050, 12.80080, 2068],
+  [46.86900, 12.80050, 2010],
+  [46.86700, 12.79950, 1935],
+  [46.86500, 12.79880, 1860],
+  [46.86350, 12.79800, 1810],
+  [46.86230, 12.79700, 1770]
+];
+
+const PARK: Poi = { id: 'fun-park', name: 'Fun park', kind: 'park', pos: [PARK_LINE[1][0], PARK_LINE[1][1]] };
+
 /** Our stay, halfway up the Pannenkoeken lift on its left (south-west) side. */
 const HOME: Poi = { id: 'pension-zettersfeld', name: 'Zettersfeld', kind: 'home', pos: [46.86312, 12.79312] };
 /** Not in OpenStreetMap; position from tirol.at (Vinzenz-Biedner-Hütte, 1,850 m). */
@@ -193,7 +209,7 @@ function withGroupNames(r: Resort): Resort {
       kind: LIFT_KINDS[l.id] ?? l.kind,
       ...(NICKNAMES[l.id] ? { official: `${LIFT_CODES[l.id] ? LIFT_CODES[l.id] + ' · ' : ''}${l.name}`, name: NICKNAMES[l.id] } : {})
     })),
-    pois: [HOME, ...EXTRA_HUTS, ...r.pois.filter((p) => !HIDDEN_POIS.has(p.id)).map((p) => ({ ...p, name: POI_NAMES[p.id] ?? p.name }))]
+    pois: [HOME, PARK, ...EXTRA_HUTS, ...r.pois.filter((p) => !HIDDEN_POIS.has(p.id)).map((p) => ({ ...p, name: POI_NAMES[p.id] ?? p.name }))]
   };
 }
 

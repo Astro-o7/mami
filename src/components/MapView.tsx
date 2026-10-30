@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { t, kmh } from '../lib/i18n';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { difficultyColor, difficultyName, pisteLines as linesOf, resort, SIGN_MIN_M } from '../data/resort';
+import { difficultyColor, difficultyName, PARK_LINE, pisteLines as linesOf, resort, SIGN_MIN_M } from '../data/resort';
 import { pathLength, pointAlong } from '../lib/geo';
 import type { LiveLocation, Meetup, Photo } from '../lib/backend/types';
 import type { TrackPoint } from '../lib/tracker/types';
@@ -113,6 +113,10 @@ export function MapView(props: MapViewProps) {
           .addTo(labels);
       }
     }
+    // the fun park, drawn like a ski route but in the park colour
+    L.polyline(PARK_LINE.map((q) => [q[0], q[1]] as [number, number]), { pane: 'pistes', color: '#F5A524', weight: 4, opacity: 0.95, dashArray: '2 7', lineCap: 'round' })
+      .bindPopup(`<b>Fun park</b>`)
+      .addTo(pistes);
     for (const l of resort.lifts) {
       const ll = l.path.map((q) => [q[0], q[1]] as [number, number]);
       const popup = `<b>${l.name}</b>${l.official ? `<br><span class="sub">${l.official}</span>` : ''}`;

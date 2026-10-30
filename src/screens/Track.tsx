@@ -11,6 +11,7 @@ import { useWeather, weatherIcon } from '../lib/weather';
 import { hutName } from '../lib/fun';
 import { pickPhoto } from '../lib/photos';
 import { jumpHeight } from '../lib/airtime';
+import { nearPark } from '../lib/park';
 
 export function Track({ openDay, openCrew }: { openDay: (date: string) => void; openCrew: () => void }) {
   const me = useStore((s) => s.me)!;
@@ -122,6 +123,7 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
         </div>
       )}
 
+      {!onLift && <ParkCard />}
       {!onLift && <NextUp onOpen={openCrew} />}
       <Collected />
       <AirCard />
@@ -270,6 +272,44 @@ function NextUp({ onOpen }: { onOpen: () => void }) {
         <span className="muted small">
           {next.place} · {coming} {t('coming', 'komen')}
         </span>
+      </span>
+      <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
+    </button>
+  );
+}
+
+/**
+ * Standing at the fun park: offer the park tracker. Elsewhere, a small way back in when the
+ * crew has been jumping today.
+ */
+function ParkCard() {
+  const live = useStore((s) => s.live);
+  const activity = useStore((s) => s.activity);
+  const backend = useStore((s) => s.backend);
+  const todayKey = useStore((s) => s.todayKey);
+  const [count, setCount] = useState(0);
+  useEffect(() => backend?.onJumps(todayKey, (j) => setCount(j.length)), [backend, todayKey]);
+  const atPark = !!live && activity !== 'lift' && live.v < 1.5 && nearPark(live.lat, live.lng);
+  const open = () => store.set({ overlay: { kind: 'park' } });
+  if (atPark)
+    return (
+      <button className="card next-up park-prompt" style={{ marginTop: 12 }} onClick={open}>
+        <span className="count">
+          <Icon name="park" size={26} />
+        </span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <b style={{ display: 'block', fontSize: 16 }}>{t('At the fun park?', 'Bij de fun park?')}</b>
+          <span className="muted small">{t('Turn on the park tracker and see your jumps in 3D', 'Zet de park tracker aan en zie je sprongen in 3D')}</span>
+        </span>
+        <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
+      </button>
+    );
+  if (!count) return null;
+  return (
+    <button className="card row" style={{ marginTop: 12, width: '100%', textAlign: 'left' }} onClick={open}>
+      <Icon name="park" size={20} style={{ color: 'var(--accent)' }} />
+      <span className="grow">
+        <b>{t('Fun park', 'Fun park')}</b> <span className="muted small">· {count} {t('jumps today', 'sprongen vandaag')}</span>
       </span>
       <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
     </button>

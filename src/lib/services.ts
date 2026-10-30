@@ -188,9 +188,21 @@ export async function stopTracking(reason?: string, opts: { manual?: boolean } =
   if (reason) toast('moon', t('Tracking stopped', 'Meten gestopt'), reason);
 }
 
+let parkMode = false;
+/** The park tracker needs a fresh speed at every take-off, so no still mode while it runs. */
+export function keepGpsActive(on: boolean) {
+  parkMode = on;
+  if (on && source && gpsMode === 'still') {
+    gpsMode = 'active';
+    source.setMode('active');
+    anchor = null;
+    recent = [];
+  }
+}
+
 /** Standing still for a while (breakfast, lunch, a long chat) puts the GPS in still mode. */
 function trackStillness(fix: RawFix) {
-  if (!source || store.get().demo) return;
+  if (!source || store.get().demo || parkMode) return;
   if (gpsMode === 'still') {
     if (anchor && haversine(anchor.lat, anchor.lng, fix.lat, fix.lng) > STILL_DISTANCE) {
       gpsMode = 'active';

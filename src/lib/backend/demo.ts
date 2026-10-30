@@ -6,7 +6,7 @@ import { dateKey } from '../store';
 import { get, set } from '../safeStorage';
 import { VOTE_CATS } from '../fun';
 import { t } from '../i18n';
-import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type Member, type MemberStats, type Photo, type SharedTrack, type Vote } from './types';
+import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type Member, type MemberStats, type ParkJump, type Photo, type SharedTrack, type Vote } from './types';
 
 // Local-only backend: your data lives in this browser, and 5 simulated friends ski around
 // Zettersfeld so every screen can be tried before Firebase is set up.
@@ -227,6 +227,20 @@ export function createDemoBackend(): Backend {
   });
   const savePhotos = () => void set('demo.photos', photos);
 
+  // ---- fun park: a few jumps from the friends so the park screen isn't empty ----
+  let jumps: ParkJump[] = [];
+  const jumpCbs = new Set<(j: ParkJump[]) => void>();
+  const emitJumps = () => jumpCbs.forEach((cb) => cb(jumps));
+  {
+    const r = rng(7);
+    const today = dateKey();
+    const t0 = Date.now() - 50 * 60_000;
+    friends.slice(0, 4).forEach((f, i) => {
+      for (let k = 0; k < 2 + (i % 2); k++)
+        jumps.push({ id: `demo-j-${i}-${k}`, by: f.uid, byName: f.name, color: f.color, t: t0 + (i * 3 + k) * 140_000, date: today, airMs: Math.round(420 + r() * 520 + i * 40), v: 6.5 + r() * 4, deg: i === 3 && k === 1 ? 372 : r() < 0.2 ? 190 : Math.round(r() * 40), kicker: 'M' });
+    });
+  }
+
   const myTracks = new Map<string, SharedTrack>();
   const bramOwn = friendStats[3].rides ?? [];
 
@@ -353,6 +367,18 @@ export function createDemoBackend(): Backend {
       photoCbs.add(cb);
       cb(photos);
       return () => photoCbs.delete(cb);
+    },
+    async addJump(j) {
+      const u = me();
+      if (!u) return;
+      jumps = [...jumps, { ...j, id: crypto.randomUUID(), by: u.uid, byName: u.name, color: u.color }];
+      emitJumps();
+    },
+    onJumps(date, cb) {
+      const send = (all: ParkJump[]) => cb(all.filter((j) => j.date === date));
+      jumpCbs.add(send);
+      send(jumps);
+      return () => jumpCbs.delete(send);
     },
     async publishTrack(tr) {
       myTracks.set(tr.date, tr);

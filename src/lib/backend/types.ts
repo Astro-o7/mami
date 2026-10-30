@@ -115,6 +115,25 @@ export interface SharedTrack {
 
 export type Unsub = () => void;
 
+export type KickerSize = 'S' | 'M' | 'L';
+
+/** One jump in the fun park, measured by the phone (see lib/park.ts). */
+export interface ParkJump {
+  id: string;
+  by: string;
+  byName: string;
+  color: string;
+  t: number;
+  date: string;
+  /** time in the air, ms */
+  airMs: number;
+  /** speed at take-off, m/s (GPS) */
+  v: number;
+  /** how far the body turned in the air, degrees (gyroscope) */
+  deg: number;
+  kicker: KickerSize;
+}
+
 export interface Backend {
   mode: 'demo' | 'firebase';
   onAuth(cb: (m: Member | null) => void): Unsub;
@@ -140,6 +159,9 @@ export interface Backend {
   addPhoto(p: Omit<Photo, 'id' | 'by' | 'byName' | 'color'>): Promise<void>;
   deletePhoto(id: string): Promise<void>;
   onPhotos(cb: (p: Photo[]) => void): Unsub;
+
+  addJump(j: Omit<ParkJump, 'id' | 'by' | 'byName' | 'color'>): Promise<void>;
+  onJumps(date: string, cb: (j: ParkJump[]) => void): Unsub;
 
   publishTrack(tr: SharedTrack): Promise<void>;
   getTracks(date: string): Promise<SharedTrack[]>;

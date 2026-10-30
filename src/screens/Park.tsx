@@ -1,0 +1,188 @@
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { locale, t } from '../lib/i18n';
+import { Avatar, Page } from '../components/ui';
+import { flight, KICKERS, spin, startParkTracker } from '../lib/park';
+import { keepGpsActive } from '../lib/services';
+import { dateKey, toast, useStore } from '../lib/store';
+import type { KickerSize, ParkJump } from '../lib/backend/types';
+
+const ParkScene = lazy(() => import('../components/ParkScene').then((m) => ({ default: m.ParkScene })));
+
+const num = (v: number, d: number) => v.toLocaleString(locale(), { minimumFractionDigits: d, maximumFractionDigits: d });
+
+/**
+ * The fun park: turn the tracker on at the top, jump, and every jump of the crew shows up as
+ * an arc over the kicker. Height and distance come from the airtime and the kicker's shape.
+ */
+export function Park({ onBack }: { onBack: () => void }) {
+  const me = useStore((s) => s.me)!;
+  const backend = useStore((s) => s.backend)!;
+  const [kicker, setKicker] = useState<KickerSize>('M');
+  const [jumps, setJumps] = useState<ParkJump[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [play, setPlay] = useState(0);
+  const [on, setOn] = useState(false);
+  const [inAir, setInAir] = useState(false);
+  const [pocket, setPocket] = useState(false);
+  const stop = useRef<(() => void) | null>(null);
+  const kickerRef = useRef(kicker);
+  kickerRef.current = kicker;
+
+  useEffect(() => backend.onJumps(dateKey(), setJumps), [backend]);
+  useEffect(() => () => {
+    stop.current?.();
+    keepGpsActive(false);
+  }, []);
+
+  const shown = useMemo(
+    () =>
+      jumps
+        .filter((j) => j.kicker === kicker)
+        .map((j) => ({ ...j, f: flight(KICKERS[j.kicker], j.airMs) }))
+        .sort((a, b) => b.t - a.t),
+    [jumps, kicker]
+  );
+  const scene = useMemo(() => shown.map((j) => ({ id: j.id, color: j.color, flight: j.f })), [shown]);
+
+  // a new jump of mine: show it straight away
+  const mineCount = jumps.filter((j) => j.by === me.uid).length;
+  const seen = useRef(mineCount);
+  useEffect(() => {
+    if (mineCount > seen.current) {
+      const last = [...jumps].reverse().find((j) => j.by === me.uid);
+      if (last) {
+        setSelected(last.id);
+        setPlay((p) => p + 1);
+      }
+    }
+    seen.current = mineCount;
+  }, [mineCount]);
+
+  const start = async () => {
+    const s = await startParkTracker(
+      (j) => {
+        navigator.vibrate?.(60);
+        void backend.addJump({ t: Date.now(), date: dateKey(), airMs: j.airMs, v: j.v, deg: j.deg, kicker: kickerRef.current });
+      },
+      setInAir
+    );
+    if (!s) return toast('alert', t('Motion sensor blocked', 'Bewegingssensor geblokkeerd'), t('Allow motion access in your phone settings.', 'Sta bewegingstoegang toe in je telefooninstellingen.'));
+    stop.current = s;
+    keepGpsActive(true);
+    setOn(true);
+  };
+  const end = () => {
+    stop.current?.();
+    stop.current = null;
+    keepGpsActive(false);
+    setOn(false);
+    setPocket(false);
+  };
+
+  const best = (key: (j: (typeof shown)[number]) => number) => shown.reduce<(typeof shown)[number] | null>((b, j) => (!b || key(j) > key(b) ? j : b), null);
+  const records = [
+    { label: t('Highest', 'Hoogste'), j: best((j) => j.f.height), val: (j: (typeof shown)[number]) => `${num(j.f.height, 1)} m` },
+    { label: t('Furthest', 'Verste'), j: best((j) => j.f.distance), val: (j: (typeof shown)[number]) => `${num(j.f.distance, 1)} m` },
+    { label: t('Most spin', 'Meeste draai'), j: best((j) => spin(j.deg)), val: (j: (typeof shown)[number]) => `${spin(j.deg)}°` }
+  ];
+
+  return (
+    <Page title={t('Fun park', 'Fun park')} onBack={onBack}>
+      <div className="park">
+        <div className="between" style={{ margin: '4px 0 10px' }}>
+          <span className="muted small">{t('Kicker size', 'Schansmaat')}</span>
+          <div className="seg">
+            {(['S', 'M', 'L'] as const).map((k) => (
+              <button key={k} className={kicker === k ? 'on' : ''} onClick={() => setKicker(k)}>
+                {t(...KICKERS[k].label)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="park-stage">
+          <Suspense fallback={<div className="park-scene" />}>
+            <ParkScene kicker={KICKERS[kicker]} jumps={scene} selected={selected} play={play} />
+          </Suspense>
+          {!shown.length && <div className="park-empty muted small">{t('No jumps on this kicker today yet.', 'Nog geen sprongen op deze schans vandaag.')}</div>}
+        </div>
+
+        <div className="card park-tracker">
+          {!on ? (
+            <>
+              <div className="grow">
+                <b>{t('Park tracker', 'Park tracker')}</b>
+                <div className="sub">{t('Keeps the screen on while you ride; the sensor stops when it goes off.', 'Houdt het scherm aan tijdens je run; de sensor stopt als het uitgaat.')}</div>
+              </div>
+              <button className="btn primary" onClick={start}>
+                {t('Turn on', 'Aanzetten')}
+              </button>
+            </>
+          ) : (
+            <>
+              <span className={`park-dot ${inAir ? 'air' : ''}`} aria-hidden="true" />
+              <div className="grow">
+                <b>{inAir ? t('In the air!', 'In de lucht!') : t('Ready. Go jump!', 'Klaar. Ga springen!')}</b>
+                <div className="sub">{t('Pocket screen: black, so nothing gets tapped.', 'Zakscherm: zwart, zodat er niets per ongeluk wordt aangetikt.')}</div>
+              </div>
+              <div className="park-actions">
+                <button className="btn sm" onClick={() => setPocket(true)}>
+                  {t('Pocket screen', 'Zakscherm')}
+                </button>
+                <button className="btn sm quiet" onClick={end}>
+                  {t('Stop', 'Stop')}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+
+        {!!shown.length && (
+          <div className="statgrid park-records">
+            {records.map((r) => (
+              <button key={r.label} className="stat" onClick={() => r.j && (setSelected(r.j.id), setPlay((p) => p + 1))}>
+                <span className="label">{r.label}</span>
+                <span className="value num">{r.j ? r.val(r.j) : '–'}</span>
+                <span className="muted small">{r.j ? r.j.byName.split(' ')[0] : ''}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="park-list">
+          {shown.map((j) => (
+            <button key={j.id} className={`list-item ${selected === j.id ? 'on' : ''}`} onClick={() => (setSelected(j.id), setPlay((p) => p + 1))}>
+              <Avatar name={j.byName} color={j.color} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <b style={{ display: 'block' }}>{j.by === me.uid ? t('You', 'Jij') : j.byName}</b>
+                <span className="muted small num">
+                  {num(j.airMs / 1000, 2)} s · {new Date(j.t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}
+                  {spin(j.deg) ? ` · ${spin(j.deg)}°` : ''}
+                </span>
+              </span>
+              <span style={{ textAlign: 'right' }} className="num">
+                <b style={{ display: 'block' }}>↑ {num(j.f.height, 1)} m</b>
+                <span className="muted small">→ {num(j.f.distance, 1)} m</span>
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className="muted small" style={{ margin: '14px 2px 24px' }}>
+          {t(
+            'Measured: time in the air (motion sensor) and spins (gyroscope). Height and distance are worked out from the airtime and the kicker size you pick; GPS is too coarse to see a landing.',
+            'Gemeten: tijd in de lucht (bewegingssensor) en draaien (gyroscoop). Hoogte en afstand zijn berekend uit de tijd in de lucht en de schansmaat die je kiest; GPS is te grof om een landing te zien.'
+          )}
+        </div>
+      </div>
+
+      {pocket && (
+        <div className="pocket" onDoubleClick={() => setPocket(false)}>
+          <span className={`park-dot ${inAir ? 'air' : ''}`} aria-hidden="true" />
+          <div>{t('Park tracker on', 'Park tracker aan')}</div>
+          <div className="small">{t('Double-tap to wake', 'Dubbeltik om terug te gaan')}</div>
+        </div>
+      )}
+    </Page>
+  );
+}
