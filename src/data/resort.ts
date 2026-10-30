@@ -160,10 +160,9 @@ const PISTE_LABELS: Record<string, string> = { peheimabfahrt: '8a', bidneralm: '
 const PISTE_NAMES: Record<string, string> = { faschingalm: 'Fasching' };
 const POI_NAMES: Record<string, string> = { 'alpengasthof-bidner': 'Bidner', 'die-alm': 'Alm', moar: 'Peppo’s', 'mecki-s': 'Mecki’s' };
 /** Our stay, halfway up the Pannenkoeken lift on its left (south-west) side. */
-const HOME: Poi = { id: 'pension-zettersfeld', name: 'Pension Zettersfeld', kind: 'home', pos: [46.86312, 12.79312] };
-// Only the huts and tops people actually meet at; OSM also has peaks well off the pistes.
-// "Pepo's am Berg" sits next to the Alm at the bottom of the Peppo lift; for us Peppo's is the hut at the top.
-const HIDDEN_POIS = new Set(['goiselemandl', 'pepo-s-am-berg']);
+const HOME: Poi = { id: 'pension-zettersfeld', name: 'Zettersfeld', kind: 'home', pos: [46.86312, 12.79312] };
+// Only the huts and tops we use (OSM has more peaks and huts): "Pepo's am Berg" sits next to the Alm, and for us Peppo's is the hut at the top.
+const HIDDEN_POIS = new Set(['goiselemandl', 'pepo-s-am-berg', 'faschingalm']);
 
 function withGroupNames(r: Resort): Resort {
   return {
