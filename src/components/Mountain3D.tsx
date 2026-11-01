@@ -73,6 +73,10 @@ export function Mountain3D({
   const toWorld = useRef<((lat: number, lng: number, lift?: number) => THREE.Vector3) | null>(null);
   // the scene only redraws when asked (saves the battery a 60 fps loop would eat)
   const redraw = useRef<() => void>(() => {});
+  // little animations (badges gliding, pins dropping) the render loop steps until they finish
+  const tweens = useRef<Tween[]>([]);
+  const crew = useRef(new Map<string, { sprite: THREE.Sprite; key: string; base: THREE.Vector2 }>());
+  const pins = useRef(new Map<string, THREE.Sprite>());
   const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading');
 
   useEffect(() => {
@@ -81,7 +85,7 @@ export function Mountain3D({
     loadDem().then((dem) => {
       if (disposed) return;
       if (!dem) return setState('missing');
-      cleanup = build(el.current!, dem, dynamic, toWorld, redraw, onReady);
+      cleanup = build(el.current!, dem, dynamic, toWorld, redraw, tweens, onReady);
       setState('ready');
     });
     return () => {
@@ -91,27 +95,73 @@ export function Mountain3D({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // crew and meetups change often: rebuild just that group
+  // crew and meetups change often. People glide to where they are now instead of jumping,
+  // new ones pop in, people who left shrink away; new meetup pins drop in.
   useEffect(() => {
     const g = dynamic.current;
     const w = toWorld.current;
     if (!g || !w) return;
-    for (const c of [...g.children]) {
-      g.remove(c);
-      disposeObject(c);
-    }
+    const add = (fn: Tween) => tweens.current.push(fn);
+    const seen = new Set<string>();
     for (const m of members) {
       const me = m.uid === meUid;
-      const s = badgeSprite(me ? t('You', 'Jij') : m.name.split(' ')[0], me ? '#7cc4ff' : m.color, me);
-      s.position.copy(w(m.lat, m.lng, 70));
-      s.renderOrder = me ? 31 : 30; // people are drawn over everything else
-      g.add(s);
+      const name = me ? t('You', 'Jij') : m.name.split(' ')[0];
+      const key = `${name}|${me ? '#7cc4ff' : m.color}|${me}`;
+      const to = w(m.lat, m.lng, 70);
+      seen.add(m.uid);
+      let c = crew.current.get(m.uid);
+      if (c && c.key !== key) {
+        g.remove(c.sprite);
+        disposeObject(c.sprite);
+        crew.current.delete(m.uid);
+        c = undefined;
+      }
+      if (!c) {
+        const sprite = badgeSprite(name, me ? '#7cc4ff' : m.color, me);
+        sprite.renderOrder = me ? 31 : 30; // people are drawn over everything else
+        sprite.position.copy(to);
+        const base = new THREE.Vector2(sprite.scale.x, sprite.scale.y);
+        sprite.scale.set(0.001, 0.001, 1);
+        g.add(sprite);
+        crew.current.set(m.uid, { sprite, key, base });
+        add(tween(520, (k) => sprite.scale.set(base.x * springOut(k), base.y * springOut(k), 1)));
+        continue;
+      }
+      const from = c.sprite.position.clone();
+      if (from.distanceTo(to) < 1) continue;
+      const sprite = c.sprite;
+      // far jumps (a reconnect) just snap; normal moves glide
+      if (from.distanceTo(to) > 1500) sprite.position.copy(to);
+      else add(tween(1100, (k) => sprite.position.lerpVectors(from, to, easeInOut(k))));
+    }
+    for (const [uid, c] of crew.current) {
+      if (seen.has(uid)) continue;
+      crew.current.delete(uid);
+      const { sprite, base } = c;
+      add(
+        tween(260, (k) => sprite.scale.set(base.x * (1 - k), base.y * (1 - k), 1), () => {
+          g.remove(sprite);
+          disposeObject(sprite);
+        })
+      );
+    }
+    const pinIds = new Set(meetups.map((m) => m.id));
+    for (const [id, sprite] of pins.current) {
+      if (pinIds.has(id)) continue;
+      g.remove(sprite);
+      disposeObject(sprite);
+      pins.current.delete(id);
     }
     for (const m of meetups) {
-      const s = pinSprite(m.kind === 'sos' ? '#f87171' : '#7cc4ff');
-      s.position.copy(w(m.lat, m.lng, 90));
-      s.renderOrder = 25;
-      g.add(s);
+      if (pins.current.has(m.id)) continue;
+      const sprite = pinSprite(m.kind === 'sos' ? '#f87171' : '#7cc4ff');
+      const to = w(m.lat, m.lng, 90);
+      const from = to.clone().add(new THREE.Vector3(0, 900, 0));
+      sprite.position.copy(from);
+      sprite.renderOrder = 25;
+      g.add(sprite);
+      pins.current.set(m.id, sprite);
+      add(tween(700, (k) => sprite.position.lerpVectors(from, to, bounceOut(k))));
     }
     redraw.current();
   }, [members, meUid, meetups, state]);
@@ -175,6 +225,7 @@ function build(
   dynamicRef: React.MutableRefObject<THREE.Group | null>,
   toWorldRef: React.MutableRefObject<((lat: number, lng: number, lift?: number) => THREE.Vector3) | null>,
   redrawRef: React.MutableRefObject<() => void>,
+  tweensRef: React.MutableRefObject<Tween[]>,
   onReady?: (api: Mountain3DApi) => void
 ) {
   const lat0 = (CROP.s + CROP.n) / 2;
@@ -191,7 +242,6 @@ function build(
 
   // ---- renderer, scene, camera ----
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  // 1.5× is sharp enough for a stylised model and draws ~45% fewer pixels than 2× on most phones
   // full sharpness: the map only draws when something changes, so this costs little battery
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
   spritePx = SPRITE_K * (host.clientHeight || 700) * renderer.getPixelRatio();
@@ -502,26 +552,34 @@ function build(
   controls.maxPolarAngle = 1.32;
   controls.minDistance = 700;
   controls.maxDistance = 11000;
-  controls.autoRotate = true;
+  controls.autoRotate = false;
   controls.autoRotateSpeed = 0.35;
-  controls.addEventListener('start', () => (controls.autoRotate = false));
-  controls.addEventListener('change', () => redraw());
-  // a short slow turn to show it's 3D, then it holds still until you touch it
-  const introTurn = setTimeout(() => (controls.autoRotate = false), 12_000);
-  const home = () => {
-    // far enough to see the whole diorama, block edges and all
-    controls.target.set(centre.x, centre.y - 150, centre.z - 200);
-    camera.position.set(centre.x - 2000, centre.y + 3500, centre.z + 6200);
-  };
-  home();
-
-  // smooth fly-to
-  let anim: { from: THREE.Vector3; to: THREE.Vector3; cFrom: THREE.Vector3; cTo: THREE.Vector3; t0: number } | null = null;
-  const flyTo = (target: THREE.Vector3, dist = 2600) => {
+  controls.zoomToCursor = true; // pinch and wheel zoom towards your fingers, not the middle
+  controls.addEventListener('start', () => {
     controls.autoRotate = false;
-    const dir = camera.position.clone().sub(controls.target).normalize();
-    anim = { from: controls.target.clone(), to: target, cFrom: camera.position.clone(), cTo: target.clone().add(dir.multiplyScalar(dist)), t0: performance.now() };
+    anim = null; // grabbing the map takes over from any flight
+  });
+  controls.addEventListener('change', () => redraw());
+  let introTurn = 0;
+  const homeView = () => ({
+    // far enough to see the whole diorama, block edges and all
+    target: new THREE.Vector3(centre.x, centre.y - 150, centre.z - 200),
+    cam: new THREE.Vector3(centre.x - 2000, centre.y + 3500, centre.z + 6200)
+  });
+
+  // camera flights: eased, and arcing up over the mountain when they go far, like a drone would
+  let anim: { from: THREE.Vector3; to: THREE.Vector3; cFrom: THREE.Vector3; cTo: THREE.Vector3; t0: number; ms: number; lift: number; ease: (k: number) => number; done?: () => void } | null = null;
+  const fly = (target: THREE.Vector3, cam: THREE.Vector3, opts: { ms?: number; ease?: (k: number) => number; done?: () => void } = {}) => {
+    controls.autoRotate = false;
+    const dist = target.distanceTo(controls.target);
+    const ms = REDUCE ? 1 : (opts.ms ?? Math.min(1500, 650 + dist * 0.18));
+    anim = { from: controls.target.clone(), to: target, cFrom: camera.position.clone(), cTo: cam, t0: performance.now(), ms, lift: Math.min(1800, dist * 0.35), ease: opts.ease ?? easeInOut, done: opts.done };
     redraw();
+  };
+  const flyTo = (target: THREE.Vector3, dist = 2600) => {
+    // keep the heading, but settle at a pleasant tilt
+    const dir = camera.position.clone().sub(controls.target).setY(0).normalize().multiplyScalar(dist * 0.78).setY(dist * 0.62);
+    fly(target, target.clone().add(dir));
   };
 
   const resize = () => {
@@ -540,12 +598,19 @@ function build(
   const loop = (now: number) => {
     raf = 0;
     if (anim) {
-      const k = Math.min(1, (now - anim.t0) / 900);
-      const e = 1 - Math.pow(1 - k, 3);
+      const k = Math.min(1, (now - anim.t0) / anim.ms);
+      const e = anim.ease(k);
       controls.target.lerpVectors(anim.from, anim.to, e);
       camera.position.lerpVectors(anim.cFrom, anim.cTo, e);
-      if (k >= 1) anim = null;
+      camera.position.y += Math.sin(Math.PI * e) * anim.lift; // the arc
+      if (k >= 1) {
+        const done = anim.done;
+        anim = null;
+        done?.();
+      }
     }
+    const tw = tweensRef.current;
+    if (tw.length) tweensRef.current = tw.filter((step) => step(now));
     controls.update();
     renderer.render(scene, camera);
     placeTip();
@@ -553,7 +618,7 @@ function build(
     const moved = camera.position.distanceTo(lastCam) + controls.target.distanceTo(lastTarget);
     lastCam.copy(camera.position);
     lastTarget.copy(controls.target);
-    if (anim || controls.autoRotate || moved > 0.3) redraw();
+    if (anim || controls.autoRotate || tweensRef.current.length || moved > 0.3) redraw();
   };
   // ---- names on a tap: a small label over the nearest station, place or piste sign ----
   const tip = document.createElement('div');
@@ -573,11 +638,23 @@ function build(
   }
   let down: { x: number; y: number; t: number } | null = null;
   const onDown = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY, t: performance.now() });
+  let lastTap = { t: 0, x: 0, y: 0 };
+  const ray = new THREE.Raycaster();
   const onUp = (e: PointerEvent) => {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || performance.now() - down.t > 500) return;
     const r = host.getBoundingClientRect();
     const x = e.clientX - r.left;
     const y = e.clientY - r.top;
+    // a double tap flies in towards that spot on the mountain
+    const now = performance.now();
+    if (now - lastTap.t < 320 && Math.hypot(x - lastTap.x, y - lastTap.y) < 30) {
+      lastTap = { t: 0, x: 0, y: 0 };
+      ray.setFromCamera(new THREE.Vector2((x / host.clientWidth) * 2 - 1, -(y / host.clientHeight) * 2 + 1), camera);
+      const hit = ray.intersectObject(terrain)[0];
+      if (hit) flyTo(hit.point, Math.max(controls.minDistance * 1.1, camera.position.distanceTo(controls.target) * 0.5));
+      return;
+    }
+    lastTap = { t: now, x, y };
     let best: (typeof pickables)[number] | null = null;
     let bd = 34;
     for (const p of pickables) {
@@ -613,6 +690,24 @@ function build(
   ro.observe(host);
   resize(); // sizes the canvas and draws the first frame
 
+  // the entrance: start high above, glide down onto the mountain, then a slow turn to show it's 3D
+  const { target: t0, cam: c0 } = homeView();
+  controls.target.copy(t0).add(new THREE.Vector3(0, -200, 0));
+  camera.position.copy(c0).add(new THREE.Vector3(2600, 5200, 3000));
+  host.classList.add('map3d-enter');
+  requestAnimationFrame(() => host.classList.add('map3d-in'));
+  fly(t0, c0, {
+    ms: 1900,
+    ease: easeOutQuint,
+    done: () => {
+      controls.autoRotate = true;
+      introTurn = window.setTimeout(() => {
+        controls.autoRotate = false;
+        redraw();
+      }, 9000);
+    }
+  });
+
   onReady?.({
     focus: (lat, lng) => flyTo(toWorld(lat, lng)),
     follow: (lat, lng) => {
@@ -625,15 +720,15 @@ function build(
       redraw();
     },
     reset: () => {
-      anim = null;
-      home();
-      redraw();
+      const { target, cam } = homeView();
+      fly(target, cam, { ms: 1200 });
     }
   });
 
   return () => {
     cancelAnimationFrame(raf);
     clearTimeout(introTurn);
+    tweensRef.current = [];
     tip.remove();
     redrawRef.current = () => {};
     ro.disconnect();
@@ -841,3 +936,36 @@ function disposeObject(o: THREE.Object3D) {
   }
 }
 
+
+// ---------- little animations ----------
+
+/** One step of an animation; returns false once it's done. */
+export type Tween = (now: number) => boolean;
+
+const REDUCE = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function tween(ms: number, apply: (k: number) => void, done?: () => void): Tween {
+  if (REDUCE) ms = 1;
+  let t0 = -1;
+  return (now) => {
+    if (t0 < 0) t0 = now;
+    const k = Math.min(1, (now - t0) / ms);
+    apply(k);
+    if (k >= 1) done?.();
+    return k < 1;
+  };
+}
+
+const easeInOut = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+const easeOutQuint = (k: number) => 1 - Math.pow(1 - k, 5);
+/** overshoots a little and settles, for things popping in */
+const springOut = (k: number) => 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);
+/** lands and bounces twice, for pins dropping onto the map */
+function bounceOut(k: number) {
+  const n = 7.5625;
+  const d = 2.75;
+  if (k < 1 / d) return n * k * k;
+  if (k < 2 / d) return n * (k -= 1.5 / d) * k + 0.75;
+  if (k < 2.5 / d) return n * (k -= 2.25 / d) * k + 0.9375;
+  return n * (k -= 2.625 / d) * k + 0.984375;
+}
