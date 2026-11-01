@@ -138,6 +138,22 @@ export interface ParkJump {
   kicker: KickerSize;
 }
 
+export type LiftState = 'open' | 'closed' | 'stopped';
+
+/** What the crew knows about a lift today: reported by hand or noticed by a phone in it. */
+export interface LiftStatus {
+  lift: string;
+  date: string;
+  state: LiftState;
+  /** a long (or short again) queue someone just stood in, seconds */
+  queue?: { s: number; t: number };
+  by: string;
+  byName: string;
+  /** 'auto' when a phone noticed it (stuck in the chair, long wait) */
+  how: 'report' | 'auto';
+  t: number;
+}
+
 export interface Backend {
   mode: 'demo' | 'firebase';
   onAuth(cb: (m: Member | null) => void): Unsub;
@@ -163,6 +179,9 @@ export interface Backend {
   addPhoto(p: Omit<Photo, 'id' | 'by' | 'byName' | 'color'>): Promise<void>;
   deletePhoto(id: string): Promise<void>;
   onPhotos(cb: (p: Photo[]) => void): Unsub;
+
+  setLiftStatus(st: Omit<LiftStatus, 'by' | 'byName'>): Promise<void>;
+  onLiftStatus(cb: (s: LiftStatus[]) => void): Unsub;
 
   addJump(j: Omit<ParkJump, 'id' | 'by' | 'byName' | 'color'>): Promise<void>;
   onJumps(date: string, cb: (j: ParkJump[]) => void): Unsub;

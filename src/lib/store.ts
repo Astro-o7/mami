@@ -1,7 +1,7 @@
 import { ls } from './safeStorage';
 import type { IconName } from '../components/icons';
 import { useSyncExternalStore } from 'react';
-import type { Backend, LiveLocation, Meetup, Member, MemberStats, Photo, Vote } from './backend/types';
+import type { Backend, LiftStatus, LiveLocation, Meetup, Member, MemberStats, Photo, Vote } from './backend/types';
 import type { Activity, DaySummary, TrackPoint } from './tracker/types';
 
 export type MapStyle = 'mami' | 'snow' | 'topo' | 'satellite';
@@ -20,6 +20,8 @@ export interface Settings {
   showSpeed?: boolean;
   /** 'auto' = daylight theme on the slopes (08:00–17:00), dark otherwise */
   theme: 'auto' | 'light' | 'dark';
+  /** lifts you get a ping about (closed, stopped, long queue); unset = the four chairlifts */
+  liftAlerts?: string[];
 }
 
 export interface Jump {
@@ -56,6 +58,7 @@ export interface State {
   locations: LiveLocation[];
   stats: MemberStats[];
   meetups: Meetup[];
+  liftStatus: LiftStatus[];
   settings: Settings;
   flags: Record<string, number>;
   unlocked: Record<string, number>; // achievement id → unlocked at
@@ -97,6 +100,7 @@ let state: State = {
   todayPoints: [],
   days: {},
   locations: [],
+  liftStatus: [],
   stats: [],
   meetups: [],
   settings: loadJSON<Settings>(SETTINGS_KEY, { lang: navigator.language?.toLowerCase().startsWith('en') ? 'en' : 'nl', mapStyle: 'mami', shareLocation: true, autoTrack: true, autoStop: '16:15', keepAwake: false, notifications: false, airtime: false, theme: 'auto' }),

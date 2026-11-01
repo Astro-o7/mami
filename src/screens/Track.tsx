@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { t, locale, kmh } from '../lib/i18n';
 import { Icon } from '../components/icons';
-import { PisteName, Stat } from '../components/ui';
+import { Modal, PisteName, Stat } from '../components/ui';
 import { liftById, pisteById, resort } from '../data/resort';
 import { fmtDuration, fmtKm, fmtRace, fmtTime, haversine, pathLength } from '../lib/geo';
 import { EVENING_HOUR, startTracking, stopTracking } from '../lib/services';
@@ -14,6 +14,7 @@ import { pickPhoto } from '../lib/photos';
 import { jumpHeight } from '../lib/airtime';
 import { nearPark } from '../lib/park';
 import { liftQueues } from '../lib/queue';
+import { DEFAULT_LIFT_ALERTS, reportLift, stateLabel, todayStatus } from '../lib/liftAlerts';
 import { ago } from '../lib/place';
 
 export function Track({ openDay, openCrew }: { openDay: (date: string) => void; openCrew: () => void }) {
@@ -148,7 +149,7 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
         </button>
       )}
       {!onLift && <ParkCard />}
-      {!onLift && <QueueCard />}
+      {!onLift && <LiftsCard />}
       {!onLift && <NextUp onOpen={openCrew} />}
       <Collected />
       <AirCard />
@@ -303,36 +304,60 @@ function NextUp({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** How busy the lifts are, from the crew's own waits at the bottom stations. */
-function QueueCard() {
+/**
+ * The lifts right now, from the crew: closed or stopped (reported, or noticed by a phone in
+ * the chair) and how long the queue is. Tap a lift to report it.
+ */
+function LiftsCard() {
   const stats = useStore((s) => s.stats);
   const locations = useStore((s) => s.locations);
-  const qs = liftQueues(stats, locations);
-  if (!qs.length) return null;
-  const label = { short: t('short', 'kort'), some: t('a bit', 'beetje'), long: t('long', 'lang') };
+  const all = useStore((s) => s.liftStatus);
+  const watched = useStore((s) => s.settings.liftAlerts) ?? DEFAULT_LIFT_ALERTS;
+  const [pick, setPick] = useState<string | null>(null);
+  const qs = new Map(liftQueues(stats, locations).map((q) => [q.lift, q]));
+  const status = todayStatus(all);
+  const ids = resort.lifts.map((l) => l.id).filter((id) => watched.includes(id) || qs.has(id) || (status.get(id)?.state ?? 'open') !== 'open');
+  if (!ids.length) return null;
   return (
     <div className="card" style={{ marginTop: 12 }}>
       <div className="between" style={{ marginBottom: 6 }}>
-        <b>{t('Lift queues now', 'Wachtrij nu')}</b>
-        <span className="muted small">{t('from the crew', 'van de crew')}</span>
+        <b>{t('Lifts now', 'Liften nu')}</b>
+        <span className="muted small">{t('tap to report', 'tik om te melden')}</span>
       </div>
-      {qs.map((q) => (
-        <div key={q.lift} className="queue-row">
-          <span className={`queue-dot ${q.level}`} aria-hidden="true" />
-          <span className="grow">
-            <b>{liftById.get(q.lift)?.name ?? q.lift}</b>
-            <span className="muted small">
-              {' '}
-              · {ago(q.t)}
-              {q.n > 1 ? ` · ${q.n}×` : ''}
+      {ids.map((id) => {
+        const q = qs.get(id);
+        const st = status.get(id);
+        const down = st && st.state !== 'open';
+        return (
+          <button key={id} className="queue-row" onClick={() => setPick(id)}>
+            <span className={`queue-dot ${down ? 'long' : q?.level ?? 'none'}`} aria-hidden="true" />
+            <span className="grow" style={{ minWidth: 0 }}>
+              <b>{liftById.get(id)?.name ?? id}</b>
+              <span className="muted small">
+                {down ? ` · ${st.how === 'auto' ? t('noticed', 'gezien') : t('reported', 'gemeld')} ${ago(st.t)}` : q ? ` · ${ago(q.t)}${q.n > 1 ? ` · ${q.n}×` : ''}` : ''}
+              </span>
             </span>
-          </span>
-          <span className={`queue-time ${q.level}`}>
-            {q.s < 60 ? t('no wait', 'geen wachttijd') : `~${Math.round(q.s / 60)} min`}
-            <span className="sr-only"> ({label[q.level]})</span>
-          </span>
-        </div>
-      ))}
+            <span className={`queue-time ${down ? 'long' : q?.level ?? 'none'}`}>
+              {down ? stateLabel(st.state) : q ? (q.s < 60 ? t('no wait', 'geen wachttijd') : `~${Math.round(q.s / 60)} min`) : t('no news', 'geen nieuws')}
+            </span>
+          </button>
+        );
+      })}
+      {pick && (
+        <Modal onClose={() => setPick(null)}>
+          <h3>
+            <Icon name="lift" /> {liftById.get(pick)?.name}
+          </h3>
+          <div className="sub" style={{ marginBottom: 12 }}>{t('What do you see? The crew gets a ping.', 'Wat zie je? De crew krijgt een melding.')}</div>
+          <div className="grid3">
+            {(['open', 'stopped', 'closed'] as const).map((s) => (
+              <button key={s} className={`btn ${s === 'open' ? '' : 'danger'}`} onClick={() => (void reportLift(pick, s), setPick(null))}>
+                {stateLabel(s)}
+              </button>
+            ))}
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

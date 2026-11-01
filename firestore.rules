@@ -40,6 +40,10 @@ service cloud.firestore {
       allow create: if isMember() && request.resource.data.by == request.auth.uid && request.resource.data.data.size() < 400000;
       allow delete: if isMember() && resource.data.by == request.auth.uid;
     }
+    match /lifts/{lift} {
+      allow read: if isMember();
+      allow write: if isMember() && request.resource.data.by == request.auth.uid && request.resource.data.lift == lift;
+    }
     match /jumps/{id} {
       allow read: if isMember();
       allow create: if isMember() && request.resource.data.by == request.auth.uid;

@@ -510,7 +510,7 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .forecast { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; text-align: center; }
 .forecast > div { display: grid; justify-items: center; gap: 4px; padding: 10px 0; border-radius: var(--radius-sm); background: var(--surface-2); }
 
-.queue-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.queue-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); width: 100%; text-align: left; }
 .queue-row:first-of-type { border-top: 0; }
 .queue-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .queue-dot.short, .queue-time.short { --q: var(--good); }
@@ -532,3 +532,6 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 
 .arrivals { display: grid; gap: 4px; margin-top: 10px; padding: 9px 11px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 13px; }
 .arrivals svg { vertical-align: -2px; }
+
+.queue-dot.none, .queue-time.none { --q: var(--faint); }
+.queue-time.none { font-weight: 500; }

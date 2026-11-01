@@ -15,6 +15,7 @@ vi.mock('./backend', () => ({
     onLocations: sub('locations'),
     onStats: sub('stats'),
     onMeetups: sub('meetups'),
+    onLiftStatus: sub('lifts'),
     onVotes: sub('votes'),
     onPhotos: sub('photos'),
     publishStats: async () => {},
@@ -31,15 +32,15 @@ describe('background listening', () => {
     const { boot } = await import('./services');
     await boot();
     h.auth!({ uid: 'me', name: 'Me', color: '#fff' });
-    expect([...h.live].sort()).toEqual(['locations', 'meetups', 'photos', 'stats', 'votes']);
+    expect([...h.live].sort()).toEqual(['lifts', 'locations', 'meetups', 'photos', 'stats', 'votes']);
 
     doc.visibilityState = 'hidden';
     h.onVis!();
-    expect([...h.live]).toEqual(['meetups']);
+    expect([...h.live].sort()).toEqual(['lifts', 'meetups']); // what pings you stays on
 
     doc.visibilityState = 'visible';
     h.onVis!();
-    expect(h.live.size).toBe(5);
+    expect(h.live.size).toBe(6);
     vi.useRealTimers();
   });
 });

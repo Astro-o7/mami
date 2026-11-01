@@ -7,12 +7,13 @@ import { JumpTest } from '../components/JumpTest';
 import { LogoMark, MOTTO, Wordmark } from '../brand/Logo';
 import { resort } from '../data/resort';
 import { requestMotion } from '../lib/airtime';
+import { DEFAULT_LIFT_ALERTS } from '../lib/liftAlerts';
 import { downloadStyle, offlineSince, tileList, TILE_STYLES } from '../lib/offline';
 import { MAP_STYLES } from '../components/MapView';
 import { clearSimulated, publishStats, simulateDay, stopTracking, syncAirtime } from '../lib/services';
 import { dateKey, SPEED_AGE, speedOn, store, toast, useStore, type MapStyle, type Settings as SettingsT } from '../lib/store';
 
-type GroupId = 'look' | 'profile' | 'day' | 'offline' | 'speed' | 'privacy' | 'alerts' | 'try' | 'about';
+type GroupId = 'look' | 'profile' | 'day' | 'offline' | 'speed' | 'privacy' | 'alerts' | 'lifts' | 'try' | 'about';
 const GROUPS: { id: GroupId; icon: IconName; label: [string, string] }[] = [
   { id: 'look', icon: 'sun', label: ['Display', 'Weergave'] },
   { id: 'profile', icon: 'user', label: ['Profile', 'Profiel'] },
@@ -21,6 +22,7 @@ const GROUPS: { id: GroupId; icon: IconName; label: [string, string] }[] = [
   { id: 'speed', icon: 'gauge', label: ['Speed', 'Snelheid'] },
   { id: 'privacy', icon: 'locate', label: ['Privacy', 'Privacy'] },
   { id: 'alerts', icon: 'bell', label: ['Alerts', 'Meldingen'] },
+  { id: 'lifts', icon: 'lift', label: ['Lifts', 'Liften'] },
   { id: 'try', icon: 'play', label: ['Try out', 'Uitproberen'] },
   { id: 'about', icon: 'heart', label: ['About', 'Over'] }
 ];
@@ -186,6 +188,29 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
                 }}
               />
             </Row>
+          </Group>
+
+          <Group id="lifts" title={t('Lift alerts', 'Liftmeldingen')}>
+            <div className="sub" style={{ marginBottom: 6 }}>
+              {t(
+                'A ping when a lift closes or stops, or the queue gets long (or short again). There is no live feed from the lift company: the crew reports it, and phones notice a stopped chair or a long wait by themselves.',
+                'Een melding als een lift dicht gaat of stilstaat, of de rij lang wordt (of weer kort). Er is geen live feed van de liftmaatschappij: de crew meldt het, en telefoons zien zelf een stilstaande stoel of lange wachttijd.'
+              )}
+            </div>
+            {resort.lifts.map((l) => {
+              const on = (settings.liftAlerts ?? DEFAULT_LIFT_ALERTS).includes(l.id);
+              return (
+                <Row key={l.id} title={l.name} sub={l.official}>
+                  <Switch
+                    checked={on}
+                    onChange={(v) => {
+                      const cur = settings.liftAlerts ?? DEFAULT_LIFT_ALERTS;
+                      set({ liftAlerts: v ? [...cur, l.id] : cur.filter((x) => x !== l.id) });
+                    }}
+                  />
+                </Row>
+              );
+            })}
           </Group>
 
           <Group id="try" title={t('Try out', 'Uitproberen')}>

@@ -6,7 +6,7 @@ import { dateKey } from '../store';
 import { get, set } from '../safeStorage';
 import { VOTE_CATS } from '../fun';
 import { t } from '../i18n';
-import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type Member, type MemberStats, type ParkJump, type Photo, type SharedTrack, type Vote } from './types';
+import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type LiftStatus, type Member, type MemberStats, type ParkJump, type Photo, type SharedTrack, type Vote } from './types';
 
 // Local-only backend: your data lives in this browser, and 5 simulated friends ski around
 // Zettersfeld so every screen can be tried before Firebase is set up.
@@ -233,6 +233,10 @@ export function createDemoBackend(): Backend {
   });
   const savePhotos = () => void set('demo.photos', photos);
 
+  // ---- lift status: one demo report so the lift card has something to show ----
+  let liftStatus: LiftStatus[] = [{ lift: 'schoberkopfl', date: dateKey(), state: 'closed', by: friends[1].uid, byName: friends[1].name, how: 'report', t: Date.now() - 25 * 60_000 }];
+  const liftCbs = new Set<(s: LiftStatus[]) => void>();
+
   // ---- fun park: a few jumps from the friends so the park screen isn't empty ----
   let jumps: ParkJump[] = [];
   const jumpCbs = new Set<(j: ParkJump[]) => void>();
@@ -373,6 +377,17 @@ export function createDemoBackend(): Backend {
       photoCbs.add(cb);
       cb(photos);
       return () => photoCbs.delete(cb);
+    },
+    async setLiftStatus(st) {
+      const u = me();
+      if (!u) return;
+      liftStatus = [...liftStatus.filter((x) => x.lift !== st.lift), { ...st, by: u.uid, byName: u.name }];
+      liftCbs.forEach((cb) => cb(liftStatus));
+    },
+    onLiftStatus(cb) {
+      liftCbs.add(cb);
+      cb(liftStatus);
+      return () => liftCbs.delete(cb);
     },
     async addJump(j) {
       const u = me();

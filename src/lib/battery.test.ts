@@ -92,7 +92,7 @@ describe('battery budget for a ski day', () => {
         publishStats: async () => void h.stats++,
         onStats: unsub, createMeetup: noop, rsvp: noop, deleteMeetup: noop, onMeetups: unsub,
         vote: noop, onVotes: unsub, addPhoto: noop, deletePhoto: noop, onPhotos: unsub,
-        addJump: noop, onJumps: unsub,
+        addJump: noop, onJumps: unsub, setLiftStatus: noop, onLiftStatus: unsub,
         publishTrack: noop, getTracks: async () => [], enablePush: async () => false
       }
     });

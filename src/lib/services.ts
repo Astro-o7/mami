@@ -3,6 +3,7 @@ import { t } from './i18n';
 import { getBackend } from './backend';
 import { fmtKm, haversine } from './geo';
 import { AT_SPOT_M, etaMinutes } from './meetup';
+import { onLiftStatus, reportMyQueue, watchMyLift } from './liftAlerts';
 import { liftById, resort } from '../data/resort';
 import type { Meetup, MemberStats, Rsvp, SharedTrack, Vote } from './backend/types';
 import { startAirtime } from './airtime';
@@ -91,6 +92,7 @@ export async function boot() {
     screenSubs = [];
     if (!me) return;
     subs.push(backend.onMeetups(onMeetups));
+    subs.push(backend.onLiftStatus(onLiftStatus));
     watchScreen();
     void publishStats();
     // resume tracking after a reload or the OS killing the tab
@@ -257,6 +259,7 @@ function onPoint(fix: RawFix) {
     if (activity === 'lift' && s.activity !== 'lift') lastAnalyze = 0;
     if (activity !== s.activity) patch.activity = activity;
   }
+  if (!s.demo) watchMyLift(p, (patch.activity ?? s.activity) === 'lift');
   // in a pocket nobody watches the speedometer: refresh the UI state now and then only
   if (!hidden || now - lastUi > UI_MS || patch.activity) {
     lastUi = now;
@@ -271,6 +274,12 @@ function onPoint(fix: RawFix) {
     daysDirty = true;
     store.set((st) => ({ days: { ...st.days, [st.todayKey]: day } }));
     checkChallenge(day);
+    // a ride that just started: a long queue (or a short one after a long one) is news
+    const newest = day.lifts[day.lifts.length - 1];
+    if (newest && newest.start !== lastRideStart && !s.demo) {
+      if (lastRideStart && newest.wait != null) reportMyQueue(newest.liftId, newest.wait, newest.start);
+      lastRideStart = newest.start;
+    }
     void checkAchievements();
     void checkBingo();
   }
@@ -580,6 +589,7 @@ export async function publishStats() {
 
 let seenMeetups: Set<string> | null = null;
 const reminded = new Set<string>();
+let lastRideStart = 0;
 const lateWarned = new Set<string>();
 
 function onMeetups(meetups: Meetup[]) {
@@ -622,6 +632,8 @@ export const EVENING_HOUR = 17;
 
 function checkSchedule() {
   const s = store.get();
+  const lastPt = s.todayPoints[s.todayPoints.length - 1];
+  if (s.tracking && !s.demo && !s.standby && lastPt) watchMyLift(lastPt, s.activity === 'lift', Date.now());
   const now = new Date();
   // auto stop in the evening
   if (s.tracking && s.settings.autoStop) {

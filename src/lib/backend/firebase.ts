@@ -25,7 +25,7 @@ import {
   query,
   where
 } from 'firebase/firestore';
-import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type Member, type MemberStats, type ParkJump, type Photo, type SharedTrack, type Vote } from './types';
+import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type LiftStatus, type Member, type MemberStats, type ParkJump, type Photo, type SharedTrack, type Vote } from './types';
 
 // Firestore layout (see firestore.rules):
 //   members/{uid}   profile + FCM tokens
@@ -36,6 +36,7 @@ import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup
 //   photos/{id}     crew photo wall, small JPEGs inline
 //   tracks/{date_uid} downsampled day track for the 3D crew replay
 //   jumps/{id}      fun park jumps (airtime, speed, rotation)
+//   lifts/{liftId}  today's lift status from the crew (closed, stopped, long queue)
 
 export function createFirebaseBackend(): Backend {
   const env = import.meta.env;
@@ -160,6 +161,13 @@ export function createFirebaseBackend(): Backend {
     },
     onPhotos(cb) {
       return onSnapshot(collection(db, 'photos'), (s) => cb(s.docs.map((d) => ({ ...(d.data() as Omit<Photo, 'id'>), id: d.id })).sort((a, b) => b.t - a.t)), logErr('photos'));
+    },
+    async setLiftStatus(st) {
+      const u = requireMe();
+      await setDoc(doc(db, 'lifts', st.lift), { ...st, by: u.uid, byName: u.name });
+    },
+    onLiftStatus(cb) {
+      return onSnapshot(collection(db, 'lifts'), (s) => cb(s.docs.map((d) => d.data() as LiftStatus)), logErr('lifts'));
     },
     async addJump(j) {
       const u = requireMe();
