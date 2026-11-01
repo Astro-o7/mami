@@ -41,7 +41,7 @@ export const SQUARES: Square[] = [
   { title: ['Lunch at Peppo’s', 'Lunch bij Peppo’s'], auto: (c) => visitedHut(c, /^moar$/) },
   { title: ['Pannenkoeken lift ride', 'Ritje Pannenkoekenlift'], auto: (c) => (c.life.liftCounts.bidner ?? 0) > 0 },
   { title: ['15 runs in a day', '15 afdalingen op een dag'], auto: (c) => c.days.some((d) => d.runs.length >= 15) },
-  { title: ['Catch some air', 'Even vliegen'], auto: (c) => (c.life.air?.count ?? 0) > 0 },
+  { title: ['Catch some air', 'Even vliegen'], auto: (c) => (c.life.air?.count ?? 0) > 0, alt: { title: ['Group photo at the top', 'Groepsfoto op de top'] } },
   { title: ['Last run after 16:00', 'Laatste afdaling na 16:00'], auto: (c) => c.days.some((d) => hour(d.lastRun) >= 16) },
   { title: ['Ski route 13', 'Skiroute 13'], auto: (c) => skied(c, '13') },
   { title: ['Snowball fight', 'Sneeuwballengevecht'] },

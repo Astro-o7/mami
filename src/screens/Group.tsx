@@ -33,7 +33,7 @@ const METRICS: MetricDef[] = [
   { id: 'day', title: ['Biggest day', 'Grootste dag'], icon: 'calendar', all: (s) => s.bestDay ?? 0, fmt: (v) => [fmtKm(v), 'km'] }
 ];
 
-const SPEED_METRICS = new Set(['speed', 'avg']);
+const SPEED_METRICS = new Set(['speed', 'avg', 'air']); // off for parents, like jumps
 
 type Tab = 'together' | 'ranks' | 'bingo';
 

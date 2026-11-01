@@ -147,7 +147,7 @@ export function Evening({ date, onBack }: { date: string; onBack: () => void }) 
         </Section>
       )}
 
-      {park && (
+      {park && fast && (
         <Section title={`Speeltuin · ${park.n} ${t('jumps', 'sprongen')}`}>
           <div className="grid3 statgrid">
             {[

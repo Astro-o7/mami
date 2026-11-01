@@ -11,9 +11,9 @@ import { DEFAULT_LAST_RIDE, DEFAULT_LAST_RIDE_WARN, DEFAULT_LIFT_ALERTS } from '
 import { downloadStyle, offlineSince, tileList, TILE_STYLES } from '../lib/offline';
 import { MAP_STYLES } from '../components/MapView';
 import { clearSimulated, publishStats, simulateDay, stopTracking, syncAirtime } from '../lib/services';
-import { dateKey, SPEED_AGE, speedOn, store, toast, useStore, type MapStyle, type Settings as SettingsT } from '../lib/store';
+import { dateKey, isAdmin, SPEED_AGE, speedOn, store, toast, useStore, type MapStyle, type Settings as SettingsT } from '../lib/store';
 
-type GroupId = 'look' | 'profile' | 'day' | 'offline' | 'speed' | 'privacy' | 'alerts' | 'lifts' | 'lastride' | 'try' | 'about';
+type GroupId = 'look' | 'profile' | 'day' | 'offline' | 'speed' | 'privacy' | 'alerts' | 'lifts' | 'lastride' | 'try' | 'admin' | 'about';
 const GROUPS: { id: GroupId; icon: IconName; label: [string, string] }[] = [
   { id: 'look', icon: 'sun', label: ['Display', 'Weergave'] },
   { id: 'profile', icon: 'user', label: ['Profile', 'Profiel'] },
@@ -25,6 +25,7 @@ const GROUPS: { id: GroupId; icon: IconName; label: [string, string] }[] = [
   { id: 'lifts', icon: 'lift', label: ['Lifts', 'Liften'] },
   { id: 'lastride', icon: 'clock', label: ['Last ride', 'Laatste rit'] },
   { id: 'try', icon: 'play', label: ['Try out', 'Uitproberen'] },
+  { id: 'admin', icon: 'user', label: ['Admin', 'Beheer'] },
   { id: 'about', icon: 'heart', label: ['About', 'Over'] }
 ];
 
@@ -38,6 +39,8 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
   const settings = useStore((s) => s.settings);
   const days = useStore((s) => s.days);
   const fast = useStore(speedOn);
+  const admin = useStore(isAdmin);
+  const previewParent = useStore((s) => s.previewParent);
   const set = (p: Partial<SettingsT>) => store.set({ settings: { ...settings, ...p } });
   const [active, setActive] = useState<GroupId>('look');
   const [edit, setEdit] = useState(false);
@@ -72,7 +75,7 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
     <Page title={t('Settings', 'Instellingen')} onBack={onBack}>
       <div className="settings">
         <nav className="settings-nav" aria-label={t('Settings groups', 'Groepen instellingen')}>
-          {GROUPS.map((g) => (
+          {GROUPS.filter((g) => g.id !== 'admin' || admin).map((g) => (
             <button key={g.id} className={active === g.id ? 'on' : ''} onClick={() => jump(g.id)} aria-current={active === g.id ? 'true' : undefined}>
               <Icon name={g.icon} size={20} />
               <span>{t(...g.label)}</span>
@@ -143,7 +146,7 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
           </Group>
 
           <Group id="speed" title={t('Speed', 'Snelheid')}>
-            <Row title={t('Show speed', 'Snelheid tonen')} sub={t(`km/h, top speeds, race times and rankings. Off by default over ${SPEED_AGE}`, `km/u, topsnelheden, racetijden en ranglijsten. Standaard uit boven de ${SPEED_AGE}`)}>
+            <Row title={t('Show speed', 'Snelheid tonen')} sub={t(`km/h, top speeds, race times, rankings and jumps (airtime, Speeltuin). Off by default over ${SPEED_AGE}`, `km/u, topsnelheden, racetijden, ranglijsten en sprongen (airtime, Speeltuin). Standaard uit boven de ${SPEED_AGE}`)}>
               <Switch
                 checked={fast}
                 onChange={(v) => {
@@ -152,19 +155,23 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
                 }}
               />
             </Row>
-            <Row title={t('Airtime', 'Airtime')} sub={t('Jumps from the motion sensor, just for fun', 'Sprongen via de bewegingssensor, voor de lol')}>
-              <Switch
-                checked={settings.airtime}
-                onChange={async (v) => {
-                  if (v && !(await requestMotion())) return toast('alert', t('Motion sensor blocked', 'Bewegingssensor geblokkeerd'), t('Allow motion access in your phone settings.', 'Sta bewegingstoegang toe in je telefooninstellingen.'));
-                  set({ airtime: v });
-                  syncAirtime();
-                }}
-              />
-            </Row>
-            <button className="btn sm ghost block" onClick={() => setJumpTest(true)}>
-              {t('Test the jump meter', 'Test de sprongmeter')}
-            </button>
+            {fast && (
+              <>
+                <Row title={t('Airtime', 'Airtime')} sub={t('Jumps from the motion sensor, just for fun', 'Sprongen via de bewegingssensor, voor de lol')}>
+                  <Switch
+                    checked={settings.airtime}
+                    onChange={async (v) => {
+                      if (v && !(await requestMotion())) return toast('alert', t('Motion sensor blocked', 'Bewegingssensor geblokkeerd'), t('Allow motion access in your phone settings.', 'Sta bewegingstoegang toe in je telefooninstellingen.'));
+                      set({ airtime: v });
+                      syncAirtime();
+                    }}
+                  />
+                </Row>
+                <button className="btn sm ghost block" onClick={() => setJumpTest(true)}>
+                  {t('Test the jump meter', 'Test de sprongmeter')}
+                </button>
+              </>
+            )}
           </Group>
 
           <Group id="privacy" title={t('Privacy', 'Privacy')}>
@@ -268,6 +275,17 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
               </button>
             )}
           </Group>
+
+          {admin && (
+            <Group id="admin" title={t('Admin', 'Beheer')}>
+              <Row
+                title={t('See it as a parent', 'Bekijk als ouder')}
+                sub={t('Speed, race times and jumps disappear, the way crew over 25 see Mami by default. Only for you, only now: your own stats stay as they are.', 'Snelheid, racetijden en sprongen verdwijnen, zoals de crew boven de 25 Mami standaard ziet. Alleen voor jou en alleen nu: je eigen statistieken blijven zoals ze zijn.')}
+              >
+                <Switch checked={!!previewParent} onChange={(v) => store.set({ previewParent: v })} />
+              </Row>
+            </Group>
+          )}
 
           <Group id="about" title={t('About', 'Over')}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14 }}>

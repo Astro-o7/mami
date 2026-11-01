@@ -155,7 +155,7 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
           <Big>
             {t('Bingo', 'Bingo')} {st.bingo?.length ?? 0}/16{bingoLines(st.bingo ?? []) ? ` · ${bingoLines(st.bingo ?? [])}× BINGO` : ''}
           </Big>
-          {(st.air?.best ?? 0) > 0 && (
+          {fast && (st.air?.best ?? 0) > 0 && (
             <Small>
               {t('Longest airtime', 'Langste airtime')}: <b style={{ color: '#fff' }}>{((st.air?.best ?? 0) / 1000).toFixed(2)} s</b> ({st.air?.count} {t('jumps', 'sprongen')})
             </Small>

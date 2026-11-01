@@ -10,7 +10,7 @@ import { startAirtime } from './airtime';
 import { bingoLines, bingoTicks } from './fun';
 import { achievementsFor, progressFor } from './achievements';
 import { challengeFor } from './challenges';
-import { bumpFlag, dateKey, speedOn, store, toast } from './store';
+import { bumpFlag, dateKey, ownSpeedOn, store, toast } from './store';
 import { analyzeDay, currentActivity } from './tracker/analyze';
 import { Recorder } from './tracker/recorder';
 import { noisyFix, rng, simulateFixes, skier, type SimState } from './tracker/sim';
@@ -154,7 +154,7 @@ let stopAir: (() => void) | null = null;
 /** Listens to the motion sensors while recording, if airtime is switched on. */
 export function syncAirtime() {
   const s = store.get();
-  const want = s.tracking && !s.demo && s.settings.airtime;
+  const want = s.tracking && !s.demo && s.settings.airtime && ownSpeedOn(s);
   if (want && !stopAir) stopAir = startAirtime(onJump);
   if (!want && stopAir) {
     stopAir();
@@ -536,7 +536,7 @@ export function lifetime(): MemberStats {
     out.bestDay = Math.max(out.bestDay!, d.skiDistance);
   }
   for (const jumps of Object.values(s.air)) for (const j of jumps) (out.air!.count++, (out.air!.best = Math.max(out.air!.best, j.ms)));
-  out.bingo = bingoTicks({ life: out, fast: speedOn(), days, flags: s.flags, photos: s.photos.filter((p) => p.by === out.uid).length }, s.bingo);
+  out.bingo = bingoTicks({ life: out, fast: ownSpeedOn(), days, flags: s.flags, photos: s.photos.filter((p) => p.by === out.uid).length }, s.bingo);
   const today = s.days[s.todayKey];
   if (today)
     out.today = {
@@ -566,7 +566,7 @@ export function achievementProgress() {
 async function checkAchievements() {
   const prog = achievementProgress();
   const s = store.get();
-  const fresh = achievementsFor(speedOn()).filter((a) => prog[a.id] >= 1 && !s.unlocked[a.id]);
+  const fresh = achievementsFor(ownSpeedOn()).filter((a) => prog[a.id] >= 1 && !s.unlocked[a.id]);
   if (!fresh.length) return;
   const unlocked = { ...s.unlocked };
   for (const a of fresh) unlocked[a.id] = Date.now();
@@ -582,7 +582,7 @@ export async function publishStats() {
   if (!me || !backend) return;
   lastStatsPublish = Date.now();
   const st = lifetime();
-  await backend.publishStats(speedOn() ? st : withoutSpeed(st)).catch(() => {});
+  await backend.publishStats(ownSpeedOn() ? st : withoutSpeed(st)).catch(() => {});
 }
 
 // ---------- meetups ----------

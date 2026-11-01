@@ -39,6 +39,7 @@ export function App() {
   const meetups = useStore((s) => s.meetups);
   const overlay = useStore((s) => s.overlay);
   const viewPhoto = useStore((s) => s.viewPhoto);
+  const previewParent = useStore((s) => s.previewParent);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [day, setDay] = useState<string | null>(null);
   const [seen, setSeen] = useState(() => Number(ls.get('mami.seenMeetups') || 0));
@@ -102,6 +103,11 @@ export function App() {
       {overlay?.kind === 'evening' && <Evening date={overlay.date} onBack={() => store.set({ overlay: undefined })} />}
       {overlay?.kind === 'park' && <Park onBack={() => store.set({ overlay: undefined })} />}
       {overlay?.kind === 'replay' && <Replay date={overlay.date} onClose={() => store.set({ overlay: undefined })} />}
+      {previewParent && (
+        <button className="preview-banner" onClick={() => store.set({ previewParent: false })}>
+          {t('Parent view', 'Ouderweergave')} · <u>{t('stop', 'stoppen')}</u>
+        </button>
+      )}
       {viewPhoto && <PhotoViewer id={viewPhoto} onClose={() => store.set({ viewPhoto: undefined })} />}
       <Toasts />
     </div>

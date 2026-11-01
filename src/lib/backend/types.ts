@@ -6,6 +6,8 @@ export interface Member {
   color: string;
   /** only used to switch the speed features off by default for grown-ups */
   birthYear?: number;
+  /** can preview the app as a parent sees it; set by hand on the member document */
+  admin?: boolean;
 }
 
 export interface MemberStats {

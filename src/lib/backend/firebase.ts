@@ -82,7 +82,7 @@ export function createFirebaseBackend(): Backend {
           return;
         }
         const data = snap.data() as Partial<Member> | undefined;
-        me = { uid: u.uid, name: data?.name ?? u.displayName ?? 'Skier', color: data?.color ?? AVATAR_COLORS[0], birthYear: data?.birthYear };
+        me = { uid: u.uid, name: data?.name ?? u.displayName ?? 'Skier', color: data?.color ?? AVATAR_COLORS[0], birthYear: data?.birthYear, admin: data?.admin === true };
         cb(me);
       });
     },

@@ -377,6 +377,7 @@ function LiftsCard() {
  * crew has been jumping today.
  */
 function ParkCard() {
+  const fast = useStore(speedOn);
   const live = useStore((s) => s.live);
   const activity = useStore((s) => s.activity);
   const backend = useStore((s) => s.backend);
@@ -385,6 +386,7 @@ function ParkCard() {
   useEffect(() => backend?.onJumps(todayKey, (j) => setCount(j.length)), [backend, todayKey]);
   const atPark = !!live && activity !== 'lift' && live.v < 1.5 && nearPark(live.lat, live.lng);
   const open = () => store.set({ overlay: { kind: 'park' } });
+  if (!fast) return null; // jumps are part of the sporty bits parents switched off
   if (atPark)
     return (
       <button className="card next-up park-prompt" style={{ marginTop: 12 }} onClick={open}>
@@ -466,7 +468,7 @@ function ChallengeCard() {
 
 /** Jumps today, when airtime is switched on. */
 function AirCard() {
-  const on = useStore((s) => s.settings.airtime);
+  const on = useStore((s) => s.settings.airtime && speedOn(s));
   const jumps = useStore((s) => s.air[s.todayKey]) ?? [];
   if (!on) return null;
   const best = Math.max(0, ...jumps.map((j) => j.ms));

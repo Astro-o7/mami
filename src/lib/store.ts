@@ -63,6 +63,8 @@ export interface State {
   stats: MemberStats[];
   meetups: Meetup[];
   liftStatus: LiftStatus[];
+  /** an admin looking at the app the way parents see it (this session only) */
+  previewParent?: boolean;
   settings: Settings;
   flags: Record<string, number>;
   unlocked: Record<string, number>; // achievement id → unlocked at
@@ -146,11 +148,23 @@ export const store = {
 export const SPEED_AGE = 25;
 
 /** Speed features are off by default for anyone over 25; the setting overrides either way. */
-export function speedOn(s: State = state): boolean {
+/**
+ * The sporty bits (speed, race times, jumps) as this person has them set: off by default above
+ * 25. This is what gets published.
+ */
+export function ownSpeedOn(s: State = state): boolean {
   if (s.settings.showSpeed != null) return s.settings.showSpeed;
   const y = s.me?.birthYear;
   return !(y && new Date().getFullYear() - y > SPEED_AGE);
 }
+
+/** What the screens show: the same, except while an admin previews the parent view. */
+export function speedOn(s: State = state): boolean {
+  return !s.previewParent && ownSpeedOn(s);
+}
+
+/** Admins (a flag on the member document; everyone in the demo) can preview the parent view. */
+export const isAdmin = (s: State = state) => !!s.me?.admin || s.backend?.mode === 'demo';
 
 export function useStore<T>(sel: (s: State) => T): T {
   return useSyncExternalStore(store.subscribe, () => sel(state));

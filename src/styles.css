@@ -539,3 +539,5 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .last-ride { width: 84px; height: 38px; padding: 0 6px; margin-right: 8px; flex: none; font-variant-numeric: tabular-nums; }
 .last-ride-note { display: flex; align-items: center; gap: 6px; margin: 2px 0 6px; padding: 7px 10px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--warn) 14%, transparent); font-size: 13px; font-weight: 600; }
 .last-ride-note svg { color: var(--warn); }
+
+.preview-banner { position: fixed; top: calc(6px + var(--safe-t)); left: 50%; transform: translateX(-50%); z-index: 2500; padding: 6px 14px; border-radius: 999px; background: #f5c86a; color: #1a1405; font-weight: 700; font-size: 12.5px; box-shadow: var(--shadow); white-space: nowrap; }
