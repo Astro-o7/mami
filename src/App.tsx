@@ -16,6 +16,7 @@ import { Wrapped } from './screens/Wrapped';
 import { Replay } from './screens/Replay';
 import { Settings } from './screens/Settings';
 import { Park } from './screens/Park';
+import { Evening } from './screens/Evening';
 import { PhotoViewer } from './components/Games';
 
 type Tab = 'ski' | 'map' | 'crew' | 'me';
@@ -98,6 +99,7 @@ export function App() {
       {day && <DayDetail date={day} onBack={() => setDay(null)} />}
       {overlay?.kind === 'wrapped' && <Wrapped onClose={() => store.set({ overlay: undefined })} />}
       {overlay?.kind === 'settings' && <Settings onBack={() => store.set({ overlay: undefined })} openDay={setDay} />}
+      {overlay?.kind === 'evening' && <Evening date={overlay.date} onBack={() => store.set({ overlay: undefined })} />}
       {overlay?.kind === 'park' && <Park onBack={() => store.set({ overlay: undefined })} />}
       {overlay?.kind === 'replay' && <Replay date={overlay.date} onClose={() => store.set({ overlay: undefined })} />}
       {viewPhoto && <PhotoViewer id={viewPhoto} onClose={() => store.set({ viewPhoto: undefined })} />}

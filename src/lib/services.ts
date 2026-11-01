@@ -616,6 +616,8 @@ export async function rsvp(id: string, r: Rsvp) {
   await checkAchievements();
 }
 
+export const EVENING_HOUR = 17;
+
 function checkSchedule() {
   const s = store.get();
   const now = new Date();
@@ -626,6 +628,14 @@ function checkSchedule() {
     const stopAt = new Date(now);
     stopAt.setHours(h, m, 0, 0);
     if (now >= stopAt && since < stopAt) void stopTracking(t(`Auto-stopped at ${s.settings.autoStop}. Great day on the mountain.`, `Automatisch gestopt om ${s.settings.autoStop}. Mooie dag op de berg.`));
+  }
+  // the evening summary, once a day from 17:00 (only for people who skied with us today)
+  const key = `mami.evening.${s.todayKey}`;
+  if (now.getHours() >= EVENING_HOUR && !ls.get(key) && s.stats.some((x) => x.today?.date === s.todayKey && x.today.runs > 0)) {
+    ls.set(key, '1');
+    toast('sunset', t('Evening summary is ready', 'Avondoverzicht staat klaar'), t('Who won the day? Open the Ski tab.', 'Wie won de dag? Kijk op het Ski-scherm.'), 9000);
+    if (s.settings.notifications && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible')
+      new Notification(t('Evening summary is ready', 'Avondoverzicht staat klaar'), { body: t('Who won the day?', 'Wie won de dag?'), icon: '/icon-192.png', tag: key });
   }
   // 10-minute meetup reminders
   for (const m of s.meetups) {

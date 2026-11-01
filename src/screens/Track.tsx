@@ -4,7 +4,7 @@ import { Icon } from '../components/icons';
 import { PisteName, Stat } from '../components/ui';
 import { liftById, pisteById, resort } from '../data/resort';
 import { fmtDuration, fmtKm, fmtRace, fmtTime, haversine, pathLength } from '../lib/geo';
-import { startTracking, stopTracking } from '../lib/services';
+import { EVENING_HOUR, startTracking, stopTracking } from '../lib/services';
 import { speedOn, store, useStore } from '../lib/store';
 import { challengeFor } from '../lib/challenges';
 import { useWeather, weatherIcon, weatherWarnings } from '../lib/weather';
@@ -135,6 +135,18 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
         </div>
       )}
 
+      {!onLift && new Date().getHours() >= EVENING_HOUR && (
+        <button className="card next-up evening-card" style={{ marginTop: 12 }} onClick={() => store.set({ overlay: { kind: 'evening', date: todayKey } })}>
+          <span className="count">
+            <Icon name="sunset" size={26} />
+          </span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <b style={{ display: 'block', fontSize: 16 }}>{t('Evening summary', 'Avondoverzicht')}</b>
+            <span className="muted small">{t('The crew’s day, the winners and tomorrow’s weather', 'De dag van de crew, de winnaars en het weer van morgen')}</span>
+          </span>
+          <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
+        </button>
+      )}
       {!onLift && <ParkCard />}
       {!onLift && <QueueCard />}
       {!onLift && <NextUp onOpen={openCrew} />}

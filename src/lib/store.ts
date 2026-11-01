@@ -67,7 +67,7 @@ export interface State {
   /** jumps per day */
   air: Record<string, Jump[]>;
   /** full-screen story pages */
-  overlay?: { kind: 'recap'; date: string } | { kind: 'wrapped' } | { kind: 'replay'; date: string } | { kind: 'settings' } | { kind: 'park' };
+  overlay?: { kind: 'recap'; date: string } | { kind: 'wrapped' } | { kind: 'replay'; date: string } | { kind: 'settings' } | { kind: 'park' } | { kind: 'evening'; date: string };
   /** photo open in the full-screen viewer (on top of any page) */
   viewPhoto?: string;
 }

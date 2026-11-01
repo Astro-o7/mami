@@ -21,7 +21,7 @@ interface Award {
 }
 
 // Crew awards for the day; each goes to whoever leads that category.
-const AWARDS: Award[] = [
+export const AWARDS: Award[] = [
   { icon: 'bolt', title: ['Speed of the day', 'Snelste van de dag'], pick: (t) => t.maxSpeed, speed: true, fmt: (v) => `${Math.round(v * 3.6)} ${kmh()}` },
   { icon: 'ski', title: ['Most kilometres', 'Meeste kilometers'], pick: (t) => t.skiDistance, fmt: (v) => `${fmtKm(v)} km` },
   { icon: 'repeat', title: ['Lap machine', 'Rondjesmachine'], pick: (d) => d.runs, fmt: (v) => `${v} ${t('runs', 'afdalingen')}` },
