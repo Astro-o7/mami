@@ -3,6 +3,20 @@ import { liftById, pisteById, resort } from '../../data/resort';
 import type { Activity, DaySummary, LiftRide, Run, Segment, TrackPoint } from './types';
 
 const MOVING = 0.8; // m/s
+const QUEUE_ZONE = 80; // m around the bottom station
+const QUEUE_MAX = 20 * 60_000; // longer than this is a break, not a queue
+
+/** How long you stood around the bottom station before the lift took you up. */
+export function queueTime(pts: TrackPoint[], i0: number, liftId: string): number | null {
+  const lift = liftById.get(liftId);
+  if (!lift) return null;
+  const [lat, lng] = lift.path[0];
+  let j = i0;
+  while (j > 0 && pts[j - 1].t > pts[j].t - 180_000 && haversine(pts[j - 1].lat, pts[j - 1].lng, lat, lng) < QUEUE_ZONE && pts[j - 1].v < 3) j--;
+  // the first point in the zone is still the run coming in: the queue starts when you stop
+  const ms = pts[i0].t - pts[j].t;
+  return ms > QUEUE_MAX ? null : ms;
+}
 
 const lengths = new Map<string, number>();
 export function pisteLength(id: string) {
@@ -206,6 +220,8 @@ export function analyzeDay(date: string, pts: TrackPoint[]): DaySummary {
       i0: seg.i0,
       i1: seg.i1
     };
+    const wait = queueTime(pts, seg.i0, ride.liftId);
+    if (wait != null) ride.wait = wait;
     sum.lifts.push(ride);
     sum.liftDistance += ride.distance;
     sum.liftTime += ride.end - ride.start;

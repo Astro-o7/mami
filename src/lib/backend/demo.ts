@@ -132,6 +132,12 @@ function fakeStats(i: number, name: string, color: string): MemberStats {
   s.today!.lifts = today.rides.length;
   s.today!.huts = Object.keys(s.huts).slice(0, 1);
   s.today!.air = s.air;
+  // a queue a while ago at a couple of lifts, so the queue card has something to show
+  const ago = (m: number) => Date.now() - m * 60_000;
+  s.today!.waits = [
+    { l: 'zettersfeldbahn', t: ago(12 + i * 3), s: 240 + i * 70 },
+    { l: i % 2 ? 'steinermandl' : 'faschingalm', t: ago(6 + i * 4), s: i % 2 ? 40 + i * 15 : 520 + i * 40 }
+  ];
   return s;
 }
 

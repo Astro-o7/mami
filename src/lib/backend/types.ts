@@ -49,6 +49,8 @@ export interface MemberStats {
     lifts?: number;
     huts?: string[];
     air?: { count: number; best: number };
+    /** recent lift queues: lift, boarding time, seconds waited */
+    waits?: { l: string; t: number; s: number }[];
   };
   updatedAt: number;
 }

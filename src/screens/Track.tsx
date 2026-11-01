@@ -13,6 +13,8 @@ import { hutName } from '../lib/fun';
 import { pickPhoto } from '../lib/photos';
 import { jumpHeight } from '../lib/airtime';
 import { nearPark } from '../lib/park';
+import { liftQueues } from '../lib/queue';
+import { ago } from '../lib/place';
 
 export function Track({ openDay, openCrew }: { openDay: (date: string) => void; openCrew: () => void }) {
   const me = useStore((s) => s.me)!;
@@ -134,6 +136,7 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
       )}
 
       {!onLift && <ParkCard />}
+      {!onLift && <QueueCard />}
       {!onLift && <NextUp onOpen={openCrew} />}
       <Collected />
       <AirCard />
@@ -285,6 +288,39 @@ function NextUp({ onOpen }: { onOpen: () => void }) {
       </span>
       <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
     </button>
+  );
+}
+
+/** How busy the lifts are, from the crew's own waits at the bottom stations. */
+function QueueCard() {
+  const stats = useStore((s) => s.stats);
+  const qs = liftQueues(stats);
+  if (!qs.length) return null;
+  const label = { short: t('short', 'kort'), some: t('a bit', 'beetje'), long: t('long', 'lang') };
+  return (
+    <div className="card" style={{ marginTop: 12 }}>
+      <div className="between" style={{ marginBottom: 6 }}>
+        <b>{t('Lift queues now', 'Wachtrij nu')}</b>
+        <span className="muted small">{t('from the crew', 'van de crew')}</span>
+      </div>
+      {qs.map((q) => (
+        <div key={q.lift} className="queue-row">
+          <span className={`queue-dot ${q.level}`} aria-hidden="true" />
+          <span className="grow">
+            <b>{liftById.get(q.lift)?.name ?? q.lift}</b>
+            <span className="muted small">
+              {' '}
+              · {ago(q.t)}
+              {q.n > 1 ? ` · ${q.n}× ${t('measured', 'gemeten')}` : ''}
+            </span>
+          </span>
+          <span className={`queue-time ${q.level}`}>
+            {q.s < 60 ? t('no wait', 'geen wachttijd') : `~${Math.round(q.s / 60)} min`}
+            <span className="sr-only"> ({label[q.level]})</span>
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }
 

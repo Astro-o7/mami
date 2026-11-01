@@ -509,3 +509,13 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .weather-warn svg { color: var(--warn); flex: none; }
 .forecast { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; text-align: center; }
 .forecast > div { display: grid; justify-items: center; gap: 4px; padding: 10px 0; border-radius: var(--radius-sm); background: var(--surface-2); }
+
+.queue-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.queue-row:first-of-type { border-top: 0; }
+.queue-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.queue-dot.short, .queue-time.short { --q: var(--good); }
+.queue-dot.some, .queue-time.some { --q: var(--warn); }
+.queue-dot.long, .queue-time.long { --q: var(--bad); }
+.queue-dot { background: var(--q); }
+.queue-time { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--q); white-space: nowrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

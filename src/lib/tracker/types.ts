@@ -50,6 +50,8 @@ export interface LiftRide {
   gain: number;
   i0: number;
   i1: number;
+  /** time spent at the bottom station before the ride, ms (the queue) */
+  wait?: number;
 }
 
 export interface Segment {

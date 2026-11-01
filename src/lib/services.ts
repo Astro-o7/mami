@@ -270,6 +270,9 @@ function onPoint(fix: RawFix) {
     daysDirty = true;
     store.set((st) => ({ days: { ...st.days, [st.todayKey]: day } }));
     checkChallenge(day);
+    // a new lift ride: tell the crew how long the queue was while it's still news
+    if (day.lifts.length > liftsSeen && !s.demo) void publishStats();
+    liftsSeen = day.lifts.length;
     void checkAchievements();
     void checkBingo();
   }
@@ -291,6 +294,8 @@ function onPoint(fix: RawFix) {
   }
   if (now - lastStatsPublish > STATS_MS) void publishStats();
 }
+
+let liftsSeen = 0;
 
 function checkChallenge(day: DaySummary) {
   const c = challengeFor(day.date);
@@ -540,7 +545,8 @@ export function lifetime(): MemberStats {
       avgSpeed: today.avgSpeed,
       lifts: today.lifts.length,
       huts: (today.huts ?? []).map((h) => h.id),
-      air: { count: (s.air[today.date] ?? []).length, best: Math.max(0, ...(s.air[today.date] ?? []).map((j) => j.ms)) }
+      air: { count: (s.air[today.date] ?? []).length, best: Math.max(0, ...(s.air[today.date] ?? []).map((j) => j.ms)) },
+      waits: today.lifts.filter((l) => l.wait != null).slice(-4).map((l) => ({ l: l.liftId, t: l.start, s: Math.round(l.wait! / 1000) }))
     };
   return out;
 }
