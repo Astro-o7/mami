@@ -324,7 +324,7 @@ function QueueCard() {
             <span className="muted small">
               {' '}
               · {ago(q.t)}
-              {q.n > 1 ? ` · ${q.n}× ${t('measured', 'gemeten')}` : ''}
+              {q.n > 1 ? ` · ${q.n}×` : ''}
             </span>
           </span>
           <span className={`queue-time ${q.level}`}>

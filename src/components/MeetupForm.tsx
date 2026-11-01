@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { t } from '../lib/i18n';
 import { resort } from '../data/resort';
 import { createMeetup } from '../lib/services';
-import { toast, useStore } from '../lib/store';
+import { store, toast, useStore } from '../lib/store';
+import { quickMeetups, type QuickMeetup } from '../lib/meetup';
+import { fmtTime } from '../lib/geo';
 import { Modal } from './ui';
 import { Icon } from './icons';
 
@@ -27,6 +29,45 @@ export function MeetupForm({ at: preset, onClose, onPickOnMap }: { at?: [number,
   const [time, setTime] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState<QuickMeetup | null>(null);
+  const quick = preset ? [] : quickMeetups(new Date(), live ?? undefined);
+
+  // one tap sends it; the confirmation keeps an undo for a mis-tap
+  const sendQuick = async (q: QuickMeetup) => {
+    setBusy(true);
+    await createMeetup({ kind: 'meetup', title: q.title, place: q.place, lat: q.pos[0], lng: q.pos[1], at: q.at });
+    setBusy(false);
+    setSent(q);
+  };
+  const undo = async () => {
+    const s = store.get();
+    const m = s.meetups.find((x) => x.by === s.me?.uid && x.at === sent?.at && x.title === sent?.title);
+    if (m) await s.backend?.deleteMeetup(m.id);
+    setSent(null);
+  };
+
+  if (sent)
+    return (
+      <Modal onClose={onClose}>
+        <div className="center" style={{ padding: '10px 0 4px' }}>
+          <div className="ico-tile" style={{ margin: '0 auto 12px', color: 'var(--good)' }}>
+            <Icon name="check" size={22} />
+          </div>
+          <h3 style={{ justifyContent: 'center', margin: '0 0 4px' }}>{t('Sent to everyone', 'Naar iedereen gestuurd')}</h3>
+          <div className="muted">
+            {sent.title} · {sent.place} · {fmtTime(sent.at)}
+          </div>
+        </div>
+        <div className="grid2 mt2">
+          <button className="btn" onClick={undo}>
+            {t('Undo', 'Ongedaan maken')}
+          </button>
+          <button className="btn primary" onClick={onClose}>
+            {t('Done', 'Klaar')}
+          </button>
+        </div>
+      </Modal>
+    );
 
   const at = () => {
     if (time) {
@@ -50,6 +91,22 @@ export function MeetupForm({ at: preset, onClose, onPickOnMap }: { at?: [number,
   return (
     <Modal onClose={onClose}>
       <h3>{t('New meetup', 'Nieuwe afspraak')}</h3>
+      {quick.length > 0 && (
+        <div className="field">
+          <span>{t('In one tap', 'Met één tik')}</span>
+          <div className="quick-meetups">
+            {quick.map((q) => (
+              <button key={q.title} className="quick-meetup" disabled={busy} onClick={() => sendQuick(q)}>
+                <b>{q.title}</b>
+                <span className="muted small">
+                  {q.place} · {fmtTime(q.at)}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="muted small" style={{ marginTop: 8 }}>{t('Or make your own:', 'Of stel zelf samen:')}</div>
+        </div>
+      )}
       <label className="field">
         <span>{t('What', 'Wat')}</span>
         <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} />

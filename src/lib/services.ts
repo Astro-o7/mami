@@ -1,7 +1,8 @@
 import { del, get, ls, set } from './safeStorage';
 import { t } from './i18n';
 import { getBackend } from './backend';
-import { haversine } from './geo';
+import { fmtKm, haversine } from './geo';
+import { AT_SPOT_M, etaMinutes } from './meetup';
 import { liftById, resort } from '../data/resort';
 import type { Meetup, MemberStats, Rsvp, SharedTrack, Vote } from './backend/types';
 import { startAirtime } from './airtime';
@@ -579,6 +580,7 @@ export async function publishStats() {
 
 let seenMeetups: Set<string> | null = null;
 const reminded = new Set<string>();
+const lateWarned = new Set<string>();
 
 function onMeetups(meetups: Meetup[]) {
   const { me, settings } = store.get();
@@ -640,7 +642,20 @@ function checkSchedule() {
   // 10-minute meetup reminders
   for (const m of s.meetups) {
     const mins = (m.at - Date.now()) / 60_000;
-    if (m.rsvp[s.me?.uid ?? ''] === 'yes' && mins > 0 && mins <= 10 && !reminded.has(m.id)) {
+    const going = m.kind === 'meetup' && m.rsvp[s.me?.uid ?? ''] === 'yes';
+    // far away and short on time: say so early enough to make it
+    if (going && s.live && mins > 0 && mins <= 25 && !lateWarned.has(m.id)) {
+      const d = haversine(s.live.lat, s.live.lng, m.lat, m.lng);
+      const eta = etaMinutes(d);
+      if (d > AT_SPOT_M && eta >= mins - 2) {
+        lateWarned.add(m.id);
+        reminded.add(m.id);
+        toast('clock', t(`Leave now for ${m.title}`, `Vertrek nu naar ${m.title}`), t(`${fmtKm(d)} km to ${m.place}, about ${eta} min. Starts in ${Math.ceil(mins)} min.`, `${fmtKm(d)} km naar ${m.place}, ongeveer ${eta} min. Begint over ${Math.ceil(mins)} min.`), 12000, 'bad');
+        navigator.vibrate?.([300, 120, 300]);
+        continue;
+      }
+    }
+    if (going && mins > 0 && mins <= 10 && !reminded.has(m.id)) {
       reminded.add(m.id);
       toast('clock', t(`${m.title} in ${Math.ceil(mins)} min`, `${m.title} over ${Math.ceil(mins)} min`), m.place, 9000);
       navigator.vibrate?.([200, 100, 200]);

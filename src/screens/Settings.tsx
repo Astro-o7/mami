@@ -10,7 +10,7 @@ import { requestMotion } from '../lib/airtime';
 import { downloadStyle, offlineSince, tileList, TILE_STYLES } from '../lib/offline';
 import { MAP_STYLES } from '../components/MapView';
 import { clearSimulated, publishStats, simulateDay, stopTracking, syncAirtime } from '../lib/services';
-import { SPEED_AGE, speedOn, store, toast, useStore, type MapStyle, type Settings as SettingsT } from '../lib/store';
+import { dateKey, SPEED_AGE, speedOn, store, toast, useStore, type MapStyle, type Settings as SettingsT } from '../lib/store';
 
 type GroupId = 'look' | 'profile' | 'day' | 'offline' | 'speed' | 'privacy' | 'alerts' | 'try' | 'about';
 const GROUPS: { id: GroupId; icon: IconName; label: [string, string] }[] = [
@@ -203,6 +203,9 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
               }}
             >
               {busy ? t('Generating…', 'Bezig…') : t('Simulate a ski day', 'Simuleer een skidag')}
+            </button>
+            <button className="btn sm ghost block mt" onClick={() => store.set({ overlay: { kind: 'evening', date: dateKey() } })}>
+              {t('Preview the evening summary', 'Bekijk het avondoverzicht alvast')}
             </button>
             {Object.values(days).some((d) => d.simulated) && (
               <button className="btn sm ghost block mt" onClick={() => clearSimulated()}>

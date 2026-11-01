@@ -80,7 +80,7 @@ export function WeatherSheet({ w, onClose }: { w: Weather; onClose: () => void }
             <span className="muted small">{i === 0 ? t('Today', 'Vandaag') : day(d.date)}</span>
             <Icon name={weatherIcon(d.code)} size={22} style={{ color: 'var(--accent)' }} />
             <b className="num">
-              {Math.round(d.max)}° <span className="muted">{Math.round(d.min)}°</span>
+              {Math.round(d.max)}°<span className="muted"> / {Math.round(d.min)}°</span>
             </b>
             <span className="small" style={{ color: d.snow >= 1 ? 'var(--accent)' : 'var(--faint)' }}>{d.snow >= 1 ? `${Math.round(d.snow)} cm` : '–'}</span>
           </div>

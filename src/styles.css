@@ -525,3 +525,10 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .evening-total span { font-size: 17px; color: var(--muted); font-family: var(--font-ui); font-weight: 600; letter-spacing: 0; }
 .evening-faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 14px; }
 .evening-faces .avatar { width: 28px; height: 28px; font-size: 11px; }
+
+.quick-meetups { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.quick-meetup { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--line); }
+.quick-meetup:active { border-color: var(--accent); }
+
+.arrivals { display: grid; gap: 4px; margin-top: 10px; padding: 9px 11px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 13px; }
+.arrivals svg { vertical-align: -2px; }

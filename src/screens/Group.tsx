@@ -5,7 +5,8 @@ import { Icon, type IconName } from '../components/icons';
 import { Avatar, EmptyState, Rank, Section } from '../components/ui';
 import { difficultyColor, difficultyName, resort } from '../data/resort';
 import type { Meetup, MemberStats, Rsvp } from '../lib/backend/types';
-import { fmtKm, fmtRace, fmtTime } from '../lib/geo';
+import { fmtKm, fmtRace, fmtTime, haversine } from '../lib/geo';
+import { AT_SPOT_M, etaMinutes } from '../lib/meetup';
 import { rsvp } from '../lib/services';
 import { ls } from '../lib/safeStorage';
 import { liftBuddies } from '../lib/fun';
@@ -313,6 +314,44 @@ function OnMountain({ onMap }: { onMap: () => void }) {
   );
 }
 
+/** Close to meetup time: who's there already and who's still on the way (from live positions). */
+function Arrivals({ m, me }: { m: Meetup; me: string }) {
+  const locations = useStore((s) => s.locations);
+  const live = useStore((s) => s.live);
+  const going = Object.entries(m.rsvp).filter(([, r]) => r !== 'no').map(([uid]) => uid);
+  const pos = (uid: string) => (uid === me && live ? { lat: live.lat, lng: live.lng, name: t('You', 'Jij') } : locations.find((l) => l.uid === uid));
+  const rows = going
+    .map((uid) => {
+      const p = pos(uid);
+      return p && { uid, name: uid === me ? t('You', 'Jij') : p.name.split(' ')[0], d: haversine(p.lat, p.lng, m.lat, m.lng) };
+    })
+    .filter((x): x is { uid: string; name: string; d: number } => !!x);
+  if (!rows.length) return null;
+  const there = rows.filter((r) => r.d <= AT_SPOT_M);
+  const away = rows.filter((r) => r.d > AT_SPOT_M).sort((a, b) => b.d - a.d);
+  return (
+    <div className="arrivals">
+      {there.length > 0 && (
+        <div>
+          <Icon name="check" size={14} style={{ color: 'var(--good)' }} /> {t('There', 'Er al')}: {there.map((r) => r.name).join(', ')}
+        </div>
+      )}
+      {away.length > 0 && (
+        <div>
+          <Icon name="clock" size={14} style={{ color: 'var(--warn)' }} /> {t('On the way', 'Onderweg')}:{' '}
+          {away.slice(0, 4).map((r, i) => (
+            <span key={r.uid}>
+              {i ? ', ' : ''}
+              {r.name} <span className="muted">~{Math.max(1, etaMinutes(r.d))} min</span>
+            </span>
+          ))}
+          {away.length > 4 ? ` +${away.length - 4}` : ''}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function MeetupCard({ m, me, people, onMap, onDelete }: { m: Meetup; me: string; people: MemberStats[]; onMap: () => void; onDelete?: () => void }) {
   const mins = Math.round((m.at - Date.now()) / 60_000);
   const time = fmtTime(m.at);
@@ -337,6 +376,7 @@ function MeetupCard({ m, me, people, onMap, onDelete }: { m: Meetup; me: string;
         {m.place} · {when}
       </div>
       {m.note && <div style={{ marginTop: 8 }}>{m.note}</div>}
+      {!sos && mins <= 25 && mins > -30 && <Arrivals m={m} me={me} />}
       {!sos && (
         <>
           <div className="flex" style={{ gap: 10, marginTop: 12 }}>
