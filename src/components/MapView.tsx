@@ -77,6 +77,12 @@ export function MapView(props: MapViewProps) {
     const m = L.map(el.current!, {
       zoomControl: false,
       zoomSnap: 0.25,
+      // smooth: half-step zoom buttons, a gentler wheel, a longer glide after a flick
+      zoomDelta: 0.5,
+      wheelPxPerZoomLevel: 90,
+      wheelDebounceTime: 20,
+      inertiaDeceleration: 2200,
+      easeLinearity: 0.18,
       attributionControl: true,
       maxBounds: L.latLngBounds(resort.bounds).pad(1.5),
       minZoom: 12,
@@ -86,6 +92,12 @@ export function MapView(props: MapViewProps) {
       doubleClickZoom: props.interactive !== false
     }).fitBounds(resort.bounds, { padding: [10, 10] });
     map.current = m;
+    // the live map opens with a short glide in from a little further out
+    if (props.interactive !== false && !props.track && !REDUCE) {
+      const z = m.getZoom();
+      m.setZoom(z - 0.75, { animate: false });
+      requestAnimationFrame(() => m.flyTo(m.getCenter(), z, { duration: 0.9, easeLinearity: 0.15 }));
+    }
     m.createPane('pistes').style.zIndex = '410';
     m.createPane('track').style.zIndex = '420';
     // numbers, lift stations and POIs sit above a recorded track so they stay readable
@@ -234,22 +246,41 @@ export function MapView(props: MapViewProps) {
     if (props.pick) L.marker(props.pick, { icon: L.divIcon({ className: '', html: `<div class="meet-pin">${iconHtml('pin', 14, '#06162f')}</div>`, iconSize: [30, 30], iconAnchor: [15, 34] }), zIndexOffset: 1000 }).addTo(g);
   }, [props.scrub, props.maxAt, props.pick]);
 
-  // live group members: small dots, name on tap
+  // live group members: small dots, name on tap. Markers stay and glide to the new spot, so an
+  // open popup stays open and nobody jumps; new people pop in, new meetup pins drop in.
+  const memberMarks = useRef(new Map<string, { m: L.Marker; key: string; stop?: () => void }>());
   useEffect(() => {
     const g = layers.current.members as L.LayerGroup;
-    g.clearLayers();
+    const seen = new Set<string>();
     for (const mbr of props.members ?? []) {
       const me = mbr.uid === props.meUid;
       const size = me ? 18 : 14;
-      L.marker([mbr.lat, mbr.lng], {
-        icon: L.divIcon({ className: '', html: `<div class="member-dot ${mbr.activity} ${me ? 'me' : ''}" style="background:${me ? 'var(--accent)' : mbr.color}"></div>`, iconSize: [size, size], iconAnchor: [size / 2, size / 2] }),
-        zIndexOffset: me ? 800 : 500
-      })
+      const key = `${mbr.activity}|${me}|${mbr.color}`;
+      const popup = `<b>${me ? t('You', 'Jij') : mbr.name}</b><br>${mbr.activity === 'lift' ? t('On a lift', 'In de lift') : mbr.activity === 'ski' ? (speedOn() ? `${t('Skiing', 'Skiën')} · ${Math.round(mbr.speed * 3.6)} ${kmh()}` : t('Skiing', 'Skiën')) : t('Taking a break', 'Even pauze')}<br><span class="sub">${t('Updated', 'Bijgewerkt')} ${Math.max(0, Math.round((Date.now() - mbr.t) / 60000))} ${t('min ago', 'min geleden')}</span>`;
+      const icon = () => L.divIcon({ className: '', html: `<div class="member-dot ${mbr.activity} ${me ? 'me' : ''}" style="background:${me ? 'var(--accent)' : mbr.color}"></div>`, iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
+      seen.add(mbr.uid);
+      const have = memberMarks.current.get(mbr.uid);
+      if (have) {
+        if (have.key !== key) {
+          have.m.setIcon(icon());
+          have.key = key;
+        }
+        have.m.setPopupContent(popup);
+        have.stop?.();
+        have.stop = glide(have.m, L.latLng(mbr.lat, mbr.lng));
+        continue;
+      }
+      const m = L.marker([mbr.lat, mbr.lng], { icon: icon(), zIndexOffset: me ? 800 : 500 })
         .bindTooltip(me ? t('You', 'Jij') : mbr.name.split(' ')[0], { className: 'name-tag', direction: 'top', offset: [0, -8], permanent: false })
-        .bindPopup(
-          `<b>${me ? t('You', 'Jij') : mbr.name}</b><br>${mbr.activity === 'lift' ? t('On a lift', 'In de lift') : mbr.activity === 'ski' ? (speedOn() ? `${t('Skiing', 'Skiën')} · ${Math.round(mbr.speed * 3.6)} ${kmh()}` : t('Skiing', 'Skiën')) : t('Taking a break', 'Even pauze')}<br><span class="sub">${t('Updated', 'Bijgewerkt')} ${Math.max(0, Math.round((Date.now() - mbr.t) / 60000))} ${t('min ago', 'min geleden')}</span>`
-        )
+        .bindPopup(popup)
         .addTo(g);
+      memberMarks.current.set(mbr.uid, { m, key });
+    }
+    for (const [uid, x] of memberMarks.current) {
+      if (seen.has(uid)) continue;
+      x.stop?.();
+      g.removeLayer(x.m);
+      memberMarks.current.delete(uid);
     }
   }, [props.members, props.meUid]);
 
@@ -279,4 +310,25 @@ export function MapView(props: MapViewProps) {
   }, [props.photos]);
 
   return <div ref={el} className="map" />;
+}
+
+const REDUCE = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Moves a marker to a new spot over a second (eased); returns a function that stops it. */
+function glide(m: L.Marker, to: L.LatLng, ms = 1000): () => void {
+  const from = m.getLatLng();
+  if (REDUCE || from.distanceTo(to) < 1 || from.distanceTo(to) > 2000) {
+    m.setLatLng(to);
+    return () => {};
+  }
+  let raf = 0;
+  const t0 = performance.now();
+  const step = (now: number) => {
+    const k = Math.min(1, (now - t0) / ms);
+    const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    m.setLatLng([from.lat + (to.lat - from.lat) * e, from.lng + (to.lng - from.lng) * e]);
+    if (k < 1) raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+  return () => cancelAnimationFrame(raf);
 }

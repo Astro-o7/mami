@@ -3,6 +3,8 @@
 import type { LiveLocation, MemberStats } from './backend/types';
 
 const FRESH = 40 * 60_000;
+/** The gondola from the valley: its queue isn't one we stand in during the day, so it stays out. */
+export const NO_QUEUE = new Set(['zettersfeldbahn']);
 
 export type QueueLevel = 'short' | 'some' | 'long';
 export interface Queue {
@@ -24,7 +26,7 @@ export function liftQueues(stats: MemberStats[], locations: LiveLocation[] = [],
   const seen = new Set<string>();
   const add = (uid: string, w: { l: string; t: number; s: number }) => {
     const k = `${uid}:${w.t}`;
-    if (seen.has(k) || now - w.t > FRESH || w.t > now + 60_000) return;
+    if (seen.has(k) || NO_QUEUE.has(w.l) || now - w.t > FRESH || w.t > now + 60_000) return;
     seen.add(k);
     by.set(w.l, [...(by.get(w.l) ?? []), w]);
   };

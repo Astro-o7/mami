@@ -38,7 +38,7 @@ export function MapScreen() {
   useEffect(() => {
     if (layersOpen) loadDem().then((d) => d && setRelief(renderRelief(d)));
   }, [layersOpen]);
-  const focus = (lat: number, lng: number) => (view === '3d' ? mountain.current?.focus(lat, lng) : map.current?.flyTo([lat, lng], 16));
+  const focus = (lat: number, lng: number) => (view === '3d' ? mountain.current?.focus(lat, lng) : map.current?.flyTo([lat, lng], 16, { duration: 1.1, easeLinearity: 0.15 }));
   const [picking, setPicking] = useState(false);
   const [pick, setPick] = useState<[number, number] | null>(null);
   const [form, setForm] = useState(false);
@@ -123,7 +123,7 @@ export function MapScreen() {
             <Icon name="layers" />
           </button>
         )}
-        <button className="icon-btn" aria-label={t('Show me', 'Toon mij')} onClick={() => (live ? focus(live.lat, live.lng) : view === '3d' ? mountain.current?.reset() : map.current?.flyToBounds(resort.bounds))}>
+        <button className="icon-btn" aria-label={t('Show me', 'Toon mij')} onClick={() => (live ? focus(live.lat, live.lng) : view === '3d' ? mountain.current?.reset() : map.current?.flyToBounds(resort.bounds, { duration: 1.1, easeLinearity: 0.15 }))}>
           <Icon name="locate" />
         </button>
         <button className="icon-btn accent" aria-label={t('New meetup', 'Nieuwe afspraak')} onClick={() => setForm(true)}>

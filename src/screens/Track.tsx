@@ -13,7 +13,7 @@ import { hutName } from '../lib/fun';
 import { pickPhoto } from '../lib/photos';
 import { jumpHeight } from '../lib/airtime';
 import { nearPark } from '../lib/park';
-import { liftQueues } from '../lib/queue';
+import { liftQueues, NO_QUEUE } from '../lib/queue';
 import { DEFAULT_LIFT_ALERTS, lastRideAt, lastRideOf, reportLift, stateLabel, todayStatus } from '../lib/liftAlerts';
 import { ago } from '../lib/place';
 
@@ -318,7 +318,7 @@ function LiftsCard() {
   const [pick, setPick] = useState<string | null>(null);
   const qs = new Map(liftQueues(stats, locations).map((q) => [q.lift, q]));
   const status = todayStatus(all);
-  const ids = resort.lifts.map((l) => l.id).filter((id) => watched.includes(id) || qs.has(id) || (status.get(id)?.state ?? 'open') !== 'open');
+  const ids = resort.lifts.map((l) => l.id).filter((id) => !NO_QUEUE.has(id)).filter((id) => watched.includes(id) || qs.has(id) || (status.get(id)?.state ?? 'open') !== 'open');
   // the next last ride among the lifts you follow, from an hour before
   const soonest = watched
     .map((id) => ({ hhmm: lastRideOf(id), ms: lastRideAt(lastRideOf(id)) - Date.now() }))

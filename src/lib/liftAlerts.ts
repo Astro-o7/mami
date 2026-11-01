@@ -6,6 +6,7 @@ import { liftById } from '../data/resort';
 import type { LiftState, LiftStatus } from './backend/types';
 import { t } from './i18n';
 import { ls } from './safeStorage';
+import { NO_QUEUE } from './queue';
 import { pathLength } from './geo';
 import { dateKey, store, toast } from './store';
 import type { TrackPoint } from './tracker/types';
@@ -111,7 +112,7 @@ export function watchMyLift(p: TrackPoint, onLift: boolean, now = p.t) {
 /** After a new ride: tell the crew about a long queue, or that a long one is short again. */
 export function reportMyQueue(lift: string, waitMs: number, at: number) {
   const { backend, liftStatus } = store.get();
-  if (!backend || !liftById.has(lift)) return;
+  if (!backend || !liftById.has(lift) || NO_QUEUE.has(lift)) return;
   const s = Math.round(waitMs / 1000);
   const prev = todayStatus(liftStatus).get(lift);
   const wasLong = prev?.queue && prev.queue.s >= LONG_QUEUE_S && at - prev.queue.t < 60 * 60_000;

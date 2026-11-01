@@ -11,7 +11,8 @@ import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup
 // Local-only backend: your data lives in this browser, and 5 simulated friends ski around
 // Zettersfeld so every screen can be tried before Firebase is set up.
 
-const FRIENDS = ['Sanne', 'Jeroen', 'Lotte', 'Bram', 'Femke'];
+// the testers, so the demo crew is people we know
+const FRIENDS = ['Suze', 'Taeke', 'Olivier', 'Joris', 'Giel', 'Abel', 'Duco'];
 
 const KEY = 'mami.demo';
 interface Saved {
@@ -37,7 +38,7 @@ function save(s: Saved) {
 const hash = (str: string) => [...str].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 /**
- * A friend's simulated day: track (one point per 10 s) and lift rides. Lotte shadows Sanne all
+ * A friend's simulated day: track (one point per 10 s) and lift rides. Olivier shadows Suze all
  * morning, so the lift-buddy stats have an inseparable duo.
  */
 const dayCache = new Map<string, { flat: number[]; rides: { l: string; s: number }[] }>();
@@ -193,7 +194,7 @@ export function createDemoBackend(): Backend {
       id: 'seed',
       kind: 'meetup',
       by: 'demo-0',
-      byName: 'Sanne',
+      byName: 'Suze',
       title: t('Lunch together', 'Samen lunchen'),
       place: hut.name,
       lat: hut.pos[0],
@@ -252,7 +253,7 @@ export function createDemoBackend(): Backend {
   }
 
   const myTracks = new Map<string, SharedTrack>();
-  const bramOwn = friendStats[3].rides ?? [];
+  const jorisOwn = friendStats[3].rides ?? [];
 
   return {
     mode: 'demo',
@@ -297,8 +298,8 @@ export function createDemoBackend(): Backend {
     },
     async publishStats(s) {
       saved.stats = s;
-      // Bram tends to hop on the chair right after you
-      friendStats[3].rides = [...bramOwn, ...(s.rides ?? []).filter((_, k) => k % 2 === 0).map((x) => ({ l: x.l, s: x.s + 6000 }))];
+      // Joris tends to hop on the chair right after you
+      friendStats[3].rides = [...jorisOwn, ...(s.rides ?? []).filter((_, k) => k % 2 === 0).map((x) => ({ l: x.l, s: x.s + 6000 }))];
       save(saved);
       emitStats();
     },
@@ -347,7 +348,7 @@ export function createDemoBackend(): Backend {
       votes = [...votes.filter((v) => !(v.date === date && v.voter === 'me')), { date, voter: 'me', picks }];
       if (!votes.some((v) => v.date === date && v.voter !== 'me')) friendVotes(date);
       emitVotes();
-      // Femke votes once she sees yours
+      // Giel votes after seeing yours
       setTimeout(() => {
         const r = rng(hash(date) + 5);
         const pool = [...friends.slice(0, 4).map((f) => f.uid), 'me'];

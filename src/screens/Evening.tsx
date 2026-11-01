@@ -10,6 +10,7 @@ import { flight, KICKERS, spin } from '../lib/park';
 import { speedOn, toast, useStore } from '../lib/store';
 import { useWeather, weatherIcon } from '../lib/weather';
 import { liftById } from '../data/resort';
+import { NO_QUEUE } from '../lib/queue';
 
 const num = (v: number, d = 0) => v.toLocaleString(locale(), { minimumFractionDigits: d, maximumFractionDigits: d });
 
@@ -59,7 +60,7 @@ export function Evening({ date, onBack }: { date: string; onBack: () => void }) 
     const vert = today.slice().sort((a, b) => b.today!.vertical - a.today!.vertical)[0];
     if (vert) out.splice(1, 0, { icon: 'mountain', title: t('Most vertical', 'Meeste hoogtemeters'), who: who(vert), value: `${num(vert.today!.vertical)} m` });
     // the longest queue anyone stood in today, for sympathy
-    const waits = today.flatMap((s) => (s.today!.waits ?? []).map((w) => ({ s, w }))).sort((a, b) => b.w.s - a.w.s)[0];
+    const waits = today.flatMap((s) => (s.today!.waits ?? []).filter((w) => !NO_QUEUE.has(w.l)).map((w) => ({ s, w }))).sort((a, b) => b.w.s - a.w.s)[0];
     if (waits && waits.w.s >= 120)
       out.push({ icon: 'clock', title: `${t('Longest queue', 'Langste wachtrij')} · ${liftById.get(waits.w.l)?.name ?? ''}`, who: who(waits.s), value: `${Math.round(waits.w.s / 60)} min` });
     return out;

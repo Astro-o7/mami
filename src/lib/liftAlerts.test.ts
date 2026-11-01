@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { liftNews } from './liftAlerts';
 import type { LiftStatus } from './backend/types';
 
-const st = (lift: string, state: LiftStatus['state'], t: number, extra: Partial<LiftStatus> = {}): LiftStatus => ({ lift, date: '2027-01-12', state, by: 'bram', byName: 'Bram de Vries', how: 'report', t, ...extra });
+const st = (lift: string, state: LiftStatus['state'], t: number, extra: Partial<LiftStatus> = {}): LiftStatus => ({ lift, date: '2027-01-12', state, by: 'joris', byName: 'Joris de Vries', how: 'report', t, ...extra });
 const map = (...s: LiftStatus[]) => new Map(s.map((x) => [x.lift, x]));
 const W = ['faschingalm', 'steinermandl'];
 
