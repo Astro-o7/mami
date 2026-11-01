@@ -92,11 +92,14 @@ export function MapView(props: MapViewProps) {
       doubleClickZoom: props.interactive !== false
     }).fitBounds(resort.bounds, { padding: [10, 10] });
     map.current = m;
-    // the live map opens with a short glide in from a little further out
+    // The live map opens with a short settle (see .map-enter): done on the GPU with a CSS scale of the
+    // finished map, because a Leaflet zoom animation re-renders the relief and stutters while tiles load.
     if (props.interactive !== false && !props.track && !REDUCE) {
-      const z = m.getZoom();
-      m.setZoom(z - 0.75, { animate: false });
-      requestAnimationFrame(() => m.flyTo(m.getCenter(), z, { duration: 0.9, easeLinearity: 0.15 }));
+      const c = m.getContainer();
+      c.classList.add('map-enter');
+      const pane = m.getPane('mapPane')!;
+      const done = (e: AnimationEvent) => e.target === pane && (c.classList.remove('map-enter'), pane.removeEventListener('animationend', done));
+      pane.addEventListener('animationend', done);
     }
     m.createPane('pistes').style.zIndex = '410';
     m.createPane('track').style.zIndex = '420';

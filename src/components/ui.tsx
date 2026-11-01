@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AnimatePresence, m, useDragControls } from 'motion/react';
 import { locale, t, kmh } from '../lib/i18n';
 import { difficultyColor, difficultyName, pisteById, liftById } from '../data/resort';
 import { speedOn, useStore } from '../lib/store';
@@ -56,29 +57,93 @@ export function Section({ title, action, children }: { title: string; action?: R
   );
 }
 
+/** A spring that settles without wobbling: for things that move in and out of view. */
+export const SHEET_SPRING = { type: 'spring', bounce: 0.12, visualDuration: 0.38 } as const;
+
+/**
+ * A bottom sheet. It slides up on a spring, and closes by sliding down: from a tap on the
+ * backdrop, or by dragging the handle down (a flick is enough).
+ */
 export function Modal({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const [open, setOpen] = useState(true);
+  const drag = useDragControls();
+  const close = () => setOpen(false);
   return (
-    <div className="modal-bg" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <div style={{ width: 36, height: 4, borderRadius: 2, background: 'var(--line-2)', margin: '0 auto 8px' }} />
-        {children}
-      </div>
-    </div>
+    <AnimatePresence onExitComplete={onClose}>
+      {open && (
+        <m.div className="modal-bg" key="sheet" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }} onClick={close}>
+          <m.div
+            className="modal"
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={SHEET_SPRING}
+            drag="y"
+            dragListener={false}
+            dragControls={drag}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0.04, bottom: 0.8 }}
+            onDragEnd={(_, i) => (i.offset.y > 110 || i.velocity.y > 600) && close()}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sheet-grab" onPointerDown={(e) => drag.start(e)} aria-hidden="true">
+              <i />
+            </div>
+            {children}
+          </m.div>
+        </m.div>
+      )}
+    </AnimatePresence>
   );
 }
 
+/**
+ * A full-screen page over the tabs. It slides in from the right and back out when you leave,
+ * by the back button or by swiping from the left edge, like a phone's own pages.
+ */
 export function Page({ title, onBack, children, right }: { title: string; onBack: () => void; children: ReactNode; right?: ReactNode }) {
+  const [open, setOpen] = useState(true);
+  const drag = useDragControls();
+  const back = () => setOpen(false);
   return (
-    <div className="page">
+    <AnimatePresence onExitComplete={onBack}>
+      {open && (
+        <m.div
+          className="page"
+          key="page"
+          initial={{ x: '35%', opacity: 0 }}
+          animate={{ x: 0, opacity: 1 }}
+          exit={{ x: '100%', opacity: 0.6 }}
+          transition={SHEET_SPRING}
+          drag="x"
+          dragListener={false}
+          dragControls={drag}
+          dragConstraints={{ left: 0, right: 0 }}
+          dragElastic={{ left: 0, right: 0.9 }}
+          onDragEnd={(_, i) => (i.offset.x > 100 || i.velocity.x > 600) && back()}
+        >
+          <div className="page-edge" onPointerDown={(e) => drag.start(e)} aria-hidden="true" />
+          <PageBody title={title} back={back} right={right}>
+            {children}
+          </PageBody>
+        </m.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function PageBody({ title, back, children, right }: { title: string; back: () => void; children: ReactNode; right?: ReactNode }) {
+  return (
+    <>
       <div className="page-head">
-        <button className="icon-btn" onClick={onBack} aria-label={t('Back', 'Terug')}>
+        <button className="icon-btn" onClick={back} aria-label={t('Back', 'Terug')}>
           <IconBack />
         </button>
         <h2>{title}</h2>
         {right}
       </div>
       <div style={{ padding: '16px 16px calc(40px + var(--safe-b))' }}>{children}</div>
-    </div>
+    </>
   );
 }
 
@@ -95,8 +160,17 @@ export function Toasts() {
   const toasts = useStore((s) => s.toasts);
   return (
     <div className="toasts">
+      <AnimatePresence initial={false}>
       {toasts.slice(-3).map((t) => (
-        <div className={`toast ${t.tone ?? ''}`} key={t.id}>
+        <m.div
+          className={`toast ${t.tone ?? ''}`}
+          key={t.id}
+          layout
+          initial={{ opacity: 0, y: -24, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -16, scale: 0.96, transition: { duration: 0.18 } }}
+          transition={{ type: 'spring', bounce: 0.3, visualDuration: 0.35 }}
+        >
           <div className={`ico ${t.tone ?? ''}`}>
             <Icon name={t.icon} size={18} />
           </div>
@@ -104,8 +178,9 @@ export function Toasts() {
             <b>{t.title}</b>
             {t.body && <span>{t.body}</span>}
           </div>
-        </div>
+        </m.div>
       ))}
+      </AnimatePresence>
     </div>
   );
 }

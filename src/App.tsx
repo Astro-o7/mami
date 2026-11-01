@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { m } from 'motion/react';
 import { t } from './lib/i18n';
 import { LogoMark, Wordmark } from './brand/Logo';
 import { IconGauge, IconMap, IconUser, IconUsers } from './components/icons';
@@ -88,6 +89,7 @@ export function App() {
         {TABS.map(({ id, label, Icon }) => (
           <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
             <span className="nav-ico">
+              {tab === id && <m.span className="nav-pill" layoutId="nav-pill" transition={{ type: 'spring', bounce: 0.25, visualDuration: 0.35 }} />}
               <Icon />
               {id === 'ski' && tracking && <i className="dot rec" />}
               {id === 'crew' && unread && <i className="dot" />}

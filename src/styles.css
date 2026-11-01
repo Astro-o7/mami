@@ -593,10 +593,8 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 :is(.card, .park-list, .forecast, .quick-meetups) > :nth-child(n + 6) { animation-delay: 220ms; }
 
 /* sheets and pages: the sheet slides up on a spring-damped curve over a backdrop that blurs in */
-.modal-bg { animation: backdrop var(--dur-2) ease-out; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
-.modal { animation: sheet-up var(--dur-3) var(--ease-out); }
-.page { animation: slide var(--dur-3) var(--ease-out); }
-.toast { animation: drop var(--dur-3) var(--ease-spring); }
+.modal-bg { animation: none; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.modal, .page, .toast { animation: none; } /* these move with Motion (ui.tsx) */
 .layer-picker { animation: rise var(--dur-2) var(--ease-out); }
 
 /* presses: things give way a little under the finger and spring back */
@@ -637,8 +635,7 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 
 /* the tab bar: the icon you pick pops, its label follows */
 .nav button { transition: color var(--dur-2) var(--ease-out); }
-.nav-ico::before { content: ''; position: absolute; inset: 0; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); transform: scale(0.4); opacity: 0; transition: transform var(--dur-2) var(--ease-spring), opacity var(--dur-2); }
-.nav button.active .nav-ico::before { transform: scale(1); opacity: 1; }
+.nav-pill { position: absolute; inset: 0; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .nav button.active .nav-ico svg { animation: pop var(--dur-3) var(--ease-out); position: relative; }
 
 /* numbers and bars fill in */
@@ -661,3 +658,14 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 }
 .view-toggle::before { background: var(--accent) !important; }
 .view-toggle > button.on { color: var(--accent-ink); }
+
+/* the 2D map settles in: a slight zoom-out of the finished picture, no tile re-rendering */
+.map-enter .leaflet-map-pane { animation: map-settle 0.8s var(--ease-out) both; transform-origin: 50% 45%; }
+@keyframes map-settle { from { opacity: 0; scale: 1.08; } to { opacity: 1; scale: 1; } }
+
+/* sheet handle: a wide strip you can drag down */
+.sheet-grab { display: grid; place-items: center; height: 22px; margin: -10px -16px 6px; cursor: grab; touch-action: none; }
+.sheet-grab i { width: 36px; height: 4px; border-radius: 2px; background: var(--line-2); }
+/* pages: swipe in from the left edge to go back */
+.page-edge { position: fixed; left: 0; top: 0; bottom: 0; width: 18px; z-index: 20; touch-action: none; }
+.modal > .sheet-grab { animation: none; }
