@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { t, locale, kmh } from '../lib/i18n';
 import { Icon } from '../components/icons';
-import { Modal, PisteName, Stat } from '../components/ui';
+import { CountUp, Modal, PisteName, Stat } from '../components/ui';
 import { liftById, pisteById, resort } from '../data/resort';
 import { fmtDuration, fmtKm, fmtRace, fmtTime, haversine, pathLength } from '../lib/geo';
 import { EVENING_HOUR, startTracking, stopTracking } from '../lib/services';
@@ -244,7 +244,9 @@ function Hero() {
           </>
         ) : (
           <>
-            <b>{((day?.skiDistance ?? 0) / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</b>
+            <b>
+              <CountUp value={(day?.skiDistance ?? 0) / 1000} format={(v) => v.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} />
+            </b>
             <span>{t('km today', 'km vandaag')}</span>
           </>
         )}

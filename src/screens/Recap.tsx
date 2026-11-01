@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { t, kmh } from '../lib/i18n';
 import { Icon, type IconName } from '../components/icons';
-import { Avatar, Page, PisteName, Section, Stat } from '../components/ui';
+import { Avatar, CountUp, Page, PisteName, Section, Stat } from '../components/ui';
 import type { MemberStats } from '../lib/backend/types';
 import { challengeFor } from '../lib/challenges';
 import { fmtKm, fmtRace, fmtTime } from '../lib/geo';
@@ -68,7 +68,7 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
           <div className="card" style={{ textAlign: 'center', padding: '20px 16px' }}>
             <div className="eyebrow">{t('You skied', 'Je skiede')}</div>
             <div className="num" style={{ fontSize: 60, fontWeight: 600, lineHeight: 1.05, marginTop: 6 }}>
-              {fmtKm(day.skiDistance)}
+              <CountUp value={day.skiDistance} format={(v) => fmtKm(v)} />
               <span style={{ fontSize: 18, color: 'var(--muted)', fontFamily: 'var(--font-ui)', fontWeight: 600 }}> km</span>
             </div>
             <div className="grid3 statgrid mt2">

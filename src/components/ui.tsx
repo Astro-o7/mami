@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { t, kmh } from '../lib/i18n';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { locale, t, kmh } from '../lib/i18n';
 import { difficultyColor, difficultyName, pisteById, liftById } from '../data/resort';
 import { speedOn, useStore } from '../lib/store';
 import { Icon, IconBack, type IconName } from './icons';
@@ -96,7 +96,7 @@ export function Toasts() {
   return (
     <div className="toasts">
       {toasts.slice(-3).map((t) => (
-        <div className="toast" key={t.id}>
+        <div className={`toast ${t.tone ?? ''}`} key={t.id}>
           <div className={`ico ${t.tone ?? ''}`}>
             <Icon name={t.icon} size={18} />
           </div>
@@ -136,3 +136,30 @@ export function ActivityChip({ activity, speedKmh }: { activity: 'ski' | 'lift' 
 export function Rank({ i }: { i: number }) {
   return <div className={`rank r${i + 1}`}>{i + 1}</div>;
 }
+
+/**
+ * A number that counts up to its value when it first shows (and eases to a new value when it
+ * changes), for the big totals. Plain text when the system asks for less motion.
+ */
+export function CountUp({ value, format = (v) => Math.round(v).toLocaleString(locale()), ms = 900 }: { value: number; format?: (v: number) => string; ms?: number }) {
+  const [shown, setShown] = useState(() => (reducedMotion() ? value : 0));
+  const from = useRef(shown);
+  useEffect(() => {
+    if (reducedMotion()) return setShown(value);
+    const start = performance.now();
+    const a = from.current;
+    let raf = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - start) / ms);
+      const v = a + (value - a) * (1 - Math.pow(1 - k, 3));
+      from.current = v;
+      setShown(v);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value, ms]);
+  return <span className="count-up">{format(shown)}</span>;
+}
+
+const reducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;

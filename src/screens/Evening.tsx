@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { locale, t } from '../lib/i18n';
 import { Icon, type IconName } from '../components/icons';
-import { Avatar, Page, Section } from '../components/ui';
+import { Avatar, CountUp, Page, Section } from '../components/ui';
 import { VoteCard } from '../components/Games';
 import { AWARDS } from './Recap';
 import type { MemberStats, ParkJump } from '../lib/backend/types';
@@ -112,7 +112,7 @@ export function Evening({ date, onBack }: { date: string; onBack: () => void }) 
       <div className="card evening-hero">
         <div className="eyebrow">{new Date(date).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
         <div className="evening-total num">
-          {fmtKm(total.km)}
+          <CountUp value={total.km} format={(v) => fmtKm(v)} />
           <span> km {t('together', 'samen')}</span>
         </div>
         <div className="muted">
