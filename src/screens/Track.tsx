@@ -14,7 +14,7 @@ import { pickPhoto } from '../lib/photos';
 import { jumpHeight } from '../lib/airtime';
 import { nearPark } from '../lib/park';
 import { liftQueues } from '../lib/queue';
-import { DEFAULT_LIFT_ALERTS, reportLift, stateLabel, todayStatus } from '../lib/liftAlerts';
+import { DEFAULT_LIFT_ALERTS, lastRideAt, lastRideOf, reportLift, stateLabel, todayStatus } from '../lib/liftAlerts';
 import { ago } from '../lib/place';
 
 export function Track({ openDay, openCrew }: { openDay: (date: string) => void; openCrew: () => void }) {
@@ -317,6 +317,11 @@ function LiftsCard() {
   const qs = new Map(liftQueues(stats, locations).map((q) => [q.lift, q]));
   const status = todayStatus(all);
   const ids = resort.lifts.map((l) => l.id).filter((id) => watched.includes(id) || qs.has(id) || (status.get(id)?.state ?? 'open') !== 'open');
+  // the next last ride among the lifts you follow, from an hour before
+  const soonest = watched
+    .map((id) => ({ hhmm: lastRideOf(id), ms: lastRideAt(lastRideOf(id)) - Date.now() }))
+    .filter((x) => x.ms > 0 && x.ms <= 60 * 60_000)
+    .sort((a, b) => a.ms - b.ms)[0];
   if (!ids.length) return null;
   return (
     <div className="card" style={{ marginTop: 12 }}>
@@ -324,6 +329,11 @@ function LiftsCard() {
         <b>{t('Lifts now', 'Liften nu')}</b>
         <span className="muted small">{t('tap to report', 'tik om te melden')}</span>
       </div>
+      {soonest && (
+        <div className="last-ride-note">
+          <Icon name="clock" size={14} /> {t('Last ride', 'Laatste rit')} {soonest.hhmm} · {t('in', 'over')} {Math.ceil(soonest.ms / 60_000)} min
+        </div>
+      )}
       {ids.map((id) => {
         const q = qs.get(id);
         const st = status.get(id);

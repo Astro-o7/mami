@@ -7,13 +7,13 @@ import { JumpTest } from '../components/JumpTest';
 import { LogoMark, MOTTO, Wordmark } from '../brand/Logo';
 import { resort } from '../data/resort';
 import { requestMotion } from '../lib/airtime';
-import { DEFAULT_LIFT_ALERTS } from '../lib/liftAlerts';
+import { DEFAULT_LAST_RIDE, DEFAULT_LAST_RIDE_WARN, DEFAULT_LIFT_ALERTS } from '../lib/liftAlerts';
 import { downloadStyle, offlineSince, tileList, TILE_STYLES } from '../lib/offline';
 import { MAP_STYLES } from '../components/MapView';
 import { clearSimulated, publishStats, simulateDay, stopTracking, syncAirtime } from '../lib/services';
 import { dateKey, SPEED_AGE, speedOn, store, toast, useStore, type MapStyle, type Settings as SettingsT } from '../lib/store';
 
-type GroupId = 'look' | 'profile' | 'day' | 'offline' | 'speed' | 'privacy' | 'alerts' | 'lifts' | 'try' | 'about';
+type GroupId = 'look' | 'profile' | 'day' | 'offline' | 'speed' | 'privacy' | 'alerts' | 'lifts' | 'lastride' | 'try' | 'about';
 const GROUPS: { id: GroupId; icon: IconName; label: [string, string] }[] = [
   { id: 'look', icon: 'sun', label: ['Display', 'Weergave'] },
   { id: 'profile', icon: 'user', label: ['Profile', 'Profiel'] },
@@ -23,6 +23,7 @@ const GROUPS: { id: GroupId; icon: IconName; label: [string, string] }[] = [
   { id: 'privacy', icon: 'locate', label: ['Privacy', 'Privacy'] },
   { id: 'alerts', icon: 'bell', label: ['Alerts', 'Meldingen'] },
   { id: 'lifts', icon: 'lift', label: ['Lifts', 'Liften'] },
+  { id: 'lastride', icon: 'clock', label: ['Last ride', 'Laatste rit'] },
   { id: 'try', icon: 'play', label: ['Try out', 'Uitproberen'] },
   { id: 'about', icon: 'heart', label: ['About', 'Over'] }
 ];
@@ -193,14 +194,26 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
           <Group id="lifts" title={t('Lift alerts', 'Liftmeldingen')}>
             <div className="sub" style={{ marginBottom: 6 }}>
               {t(
-                'A ping when a lift closes or stops, or the queue gets long (or short again). There is no live feed from the lift company: the crew reports it, and phones notice a stopped chair or a long wait by themselves.',
-                'Een melding als een lift dicht gaat of stilstaat, of de rij lang wordt (of weer kort). Er is geen live feed van de liftmaatschappij: de crew meldt het, en telefoons zien zelf een stilstaande stoel of lange wachttijd.'
+                'A ping when a lift closes or stops, or the queue gets long (or short again). The time per lift: its last ride. There is no live feed from the lift company: the crew reports it, and phones notice a stopped chair or a long wait by themselves.',
+                'Een melding als een lift dicht gaat of stilstaat, of de rij lang wordt (of weer kort). Met de tijd per lift: de laatste rit. Er is geen live feed van de liftmaatschappij: de crew meldt het, en telefoons zien zelf een stilstaande stoel of lange wachttijd.'
               )}
             </div>
             {resort.lifts.map((l) => {
               const on = (settings.liftAlerts ?? DEFAULT_LIFT_ALERTS).includes(l.id);
               return (
                 <Row key={l.id} title={l.name} sub={l.official}>
+                  <select
+                    className="input last-ride"
+                    value={settings.lastRides?.[l.id] ?? DEFAULT_LAST_RIDE}
+                    onChange={(e) => set({ lastRides: { ...settings.lastRides, [l.id]: e.target.value } })}
+                    aria-label={`${t('Last ride', 'Laatste rit')} ${l.name}`}
+                  >
+                    {LAST_RIDE_CHOICES.map((x) => (
+                      <option key={x} value={x}>
+                        {x}
+                      </option>
+                    ))}
+                  </select>
                   <Switch
                     checked={on}
                     onChange={(v) => {
@@ -211,6 +224,23 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
                 </Row>
               );
             })}
+          </Group>
+
+          <Group id="lastride" title={t('Last ride', 'Laatste rit')}>
+            <div className="sub" style={{ marginBottom: 10 }}>
+              {t(
+                `The area runs until 16:00; set a lift's own time above once you've seen it on the board at the station. You get a ping for the lifts you've switched on.`,
+                `Het gebied draait tot 16:00; zet hierboven de eigen tijd van een lift als je die op het bord bij het station ziet. Je krijgt een melding voor de liften die aan staan.`
+              )}
+            </div>
+            <div className="sub" style={{ marginBottom: 8 }}>{t('Warn me before the last ride', 'Waarschuw me voor de laatste rit')}</div>
+            <div className="seg">
+              {[0, 10, 15, 30].map((m) => (
+                <button key={m} className={(settings.lastRideWarn ?? DEFAULT_LAST_RIDE_WARN) === m ? 'on' : ''} onClick={() => set({ lastRideWarn: m })}>
+                  {m ? `${m} min` : t('Off', 'Uit')}
+                </button>
+              ))}
+            </div>
           </Group>
 
           <Group id="try" title={t('Try out', 'Uitproberen')}>
@@ -269,6 +299,8 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
 }
 
 /** Download the photo-style maps once, on wifi, so they work where reception drops. */
+const LAST_RIDE_CHOICES = ['15:00', '15:15', '15:30', '15:45', '16:00', '16:15', '16:30', '16:45', '17:00'];
+
 function OfflineMaps() {
   const [busy, setBusy] = useState<MapStyle | null>(null);
   const [progress, setProgress] = useState(0);

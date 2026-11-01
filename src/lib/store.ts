@@ -22,6 +22,10 @@ export interface Settings {
   theme: 'auto' | 'light' | 'dark';
   /** lifts you get a ping about (closed, stopped, long queue); unset = the four chairlifts */
   liftAlerts?: string[];
+  /** last ride per lift ("HH:MM"); unset = 16:00, the area's closing time */
+  lastRides?: Record<string, string>;
+  /** minutes before the last ride to warn; 0 = off */
+  lastRideWarn?: number;
 }
 
 export interface Jump {

@@ -27,3 +27,18 @@ describe('lift alerts', () => {
     expect(liftNews(one, one, 'me', W)).toHaveLength(0);
   });
 });
+
+describe('last ride', () => {
+  const at = (h: number, m: number) => new Date(2027, 0, 12, h, m);
+  const times: Record<string, string> = { steinermandl: '16:00', faschingalm: '16:00', schoberkopfl: '15:45' };
+  const of = (id: string) => times[id];
+
+  it('warns per time slot within the window, once', async () => {
+    const { dueLastRides } = await import('./liftAlerts');
+    const due = dueLastRides(['steinermandl', 'faschingalm', 'schoberkopfl'], of, 15, at(15, 47), () => false);
+    expect([...due.entries()]).toEqual([['16:00', ['steinermandl', 'faschingalm']]]); // 15:45 has passed
+    expect(dueLastRides(['schoberkopfl'], of, 15, at(15, 35), () => false).get('15:45')).toEqual(['schoberkopfl']);
+    expect(dueLastRides(['schoberkopfl'], of, 15, at(15, 35), () => true).size).toBe(0);
+    expect(dueLastRides(['schoberkopfl'], of, 15, at(15, 20), () => false).size).toBe(0);
+  });
+});

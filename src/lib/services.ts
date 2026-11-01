@@ -3,7 +3,7 @@ import { t } from './i18n';
 import { getBackend } from './backend';
 import { fmtKm, haversine } from './geo';
 import { AT_SPOT_M, etaMinutes } from './meetup';
-import { onLiftStatus, reportMyQueue, watchMyLift } from './liftAlerts';
+import { checkLastRides, onLiftStatus, reportMyQueue, watchMyLift } from './liftAlerts';
 import { liftById, resort } from '../data/resort';
 import type { Meetup, MemberStats, Rsvp, SharedTrack, Vote } from './backend/types';
 import { startAirtime } from './airtime';
@@ -634,6 +634,7 @@ function checkSchedule() {
   const s = store.get();
   const lastPt = s.todayPoints[s.todayPoints.length - 1];
   if (s.tracking && !s.demo && !s.standby && lastPt) watchMyLift(lastPt, s.activity === 'lift', Date.now());
+  checkLastRides(new Date());
   const now = new Date();
   // auto stop in the evening
   if (s.tracking && s.settings.autoStop) {

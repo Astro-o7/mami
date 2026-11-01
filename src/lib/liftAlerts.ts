@@ -5,6 +5,7 @@
 import { liftById } from '../data/resort';
 import type { LiftState, LiftStatus } from './backend/types';
 import { t } from './i18n';
+import { ls } from './safeStorage';
 import { pathLength } from './geo';
 import { dateKey, store, toast } from './store';
 import type { TrackPoint } from './tracker/types';
@@ -116,4 +117,52 @@ export function reportMyQueue(lift: string, waitMs: number, at: number) {
   const wasLong = prev?.queue && prev.queue.s >= LONG_QUEUE_S && at - prev.queue.t < 60 * 60_000;
   if (s >= LONG_QUEUE_S || (wasLong && s <= SHORT_QUEUE_S))
     void backend.setLiftStatus({ lift, date: dateKey(), state: prev?.state === 'closed' ? 'open' : (prev?.state ?? 'open'), queue: { s, t: at }, how: 'auto', t: at }).catch(() => {});
+}
+
+// ---- last rides ----
+
+/** The area runs 09:00–16:00; a lift can be set differently once someone reads the board. */
+export const DEFAULT_LAST_RIDE = '16:00';
+export const DEFAULT_LAST_RIDE_WARN = 15;
+
+export const lastRideOf = (lift: string) => store.get().settings.lastRides?.[lift] ?? DEFAULT_LAST_RIDE;
+
+export function lastRideAt(hhmm: string, now = new Date()) {
+  const [h, m] = hhmm.split(':').map(Number);
+  return new Date(now).setHours(h, m, 0, 0);
+}
+
+/**
+ * The lifts whose last ride is within `warn` minutes, grouped by time, that haven't been
+ * warned about today. Pure, for the tests.
+ */
+export function dueLastRides(lifts: string[], timeOf: (id: string) => string, warn: number, now: Date, warned: (key: string) => boolean) {
+  const due = new Map<string, string[]>();
+  for (const id of lifts) {
+    const hhmm = timeOf(id);
+    const mins = (lastRideAt(hhmm, now) - now.getTime()) / 60_000;
+    if (mins > 0 && mins <= warn && !warned(`${id}@${hhmm}`)) due.set(hhmm, [...(due.get(hhmm) ?? []), id]);
+  }
+  return due;
+}
+
+/** Called every 30 s while the app runs: one ping per time slot, once a day. */
+export function checkLastRides(now = new Date()) {
+  const s = store.get();
+  const warn = s.settings.lastRideWarn ?? DEFAULT_LAST_RIDE_WARN;
+  if (!warn || !s.tracking) return;
+  const key = (k: string) => `mami.lastride.${dateKey(now.getTime())}.${k}`;
+  const due = dueLastRides(watchedLifts(), lastRideOf, warn, now, (k) => !!ls.get(key(k)));
+  for (const [hhmm, ids] of due) {
+    ids.forEach((id) => ls.set(key(`${id}@${hhmm}`), '1'));
+    const mins = Math.ceil((lastRideAt(hhmm, now) - now.getTime()) / 60_000);
+    const names = ids.map(liftName);
+    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} ${t('and', 'en')} ${names[names.length - 1]}` : names[0];
+    const title = t(`Last ride at ${hhmm}`, `Laatste rit om ${hhmm}`);
+    const body = t(`${list}: in ${mins} min`, `${list}: over ${mins} min`);
+    toast('clock', title, body, 12000);
+    navigator.vibrate?.([200, 100, 200]);
+    if (s.settings.notifications && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible')
+      new Notification(title, { body, icon: '/icon-192.png', tag: `lastride-${hhmm}` });
+  }
 }
