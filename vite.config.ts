@@ -29,7 +29,7 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'],
         // terrain tiles are cached as they're viewed instead of all up front
         globIgnores: ['tiles/**'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,

@@ -7,14 +7,17 @@ import { JumpTest } from '../components/JumpTest';
 import { LogoMark, MOTTO, Wordmark } from '../brand/Logo';
 import { resort } from '../data/resort';
 import { requestMotion } from '../lib/airtime';
+import { downloadStyle, offlineSince, tileList, TILE_STYLES } from '../lib/offline';
+import { MAP_STYLES } from '../components/MapView';
 import { clearSimulated, publishStats, simulateDay, stopTracking, syncAirtime } from '../lib/services';
-import { SPEED_AGE, speedOn, store, toast, useStore, type Settings as SettingsT } from '../lib/store';
+import { SPEED_AGE, speedOn, store, toast, useStore, type MapStyle, type Settings as SettingsT } from '../lib/store';
 
-type GroupId = 'look' | 'profile' | 'day' | 'speed' | 'privacy' | 'alerts' | 'try' | 'about';
+type GroupId = 'look' | 'profile' | 'day' | 'offline' | 'speed' | 'privacy' | 'alerts' | 'try' | 'about';
 const GROUPS: { id: GroupId; icon: IconName; label: [string, string] }[] = [
   { id: 'look', icon: 'sun', label: ['Display', 'Weergave'] },
   { id: 'profile', icon: 'user', label: ['Profile', 'Profiel'] },
   { id: 'day', icon: 'ski', label: ['Ski day', 'Skidag'] },
+  { id: 'offline', icon: 'map', label: ['Offline', 'Offline'] },
   { id: 'speed', icon: 'gauge', label: ['Speed', 'Snelheid'] },
   { id: 'privacy', icon: 'locate', label: ['Privacy', 'Privacy'] },
   { id: 'alerts', icon: 'bell', label: ['Alerts', 'Meldingen'] },
@@ -132,6 +135,10 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
             </Row>
           </Group>
 
+          <Group id="offline" title={t('Map without reception', 'Kaart zonder bereik')}>
+            <OfflineMaps />
+          </Group>
+
           <Group id="speed" title={t('Speed', 'Snelheid')}>
             <Row title={t('Show speed', 'Snelheid tonen')} sub={t(`km/h, top speeds, race times and rankings. Off by default over ${SPEED_AGE}`, `km/u, topsnelheden, racetijden en ranglijsten. Standaard uit boven de ${SPEED_AGE}`)}>
               <Switch
@@ -230,6 +237,50 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
       {edit && <EditProfile onClose={() => setEdit(false)} />}
       {jumpTest && <JumpTest onClose={() => setJumpTest(false)} />}
     </Page>
+  );
+}
+
+/** Download the photo-style maps once, on wifi, so they work where reception drops. */
+function OfflineMaps() {
+  const [busy, setBusy] = useState<MapStyle | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [, refresh] = useState(0);
+  return (
+    <>
+      <div className="sub" style={{ marginBottom: 6 }}>
+        {t(
+          'The Mami map, the 3D map, pistes, huts and your tracking always work without reception. The other map styles need a one-time download, best on wifi.',
+          'De Mami-kaart, de 3D-kaart, pistes, hutten en je metingen werken altijd zonder bereik. De andere kaartstijlen moet je één keer downloaden, het liefst op wifi.'
+        )}
+      </div>
+      {TILE_STYLES.map((id) => {
+        const m = MAP_STYLES.find((x) => x.id === id)!;
+        const since = offlineSince(id);
+        return (
+          <Row key={id} title={t(...m.label)} sub={busy === id ? `${t('Downloading', 'Downloaden')}… ${progress}%` : since ? t('Ready offline', 'Offline klaar') : `${tileList(id).length} ${t('tiles', 'tegels')}`}>
+            {since && busy !== id ? (
+              <Icon name="check" size={20} style={{ color: 'var(--good)' }} />
+            ) : (
+              <button
+                className="btn sm"
+                disabled={!!busy}
+                onClick={async () => {
+                  setBusy(id);
+                  setProgress(0);
+                  const ok = await downloadStyle(id, (d, n) => setProgress(Math.round((d / n) * 100)));
+                  setBusy(null);
+                  refresh((x) => x + 1);
+                  if (!offlineSince(id)) toast('alert', t('Download incomplete', 'Download niet compleet'), `${ok}/${tileList(id).length} ${t('tiles. Try again on wifi.', 'tegels. Probeer opnieuw op wifi.')}`);
+                }}
+                aria-label={`${t('Download', 'Download')} ${t(...m.label)}`}
+              >
+                <Icon name="download" size={16} />
+              </button>
+            )}
+          </Row>
+        );
+      })}
+    </>
   );
 }
 

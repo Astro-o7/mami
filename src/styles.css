@@ -502,3 +502,10 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .park-people .crew-chip.off { opacity: 0.4; }
 .park-people .crew-chip.on { border-color: var(--accent); }
 .park-swatch { width: 34px; height: 8px; border-radius: 4px; flex: none; }
+
+.offline-pill { position: absolute; top: calc(66px + var(--safe-t)); left: 50%; transform: translateX(-50%); z-index: 500; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--line-2); font-size: 12.5px; font-weight: 600; white-space: nowrap; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+
+.weather-warn { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; margin: 0 0 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--text); font-weight: 600; font-size: 13.5px; }
+.weather-warn svg { color: var(--warn); flex: none; }
+.forecast { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; text-align: center; }
+.forecast > div { display: grid; justify-items: center; gap: 4px; padding: 10px 0; border-radius: var(--radius-sm); background: var(--surface-2); }

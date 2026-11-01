@@ -7,7 +7,8 @@ import { fmtDuration, fmtKm, fmtRace, fmtTime, haversine, pathLength } from '../
 import { startTracking, stopTracking } from '../lib/services';
 import { speedOn, store, useStore } from '../lib/store';
 import { challengeFor } from '../lib/challenges';
-import { useWeather, weatherIcon } from '../lib/weather';
+import { useWeather, weatherIcon, weatherWarnings } from '../lib/weather';
+import { WeatherSheet, warningText } from '../components/WeatherSheet';
 import { hutName } from '../lib/fun';
 import { pickPhoto } from '../lib/photos';
 import { jumpHeight } from '../lib/airtime';
@@ -26,6 +27,7 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
   const day = useStore((s) => s.days[s.todayKey]);
   const autoStop = useStore((s) => s.settings.autoStop);
   const wx = useWeather();
+  const [wxOpen, setWxOpen] = useState(false);
   const fast = useStore(speedOn);
   const [, tick] = useState(0);
   useEffect(() => {
@@ -53,11 +55,12 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
         </div>
         <div className="flex" style={{ gap: 8 }}>
           {wx && (
-            <span className="chip" title={t('Weather at 2,000 m', 'Weer op 2.000 m')} style={{ height: 40, padding: '0 12px' }}>
+            <button className="chip" onClick={() => setWxOpen(true)} aria-label={t('Weather & snow', 'Weer en sneeuw')} style={{ height: 40, padding: '0 12px' }}>
               <Icon name={weatherIcon(wx.code)} size={16} style={{ color: 'var(--accent)' }} />
               <span className="num">{Math.round(wx.temp)}°</span>
-              {wx.snowToday > 0 && <span className="muted">· {wx.snowToday.toFixed(0)} cm</span>}
-            </span>
+              {wx.fresh > 0 && <span className="muted">· {wx.fresh} cm</span>}
+              {weatherWarnings(wx).length > 0 && <Icon name="alert" size={14} style={{ color: 'var(--warn)' }} />}
+            </button>
           )}
           <button className="icon-btn" aria-label={t('Take a photo', 'Foto maken')} onClick={pickPhoto} style={{ width: 40, height: 40 }}>
             <Icon name="camera" size={19} />
@@ -65,7 +68,14 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
         </div>
       </div>
 
+      {wx && weatherWarnings(wx).map((k) => (
+        <button key={k} className="weather-warn" onClick={() => setWxOpen(true)}>
+          <Icon name="alert" size={16} /> {warningText(k)}
+        </button>
+      ))}
+
       {onLift ? <LiftView /> : <Hero />}
+      {wxOpen && wx && <WeatherSheet w={wx} onClose={() => setWxOpen(false)} />}
 
       {gpsError && (
         <div className="error">
@@ -413,6 +423,7 @@ function LiftView() {
   const autoStop = useStore((s) => s.settings.autoStop);
   const since = useStore((s) => s.trackingSince);
   const fast = useStore(speedOn);
+  const wx = useWeather();
   const lift = liftById.get(live.lf!)!;
   const liftLen = pathLength(lift.path);
   const progress = Math.min(1, Math.max(0, (live.la ?? 0) / liftLen));
@@ -592,6 +603,21 @@ function LiftView() {
                 {t('in', 'over')} {fmtDuration(next.at - Date.now())}
               </div>
             </span>
+          </div>
+        )}
+        {wx && (
+          <div className="list-item">
+            <div className="ico-tile">
+              <Icon name={weatherIcon(wx.code)} size={18} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="muted small">{t('At the top', 'Boven')}</div>
+              <b>
+                {Math.round(wx.temp)}° · {t('wind', 'wind')} {Math.round(wx.wind)} {kmh()}
+                {wx.visibility < 1000 ? ` · ${t('visibility', 'zicht')} ${Math.round(wx.visibility / 50) * 50} m` : ''}
+              </b>
+            </div>
+            {wx.fresh > 0 && <span className="chip" style={{ padding: '3px 9px' }}>❄ {wx.fresh} cm</span>}
           </div>
         )}
         <div className="list-item">

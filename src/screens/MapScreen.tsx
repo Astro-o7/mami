@@ -5,6 +5,7 @@ import { MAP_STYLES, MapView, tileUrl } from '../components/MapView';
 import type { Mountain3DApi } from '../components/Mountain3D';
 import { loadDem, renderRelief } from '../lib/dem';
 import { ls } from '../lib/safeStorage';
+import { useOnline } from '../lib/offline';
 
 const Mountain3D = lazy(() => import('../components/Mountain3D').then((m) => ({ default: m.Mountain3D })));
 import { MeetupForm, SosModal } from '../components/MeetupForm';
@@ -26,6 +27,7 @@ export function MapScreen() {
   const share = useStore((s) => s.settings.shareLocation);
   const mapStyle = useStore((s) => s.settings.mapStyle) ?? 'snow';
   const [layersOpen, setLayersOpen] = useState(false);
+  const online = useOnline();
   const [view, setViewRaw] = useState<'2d' | '3d'>(() => (ls.get('mami.mapView') === '2d' ? '2d' : '3d'));
   const setView = (v: '2d' | '3d') => {
     ls.set('mami.mapView', v);
@@ -94,6 +96,12 @@ export function MapScreen() {
           SOS
         </button>
       </div>
+
+      {!online && (
+        <div className="offline-pill" role="status">
+          <Icon name="noSignal" size={15} /> {t('No reception: the map still works', 'Geen bereik: de kaart werkt gewoon')}
+        </div>
+      )}
 
       {picking && (
         <div style={{ position: 'absolute', top: 'calc(64px + var(--safe-t))', left: 12, right: 12, zIndex: 500 }} className="toast">
