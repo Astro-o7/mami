@@ -64,6 +64,8 @@ export interface LiveLocation {
   speed: number;
   activity: Activity;
   t: number;
+  /** the queue at your last lift (rides along with the position, so it costs no extra writes) */
+  wait?: { l: string; t: number; s: number };
 }
 
 export type Rsvp = 'yes' | 'late' | 'no';

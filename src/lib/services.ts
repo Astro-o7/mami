@@ -270,9 +270,6 @@ function onPoint(fix: RawFix) {
     daysDirty = true;
     store.set((st) => ({ days: { ...st.days, [st.todayKey]: day } }));
     checkChallenge(day);
-    // a new lift ride: tell the crew how long the queue was while it's still news
-    if (day.lifts.length > liftsSeen && !s.demo) void publishStats();
-    liftsSeen = day.lifts.length;
     void checkAchievements();
     void checkBingo();
   }
@@ -289,13 +286,13 @@ function onPoint(fix: RawFix) {
     lastPublish = now;
     if (me && backend && settings.shareLocation) {
       lastShared = { lat: p.lat, lng: p.lng, activity };
-      void backend.publishLocation({ uid: me.uid, name: me.name, color: me.color, lat: p.lat, lng: p.lng, speed: p.v, activity, t: now }).catch(() => {});
+      const ride = [...(s.days[s.todayKey]?.lifts ?? [])].reverse().find((l) => l.wait != null);
+      const wait = ride && now - ride.start < 40 * 60_000 ? { l: ride.liftId, t: ride.start, s: Math.round(ride.wait! / 1000) } : undefined;
+      void backend.publishLocation({ uid: me.uid, name: me.name, color: me.color, lat: p.lat, lng: p.lng, speed: p.v, activity, t: now, wait }).catch(() => {});
     }
   }
   if (now - lastStatsPublish > STATS_MS) void publishStats();
 }
-
-let liftsSeen = 0;
 
 function checkChallenge(day: DaySummary) {
   const c = challengeFor(day.date);

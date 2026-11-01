@@ -294,7 +294,8 @@ function NextUp({ onOpen }: { onOpen: () => void }) {
 /** How busy the lifts are, from the crew's own waits at the bottom stations. */
 function QueueCard() {
   const stats = useStore((s) => s.stats);
-  const qs = liftQueues(stats);
+  const locations = useStore((s) => s.locations);
+  const qs = liftQueues(stats, locations);
   if (!qs.length) return null;
   const label = { short: t('short', 'kort'), some: t('a bit', 'beetje'), long: t('long', 'lang') };
   return (

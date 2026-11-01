@@ -1,6 +1,6 @@
 // Lift queues from the crew: everyone's phone knows how long they stood at the bottom station
 // before boarding. The last 40 minutes of that, per lift, is a decent guess of the queue now.
-import type { MemberStats } from './backend/types';
+import type { LiveLocation, MemberStats } from './backend/types';
 
 const FRESH = 40 * 60_000;
 
@@ -18,13 +18,18 @@ export interface Queue {
 
 export const queueLevel = (s: number): QueueLevel => (s < 180 ? 'short' : s < 480 ? 'some' : 'long');
 
-export function liftQueues(stats: MemberStats[], now = Date.now()): Queue[] {
+/** From the live positions (the newest wait of each person) and the stats (a few older ones). */
+export function liftQueues(stats: MemberStats[], locations: LiveLocation[] = [], now = Date.now()): Queue[] {
   const by = new Map<string, { s: number; t: number }[]>();
-  for (const st of stats)
-    for (const w of st.today?.waits ?? []) {
-      if (now - w.t > FRESH || w.t > now + 60_000) continue;
-      by.set(w.l, [...(by.get(w.l) ?? []), w]);
-    }
+  const seen = new Set<string>();
+  const add = (uid: string, w: { l: string; t: number; s: number }) => {
+    const k = `${uid}:${w.t}`;
+    if (seen.has(k) || now - w.t > FRESH || w.t > now + 60_000) return;
+    seen.add(k);
+    by.set(w.l, [...(by.get(w.l) ?? []), w]);
+  };
+  for (const l of locations) if (l.wait) add(l.uid, l.wait);
+  for (const st of stats) for (const w of st.today?.waits ?? []) add(st.uid, w);
   return [...by.entries()]
     .map(([lift, ws]) => {
       const sorted = ws.map((w) => w.s).sort((a, b) => a - b);

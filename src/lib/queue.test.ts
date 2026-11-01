@@ -5,12 +5,13 @@ import { liftById } from '../data/resort';
 import type { MemberStats } from './backend/types';
 import type { TrackPoint } from './tracker/types';
 
-const member = (waits: { l: string; t: number; s: number }[]) => ({ today: { waits } }) as unknown as MemberStats;
+let uid = 0;
+const member = (waits: { l: string; t: number; s: number }[]) => ({ uid: `u${uid++}`, today: { waits } }) as unknown as MemberStats;
 
 describe('lift queues', () => {
   it('takes the median of the last 40 minutes per lift', () => {
     const now = 10_000_000;
-    const q = liftQueues([member([{ l: 'a', t: now - 60_000, s: 60 }, { l: 'b', t: now - 3_600_000, s: 900 }]), member([{ l: 'a', t: now - 120_000, s: 600 }]), member([{ l: 'a', t: now - 200_000, s: 120 }])], now);
+    const q = liftQueues([member([{ l: 'a', t: now - 60_000, s: 60 }, { l: 'b', t: now - 3_600_000, s: 900 }]), member([{ l: 'a', t: now - 120_000, s: 600 }]), member([{ l: 'a', t: now - 200_000, s: 120 }])], [], now);
     expect(q).toHaveLength(1); // b is too old
     expect(q[0]).toMatchObject({ lift: 'a', s: 120, n: 3, level: 'short' });
   });
