@@ -7,7 +7,7 @@ import { t } from '../lib/i18n';
 // machine with internet access to replace it with exact OpenStreetMap geometry
 // (written to src/data/resort.osm.json, which is picked up automatically).
 
-export type Difficulty = 'blue' | 'red' | 'black' | 'route';
+export type Difficulty = 'green' | 'blue' | 'red' | 'black' | 'route';
 export type LatLngAlt = [number, number, number];
 
 export interface Piste {
@@ -157,9 +157,9 @@ const NICKNAMES: Record<string, string> = {
 const LIFT_CODES: Record<string, string> = { zettersfeldbahn: 'Z1', steinermandl: 'Z2', bidner: 'Z3', schoberkopfl: 'Z4', wartschenbrunn: 'Z6', faschingalm: 'Z7' };
 const LIFT_KINDS: Record<string, Lift['kind']> = { faschingalm: 'chair6' };
 /** Piste numbers as on the official piste map, where OSM differs. */
-const PISTE_LABELS: Record<string, string> = { peheimabfahrt: '8a', bidneralm: '10' };
+const PISTE_LABELS: Record<string, string> = { peheimabfahrt: '8a' };
 /** What our group calls the pistes and huts. */
-const PISTE_NAMES: Record<string, string> = { faschingalm: 'Fasching', bidneralm: 'Babypiste' };
+const PISTE_NAMES: Record<string, string> = { faschingalm: 'Fasching' };
 const POI_NAMES: Record<string, string> = { 'alpengasthof-bidner': 'Bidner', 'die-alm': 'Alm', moar: 'Peppo’s', 'mecki-s': 'Mecki’s' };
 /** The fun park ("de speeltuin"): blue 7 from where the Fasching crosses it down to the bottom of the Bidner lift. */
 export const PARK_LINE: LatLngAlt[] = [
@@ -192,28 +192,33 @@ const EXTRA_BRANCHES: Record<string, LatLngAlt[][]> = {
 const HIDDEN_POIS = new Set(['goiselemandl', 'steinermandl', 'schoberkopfl', 'pepo-s-am-berg', 'faschingalm']);
 
 /**
- * The two slopes either side of our stay are "the baby piste" to the group: blue 10 and the arm
- * of blue 1 that runs past Zettersfeld. That arm becomes its own piste (still number 1).
+ * The baby piste: the gentle slopes either side of our stay (blue 10 and the arm of blue 1 that
+ * runs past Zettersfeld) are one green piste for the group, "Groen 1 · Babypiste".
  */
-function splitBaby(p: Piste): Piste[] {
-  if (p.id !== 'familienabfahrt' || !p.branches?.length) return [p];
+function withBabyPiste(pistes: Piste[]): Piste[] {
   const near = (l: LatLngAlt[]) => Math.min(...l.map((q) => Math.hypot((q[0] - HOME.pos[0]) * 111_320, (q[1] - HOME.pos[1]) * 76_000)));
-  const i = p.branches.findIndex((l) => near(l) < 60);
-  if (i < 0) return [p];
-  const baby: Piste = { ...p, id: 'babypiste', name: 'Babypiste', nick: 'Babypiste', path: p.branches[i], branches: undefined };
-  return [{ ...p, branches: p.branches.filter((_, k) => k !== i) }, baby];
+  const one = pistes.find((p) => p.id === 'familienabfahrt');
+  const ten = pistes.find((p) => p.id === 'bidneralm');
+  const i = one?.branches?.findIndex((l) => near(l) < 60) ?? -1;
+  const lines = [...(one && i >= 0 ? [one.branches![i]] : []), ...(ten ? [ten.path] : [])];
+  if (!lines.length) return pistes;
+  const baby: Piste = { id: 'babypiste', number: 1, label: '1', name: 'Babypiste', nick: 'Babypiste', difficulty: 'green', path: lines[0], branches: lines.slice(1) };
+  return [
+    ...pistes.filter((p) => p !== ten).map((p) => (p === one && i >= 0 ? { ...p, branches: p.branches!.filter((_, k) => k !== i) } : p)),
+    baby
+  ];
 }
 
 function withGroupNames(r: Resort): Resort {
   return {
     ...r,
-    pistes: r.pistes
-      .flatMap((p) => {
+    pistes: withBabyPiste(r.pistes)
+      .map((p) => {
         const label = PISTE_LABELS[p.id] ?? p.label ?? String(p.number);
         const extra = EXTRA_BRANCHES[p.id];
-        const nick = PISTE_NAMES[p.id];
+        const nick = PISTE_NAMES[p.id] ?? p.nick;
         const piste: Piste = { ...p, name: nick ?? p.name, nick, label, number: parseInt(label), ...(extra ? { branches: [...(p.branches ?? []), ...extra] } : {}) };
-        return splitBaby(piste);
+        return piste;
       })
       .sort((a, b) => parseInt(a.label!) - parseInt(b.label!) || a.label!.localeCompare(b.label!)),
     lifts: r.lifts.map((l) => ({
@@ -229,6 +234,7 @@ const fromOsm = Object.values(osm)[0];
 export const resort: Resort = withGroupNames(fromOsm ? fillAltitudes(fromOsm) : approximate);
 
 export const difficultyColor: Record<Difficulty, string> = {
+  green: '#2EA44F', // the baby piste
   blue: '#2F7DF6',
   red: '#E5484D',
   black: '#0B0F19',
@@ -246,6 +252,9 @@ export const pisteTitle = (p: Piste) => `${difficultyName[p.difficulty]} ${p.lab
 
 export const pisteLabel = (id: string) => pisteById.get(id)?.label ?? '?';
 export const difficultyName: Record<Difficulty, string> = {
+  get green() {
+    return t('Green', 'Groen');
+  },
   get blue() {
     return t('Blue', 'Blauw');
   },

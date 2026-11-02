@@ -15,7 +15,7 @@ export function rng(seed: number) {
 }
 
 const LIFT_SPEED: Record<Lift['kind'], number> = { gondola: 5, chair6: 5, chair4: 4.6, tbar: 3, button: 2.4 };
-const SKI_SPEED: Record<Piste['difficulty'], number> = { blue: 7, red: 8.5, black: 9, route: 7.5 };
+const SKI_SPEED: Record<Piste['difficulty'], number> = { green: 5.5, blue: 7, red: 8.5, black: 9, route: 7.5 };
 
 export interface SimState {
   lat: number;

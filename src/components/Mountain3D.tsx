@@ -369,7 +369,7 @@ function build(
   scene.add(statics);
   const pistePaths = resort.pistes.flatMap(pisteLines);
   const slopeMat = new Map<string, THREE.Material>();
-  const LAYER: Record<string, number> = { blue: 0, red: 1, route: 1.5, black: 2 }; // stacking where slopes overlap
+  const LAYER: Record<string, number> = { green: -0.5, blue: 0, red: 1, route: 1.5, black: 2 }; // stacking where slopes overlap
   for (const p of resort.pistes) {
     const route = p.difficulty === 'route';
     if (!slopeMat.has(p.difficulty)) {

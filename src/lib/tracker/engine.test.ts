@@ -66,12 +66,14 @@ describe('tracking engine', () => {
 });
 
 describe('pistes alongside a lift', () => {
-  it('counts each lap on the Pannenkoeken lift next to the Bidneralm piste', async () => {
+  it('counts each lap on the Pannenkoeken lift next to the baby piste', async () => {
     const { liftById, pisteById } = await import('../../data/resort');
     const { pathLength, pointAlong } = await import('../geo');
     const { noisyFix, rng } = await import('./sim');
     const lift = liftById.get('bidner')!;
-    const piste = pisteById.get('bidneralm')!;
+    // blue 10 (Bidneralm in OSM) is now one of the two lines of the green baby piste
+    const baby = pisteById.get('babypiste')!;
+    const line = baby.branches?.[0] ?? baby.path;
     const r = rng(9);
     const rec = new Recorder();
     const pts: TrackPoint[] = [];
@@ -84,7 +86,7 @@ describe('pistes alongside a lift', () => {
     for (let lap = 0; lap < laps; lap++) {
       for (let i = 0; i < 30; i++) push(lift.path[0], 0, 'idle');
       for (let d = 0; d < pathLength(lift.path); d += 2.4) push(pointAlong(lift.path, d), 2.4, 'lift');
-      for (let d = 0; d < pathLength(piste.path); d += 6) push(pointAlong(piste.path, d), 6, 'ski');
+      for (let d = 0; d < pathLength(line); d += 6) push(pointAlong(line, d), 6, 'ski');
     }
     const day = analyzeDay('x', pts);
     expect(day.lifts.length).toBe(laps);

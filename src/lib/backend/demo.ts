@@ -82,7 +82,7 @@ function fakeStats(i: number, name: string, color: string): MemberStats {
     const n = 1 + Math.floor(r() * 2.5 * skill);
     pisteCounts[p.id] = n;
     runs += n;
-    const base = { blue: 10, red: 12.5, black: 14, route: 11 }[p.difficulty];
+    const base = { green: 7, blue: 10, red: 12.5, black: 14, route: 11 }[p.difficulty];
     bestByPiste[p.id] = { speed: base * skill * (0.9 + r() * 0.35), t: Date.now() - Math.floor(r() * days * 86400_000) };
     bestTimeByPiste[p.id] = { ms: Math.round(((pisteLength(p.id) * 0.76) / (bestByPiste[p.id].speed * 0.5)) * 1000), t: bestByPiste[p.id].t };
   }
