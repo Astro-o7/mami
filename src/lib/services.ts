@@ -1,5 +1,5 @@
 import { del, get, ls, set } from './safeStorage';
-import { t } from './i18n';
+import { t, locale } from './i18n';
 import { getBackend } from './backend';
 import { fmtKm, haversine } from './geo';
 import { AT_SPOT_M, etaMinutes } from './meetup';
@@ -600,7 +600,7 @@ function onMeetups(meetups: Meetup[]) {
     if (seenMeetups.has(m.id)) continue;
     seenMeetups.add(m.id);
     if (m.by === me?.uid) continue;
-    const when = new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    const when = new Date(m.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     const title = m.kind === 'sos' ? t(`${m.byName} needs help`, `${m.byName} heeft hulp nodig`) : `${m.byName}: ${m.title}`;
     const body = m.kind === 'sos' ? t(`${m.place} — open Mami to see where`, `${m.place} — open Mami om te zien waar`) : `${m.place} ${t('at', 'om')} ${when}`;
     toast(m.kind === 'sos' ? 'alert' : 'pin', title, body, 9000, m.kind === 'sos' ? 'bad' : undefined);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { t, kmh } from '../lib/i18n';
+import { t, kmh, locale } from '../lib/i18n';
 import { LogoMark, MOTTO } from '../brand/Logo';
 import { Icon } from '../components/icons';
 import { PisteName } from '../components/ui';
@@ -85,7 +85,7 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
         <>
           <Small>{t('Straight down', 'Recht naar beneden')}</Small>
           <Huge>
-            {Math.round(st.vertical).toLocaleString()}
+            {Math.round(st.vertical).toLocaleString(locale())}
             <Unit>m</Unit>
           </Huge>
           <Small>{st.vertical >= EVEREST ? `${(st.vertical / EVEREST).toFixed(1)}× Mount Everest` : `${Math.round((st.vertical / EVEREST) * 100)}% ${t('of Mount Everest', 'van de Mount Everest')}`}</Small>

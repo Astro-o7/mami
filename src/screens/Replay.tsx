@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Seg } from '../components/motion';
-import { t, kmh } from '../lib/i18n';
+import { t, kmh, locale } from '../lib/i18n';
 import { Icon } from '../components/icons';
 import { Avatar } from '../components/ui';
 import { trackAt, type Mountain3DApi, type ReplayTrack } from '../components/Mountain3D';
@@ -92,7 +92,7 @@ export function Replay({ date, onClose }: { date: string; onClose: () => void })
           <Icon name="back" />
         </button>
         <div className="chip" style={{ background: 'rgba(16,29,61,.92)' }}>
-          {t('Replay', 'Terugkijken')} · {new Date(date).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })}
+          {t('Replay', 'Terugkijken')} · {new Date(date).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'short' })}
         </div>
       </div>
 

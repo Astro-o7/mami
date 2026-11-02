@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { t } from '../lib/i18n';
+import { t, locale } from '../lib/i18n';
 import { Icon } from './icons';
 import { Avatar, Modal } from './ui';
 import { PollBars } from './PollBars';
@@ -43,7 +43,7 @@ export function PhotoViewer({ id, onClose, onMap }: { id: string; onClose: () =>
         <div style={{ flex: 1, minWidth: 0 }}>
           <b>{photo.by === me.uid ? t('You', 'Jij') : photo.byName}</b>
           <div className="muted small">
-            {new Date(photo.t).toLocaleDateString([], { weekday: 'short' })} {fmtTime(photo.t)}
+            {new Date(photo.t).toLocaleDateString(locale(), { weekday: 'short' })} {fmtTime(photo.t)}
             {photo.caption ? ` · ${photo.caption}` : ''}
           </div>
         </div>

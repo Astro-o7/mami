@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { t } from '../lib/i18n';
+import { t, locale } from '../lib/i18n';
 import { resort } from '../data/resort';
 import { createMeetup } from '../lib/services';
 import { store, toast, useStore } from '../lib/store';
@@ -84,7 +84,7 @@ export function MeetupForm({ at: preset, onClose, onPickOnMap }: { at?: [number,
     if (!spot) return;
     setBusy(true);
     await createMeetup({ kind: 'meetup', title: title.trim() || t('Meet up', 'Afspreken'), place: spot.name, lat: spot.pos[0], lng: spot.pos[1], at: at(), note: note.trim() || undefined });
-    toast('megaphone', t('Sent to everyone', 'Naar iedereen gestuurd'), `${spot.name} ${t('at', 'om')} ${new Date(at()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`);
+    toast('megaphone', t('Sent to everyone', 'Naar iedereen gestuurd'), `${spot.name} ${t('at', 'om')} ${new Date(at()).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`);
     onClose();
   };
 

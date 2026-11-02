@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { t, kmh } from '../lib/i18n';
+import { t, kmh, locale } from '../lib/i18n';
 import { MapView, speedColor } from '../components/MapView';
 import { SpeedChart } from '../components/SpeedChart';
 import { Icon } from '../components/icons';
@@ -41,12 +41,12 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
   const maxSpeed = run ? run.maxSpeed : day?.maxSpeed ?? 0;
 
   return (
-    <Page title={new Date(date).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })} onBack={onBack}>
+    <Page title={new Date(date).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })} onBack={onBack}>
       {dayList.length > 1 && (
         <div className="chips" style={{ marginBottom: 12 }}>
           {dayList.map((d) => (
             <button key={d} className={`chip ${d === date ? 'on' : ''}`} onClick={() => (setDate(d), setRunIdx(null))}>
-              {new Date(d).toLocaleDateString([], { weekday: 'short', day: 'numeric' })}
+              {new Date(d).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric' })}
             </button>
           ))}
         </div>
@@ -106,7 +106,7 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
         <div className="grid3 statgrid mt">
           <Stat label={t('Skied', 'Geskied')} value={fmtKm(day.skiDistance)} unit="km" />
           <Stat label={t('Lifts', 'Liften')} value={fmtKm(day.liftDistance)} unit="km" />
-          <Stat label={t('Vertical', 'Hoogtemeters')} value={Math.round(day.vertical).toLocaleString()} unit="m" />
+          <Stat label={t('Vertical', 'Hoogtemeters')} value={Math.round(day.vertical).toLocaleString(locale())} unit="m" />
           {fast ? (
             <>
               <Stat label={t('Top', 'Top')} value={Math.round(day.maxSpeed * 3.6)} unit={kmh()} />

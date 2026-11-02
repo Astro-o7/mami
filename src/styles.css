@@ -682,8 +682,6 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .statblock .roll, .statblock .roll span { font: inherit; color: inherit; letter-spacing: inherit; }
 
 /* follow mode on the map */
-.follow-chip { position: absolute; top: calc(66px + var(--safe-t)); left: 50%; translate: -50% 0; z-index: 520; display: flex; align-items: center; gap: 8px; padding: 7px 12px 7px 10px; border-radius: 999px; background: var(--glass); border: 1px solid var(--line-2); box-shadow: var(--shadow); font-size: 13px; font-weight: 700; white-space: nowrap; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-.follow-dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 0%, var(--surface)); }
 .icon-btn.following { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 .crew-chip.following { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
 .list-item.following b { color: var(--accent); }
@@ -702,3 +700,7 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 /* separators and units inside a rolling number sit on the same line box as the digits */
 .roll { align-items: flex-end; line-height: 1; }
 .roll > span:not(.roll-d) { display: inline-block; height: 1em; line-height: 1; }
+
+/* the piste picker wraps, so it doesn't need to scroll; room for the selected sign's ring */
+.piste-picker { overflow: visible; padding: 8px 6px 12px; margin: 0 -6px; gap: 10px 8px; }
+.gesture-hint { position: absolute; top: calc(66px + var(--safe-t)); left: 50%; translate: -50% 0; z-index: 520; padding: 7px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--line-2); font-size: 12.5px; font-weight: 600; white-space: nowrap; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); pointer-events: none; }

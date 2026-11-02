@@ -91,7 +91,7 @@ export function fmtDuration(ms: number): string {
 }
 
 export function fmtTime(t: number): string {
-  return new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return new Date(t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 
 /** Race time, e.g. 1:42.3 */

@@ -44,7 +44,7 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
   const hour = new Date().getHours();
   const greet = hour < 11 ? t('Good morning', 'Goedemorgen') : hour < 17 ? t('Good afternoon', 'Goedemiddag') : t('Good evening', 'Goedenavond');
   const onLift = tracking && !standby && activity === 'lift' && !!live?.lf;
-  const today = new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' });
+  const today = new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'short' });
 
   return (
     <div className="screen">
@@ -115,7 +115,7 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
           <div>
             <span>{t('Vertical', 'Hoogtemeters')}</span>
             <b>
-              {Math.round(day?.vertical ?? 0).toLocaleString()}
+              {Math.round(day?.vertical ?? 0).toLocaleString(locale())}
               <small>m</small>
             </b>
           </div>
@@ -578,7 +578,7 @@ function LiftView() {
           <div style={{ textAlign: 'right' }}>
             <div className="num" style={{ fontSize: 22 }}>{minsLeft < 1 ? t('almost', 'bijna') : `~${minsLeft} min`}</div>
             <div className="muted small">
-              {t('to', 'naar')} {Math.round(top).toLocaleString()} m
+              {t('to', 'naar')} {Math.round(top).toLocaleString(locale())} m
             </div>
           </div>
         </div>
@@ -676,7 +676,7 @@ function LiftView() {
           <div style={{ flex: 1 }}>
             <div className="muted small">{t('Today so far', 'Vandaag tot nu toe')}</div>
             <b>
-              {fmtKm(day?.skiDistance ?? 0)} km · {Math.round(day?.vertical ?? 0).toLocaleString()} m · {runs.length} {runs.length === 1 ? t('run', 'afdaling') : t('runs', 'afdalingen')}
+              {fmtKm(day?.skiDistance ?? 0)} km · {Math.round(day?.vertical ?? 0).toLocaleString(locale())} m · {runs.length} {runs.length === 1 ? t('run', 'afdaling') : t('runs', 'afdalingen')}
             </b>
           </div>
           {kmRank && <span className="chip" style={{ padding: '3px 9px' }}>#{kmRank.n}/{kmRank.of} km</span>}

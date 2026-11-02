@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { t, kmh } from '../lib/i18n';
+import { t, kmh, locale } from '../lib/i18n';
 import { Icon, type IconName } from '../components/icons';
 import { Avatar, CountUp, Page, PisteName, Section, Stat } from '../components/ui';
 import type { MemberStats } from '../lib/backend/types';
@@ -62,7 +62,7 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
   }, [stats, date]);
 
   return (
-    <Page title={`${t('Recap', 'Dagoverzicht')} · ${new Date(date).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })}`} onBack={onBack}>
+    <Page title={`${t('Recap', 'Dagoverzicht')} · ${new Date(date).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'short' })}`} onBack={onBack}>
       {day ? (
         <>
           <div className="card" style={{ textAlign: 'center', padding: '20px 16px' }}>
@@ -77,7 +77,7 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
               ) : (
                 <Stat label={t('Lift rides', 'Liftritten')} value={day.lifts.length} />
               )}
-              <Stat label={t('Vertical', 'Hoogtemeters')} value={Math.round(day.vertical).toLocaleString()} unit="m" />
+              <Stat label={t('Vertical', 'Hoogtemeters')} value={Math.round(day.vertical).toLocaleString(locale())} unit="m" />
               <Stat label={t('Runs', 'Afdalingen')} value={day.runs.length} />
             </div>
           </div>

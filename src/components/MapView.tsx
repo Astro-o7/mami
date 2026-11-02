@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { t, kmh } from '../lib/i18n';
+import { t, kmh, locale } from '../lib/i18n';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { difficultyColor, difficultyName, PARK_LINE, pisteLines as linesOf, resort, SIGN_MIN_M } from '../data/resort';
@@ -293,7 +293,7 @@ export function MapView(props: MapViewProps) {
     g.clearLayers();
     for (const m of props.meetups ?? []) {
       L.marker([m.lat, m.lng], { icon: L.divIcon({ className: '', html: `<div class="meet-pin ${m.kind === 'sos' ? 'sos' : ''}">${iconHtml(m.kind === 'sos' ? 'alert' : 'users', 14, m.kind === 'sos' ? '#fff' : '#06162f')}</div>`, iconSize: [30, 30], iconAnchor: [15, 34] }), zIndexOffset: 700 })
-        .bindPopup(`<b>${m.title}</b><br>${m.place} · ${new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}<br><span class="sub">${t('by', 'door')} ${m.byName}</span>`)
+        .bindPopup(`<b>${m.title}</b><br>${m.place} · ${new Date(m.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}<br><span class="sub">${t('by', 'door')} ${m.byName}</span>`)
         .addTo(g);
     }
   }, [props.meetups]);

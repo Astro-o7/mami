@@ -7,7 +7,7 @@ import type { Mountain3DApi } from '../components/Mountain3D';
 import { loadDem, renderRelief } from '../lib/dem';
 import { ls } from '../lib/safeStorage';
 import { useOnline } from '../lib/offline';
-import { AnimatePresence, m } from 'motion/react';
+import { m } from 'motion/react';
 
 const Mountain3D = lazy(() => import('../components/Mountain3D').then((m) => ({ default: m.Mountain3D })));
 import { MeetupForm, SosModal } from '../components/MeetupForm';
@@ -53,20 +53,20 @@ export function MapScreen() {
     return live ? [...others, { uid: me.uid, name: me.name, color: me.color, lat: live.lat, lng: live.lng, speed: live.v, activity: myActivity, t: live.t }] : others;
   }, [locations, live, me, myActivity]);
   // Follow mode: the locate button locks the map on you, tapping someone locks it on them. The
-  // map glides along as they move; dragging it (2D) or the stop chip lets go.
+  // map glides along as they move; moving the map yourself with one finger lets go.
   const [following, setFollowing] = useState<string | null>(null);
   const target = following ? everyone.find((l) => l.uid === following) : undefined;
   const lockedOnce = useRef<string | null>(null);
   useEffect(() => {
+    // while following, a pinch zooms around the person instead of where the fingers are
+    if (map.current) map.current.options.touchZoom = following ? 'center' : true;
     if (!following) {
       lockedOnce.current = null;
-      mountain.current?.setLocked(false);
       return;
     }
     if (!target) return setFollowing(null); // they left the map
     if (lockedOnce.current !== following) {
       lockedOnce.current = following;
-      mountain.current?.setLocked(true);
       focus(target.lat, target.lng); // the first lock flies there
       return;
     }
@@ -80,6 +80,14 @@ export function MapScreen() {
     const id = following;
     if (id) setTimeout(() => setFollowing((f) => (f === id ? id : f)), 0);
   }, [view]);
+  // the 3D controls changed once (one finger moves, two turn): say so the first few times
+  const [hint, setHint] = useState(() => view === '3d' && Number(ls.get('mami.hint3d') ?? 0) < 3);
+  useEffect(() => {
+    if (!hint) return;
+    ls.set('mami.hint3d', String(Number(ls.get('mami.hint3d') ?? 0) + 1));
+    const id = setTimeout(() => setHint(false), 5000);
+    return () => clearTimeout(id);
+  }, [hint]);
   const follow = (uid: string) => {
     lockedOnce.current = null;
     setFollowing(uid);
@@ -123,6 +131,7 @@ export function MapScreen() {
             meetups={upcoming}
             onReady={(api) => {
               mountain.current = api;
+              api.onUserPan(() => setFollowing(null)); // moving the map yourself lets go
               lockedOnce.current = null;
               if (following) setFollowing(following);
             }}
@@ -144,27 +153,15 @@ export function MapScreen() {
         </button>
       </div>
 
-      <AnimatePresence>
-        {target && (
-          <m.button
-            key="follow"
-            className="follow-chip"
-            initial={{ opacity: 0, y: -8, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.97, transition: { duration: 0.15 } }}
-            transition={{ type: 'spring', bounce: 0.25, visualDuration: 0.3 }}
-            onClick={() => setFollowing(null)}
-            aria-label={t('Stop following', 'Stop met volgen')}
-          >
-            <span className="follow-dot" style={{ background: target.uid === me.uid ? 'var(--accent)' : target.color }} />
-            {target.uid === me.uid ? t('Following you', 'Volgt jou') : `${t('Following', 'Volgt')} ${target.name.split(' ')[0]}`}
-            <Icon name="close" size={14} />
-          </m.button>
-        )}
-      </AnimatePresence>
+
+      {hint && view === '3d' && (
+        <m.div className="gesture-hint" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.6, duration: 0.3 }}>
+          {t('1 finger moves · 2 fingers turn and zoom', '1 vinger verschuift · 2 vingers draaien en zoomen')}
+        </m.div>
+      )}
 
       {!online && (
-        <div className="offline-pill" role="status" style={target ? { top: 'calc(108px + var(--safe-t))' } : undefined}>
+        <div className="offline-pill" role="status" >
           <Icon name="noSignal" size={15} /> {t('No reception: the map still works', 'Geen bereik: de kaart werkt gewoon')}
         </div>
       )}

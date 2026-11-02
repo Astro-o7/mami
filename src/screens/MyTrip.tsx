@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { t, kmh } from '../lib/i18n';
+import { t, kmh, locale } from '../lib/i18n';
 import { MapView } from '../components/MapView';
 import { Icon } from '../components/icons';
 import { EmptyState, PisteName, Section, Stat } from '../components/ui';
@@ -41,7 +41,7 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
           ) : (
             <Stat icon="repeat" label={t('Runs', 'Afdalingen')} value={stats.runs} />
           )}
-          <Stat icon="descent" label={t('Vertical', 'Hoogtemeters')} value={Math.round(stats.vertical).toLocaleString()} unit="m" />
+          <Stat icon="descent" label={t('Vertical', 'Hoogtemeters')} value={Math.round(stats.vertical).toLocaleString(locale())} unit="m" />
         </div>
         {(favPiste || favLift) && (
           <div className="card tight mt" style={{ marginTop: 8 }}>
@@ -84,7 +84,7 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
                 <div key={p.id} className="list-item">
                   <PisteName id={p.id} />
                   <div style={{ flex: 1 }} className="muted small">
-                    {new Date(stats.bestTimeByPiste![p.id].t).toLocaleDateString([], { weekday: 'short' })}
+                    {new Date(stats.bestTimeByPiste![p.id].t).toLocaleDateString(locale(), { weekday: 'short' })}
                   </div>
                   <span className="value-cell">{fmtRace(stats.bestTimeByPiste![p.id].ms)}</span>
                 </div>
@@ -98,7 +98,7 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
           {list.map((d) => (
             <button key={d.date} className="list-item" onClick={() => openDay(d.date)}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 600 }}>{new Date(d.date).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })}</div>
+                <div style={{ fontWeight: 600 }}>{new Date(d.date).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'short' })}</div>
                 <div className="muted small">
                   {d.runs.length} {t('runs', 'afdalingen')} · {fast ? `top ${Math.round(d.maxSpeed * 3.6)} ${kmh()}` : `${fmtKm(d.skiDistance)} km`}{d.simulated ? t(' · simulated', ' · gesimuleerd') : ''}
                 </div>

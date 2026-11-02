@@ -26,7 +26,7 @@ interface MetricDef {
 const METRICS: MetricDef[] = [
   { id: 'speed', title: ['Fastest', 'Snelste'], icon: 'bolt', all: (s) => s.maxSpeed, today: (t) => t.maxSpeed, fmt: (v) => [`${Math.round(v * 3.6)}`, kmh()] },
   { id: 'distance', title: ['Most km', 'Meeste km'], icon: 'ski', all: (s) => s.skiDistance, today: (t) => t.skiDistance, fmt: (v) => [fmtKm(v), 'km'] },
-  { id: 'vertical', title: ['Most vertical', 'Meeste hoogtemeters'], icon: 'descent', all: (s) => s.vertical, today: (t) => t.vertical, fmt: (v) => [Math.round(v).toLocaleString(), 'm'] },
+  { id: 'vertical', title: ['Most vertical', 'Meeste hoogtemeters'], icon: 'descent', all: (s) => s.vertical, today: (t) => t.vertical, fmt: (v) => [Math.round(v).toLocaleString(locale()), 'm'] },
   { id: 'runs', title: ['Most runs', 'Meeste afdalingen'], icon: 'repeat', all: (s) => s.runs, today: (t) => t.runs, fmt: (v) => [String(v), ''] },
   { id: 'lifts', title: ['Most lift rides', 'Meeste liftritten'], icon: 'lift', all: (s) => Object.values(s.liftCounts).reduce((a, b) => a + b, 0), today: (t) => t.lifts ?? 0, fmt: (v) => [String(v), ''] },
   { id: 'avg', title: ['Best average speed', 'Hoogste gemiddelde'], icon: 'gauge', all: (s) => (s.skiTime ? s.skiDistance / (s.skiTime / 1000) : 0), today: (t) => t.avgSpeed ?? 0, fmt: (v) => [`${Math.round(v * 3.6)}`, kmh()] },
@@ -201,7 +201,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
               }
             >
               <div className="card tight" style={{ paddingTop: 12 }}>
-                <div className="chips" style={{ padding: '2px 0 8px', flexWrap: 'wrap' }}>
+                <div className="chips piste-picker" style={{ flexWrap: 'wrap' }}>
                   {resort.pistes.map((p) => (
                     <button key={p.id} className={`piste-badge ${p.difficulty} ${piste === p.id ? 'on' : ''}`} style={{ background: difficultyColor[p.difficulty], opacity: piste === p.id ? 1 : 0.55 }} onClick={() => setPiste(p.id)} aria-label={`${difficultyName[p.difficulty]} ${p.label}`}>
                       {p.label}
@@ -216,7 +216,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                     <Avatar name={s.name} color={s.color} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontWeight: 600 }}>{s.uid === me.uid ? t('You', 'Jij') : s.name}</div>
-                      <div className="muted small">{new Date(at).toLocaleDateString([], { weekday: 'short' })} {fmtTime(at)}</div>
+                      <div className="muted small">{new Date(at).toLocaleDateString(locale(), { weekday: 'short' })} {fmtTime(at)}</div>
                     </div>
                     <div className="value-cell">
                       {slopeBy === 'time' ? (

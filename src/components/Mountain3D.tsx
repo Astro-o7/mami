@@ -24,8 +24,8 @@ export interface Mountain3DApi {
   follow: (lat: number, lng: number) => void;
   /** like follow, but glides there over about a second (for someone who keeps moving) */
   glide: (lat: number, lng: number) => void;
-  /** while following someone the map can turn and zoom around them, but not pan away */
-  setLocked: (on: boolean) => void;
+  /** called when you move the map yourself with one finger (that lets go of following) */
+  onUserPan: (cb: (() => void) | null) => void;
   reset: () => void;
 }
 
@@ -554,6 +554,11 @@ function build(
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.maxPolarAngle = 1.32;
+  // map-style controls: one finger moves the map, two fingers pinch to zoom and twist/drag to
+  // turn and tilt (mouse: left drag moves, right drag turns, wheel zooms)
+  controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+  controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+  controls.screenSpacePanning = false; // slide over the ground, not up into the sky
   controls.minDistance = 700;
   controls.maxDistance = 11000;
   controls.autoRotate = false;
@@ -650,6 +655,23 @@ function build(
   }
   let down: { x: number; y: number; t: number } | null = null;
   const onDown = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY, t: performance.now() });
+  // one pointer down and moving is a pan (two fingers turn and zoom)
+  let userPan: (() => void) | null = null;
+  const pointers = new Map<number, { x: number; y: number }>();
+  const onPanDown = (e: PointerEvent) => pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const onPanMove = (e: PointerEvent) => {
+    const p = pointers.get(e.pointerId);
+    if (!p || pointers.size !== 1 || (e.pointerType === 'mouse' && e.buttons !== 1)) return;
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) {
+      userPan?.();
+      pointers.set(e.pointerId, { x: Infinity, y: Infinity }); // once per gesture
+    }
+  };
+  const onPanUp = (e: PointerEvent) => pointers.delete(e.pointerId);
+  renderer.domElement.addEventListener('pointerdown', onPanDown);
+  renderer.domElement.addEventListener('pointermove', onPanMove);
+  renderer.domElement.addEventListener('pointerup', onPanUp);
+  renderer.domElement.addEventListener('pointercancel', onPanUp);
   let lastTap = { t: 0, x: 0, y: 0 };
   const ray = new THREE.Raycaster();
   const onUp = (e: PointerEvent) => {
@@ -740,9 +762,8 @@ function build(
       anim = { from: controls.target.clone(), to, cFrom: camera.position.clone(), cTo: camera.position.clone().add(delta), t0: performance.now(), ms: REDUCE ? 1 : 1000, lift: 0, ease: easeInOut, soft: true };
       redraw();
     },
-    setLocked: (on) => {
-      controls.enablePan = !on;
-      if (on) controls.autoRotate = false;
+    onUserPan: (cb) => {
+      userPan = cb;
     },
     reset: () => {
       const { target, cam } = homeView();
