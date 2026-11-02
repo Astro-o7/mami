@@ -703,4 +703,3 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 
 /* the piste picker wraps, so it doesn't need to scroll; room for the selected sign's ring */
 .piste-picker { overflow: visible; padding: 8px 6px 12px; margin: 0 -6px; gap: 10px 8px; }
-.gesture-hint { position: absolute; top: calc(66px + var(--safe-t)); left: 50%; translate: -50% 0; z-index: 520; padding: 7px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--line-2); font-size: 12.5px; font-weight: 600; white-space: nowrap; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); pointer-events: none; }

@@ -125,9 +125,9 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
             <div className="sub" style={{ marginTop: 8 }}>
               {
                 {
-                  eco: t('Fewer, simpler trees and one cable per lift, at normal sharpness. Easiest on the battery.', 'Minder en simpelere bomen en één kabel per lift, gewone scherpte. Het zuinigst voor je batterij.'),
-                  balanced: t('Spruces with tiers, lifts with both cables, cross arms and chairs. The map still only draws when something moves.', 'Sparren met lagen, liften met twee kabels, dwarsbalken en stoeltjes. De kaart tekent nog steeds alleen als er iets beweegt.'),
-                  high: t('Full sharpness, more trees with snow on them, and chairs and cabins that ride. The map keeps drawing while it’s open: costs battery.', 'Volle scherpte, meer bomen met sneeuw erop, en stoeltjes en cabines die rijden. De kaart blijft tekenen zolang hij open is: kost batterij.')
+                  eco: t('Fewer, simpler trees and one cable per lift without chairs, at normal sharpness. The map only draws when something moves: easiest on the battery.', 'Minder en simpelere bomen en één kabel per lift zonder stoeltjes, gewone scherpte. De kaart tekent alleen als er iets beweegt: het zuinigst voor je batterij.'),
+                  balanced: t('Spruces with tiers, lifts with both cables and riding chairs and cabins (the map redraws 20 times a second while it’s open).', 'Sparren met lagen, liften met twee kabels en rijdende stoeltjes en cabines (de kaart tekent 20 keer per seconde zolang hij open is).'),
+                  high: t('Full sharpness, more trees with snow on them, and the chairs ride smoother (30 times a second). Costs the most battery.', 'Volle scherpte, meer bomen met sneeuw erop, en de stoeltjes rijden vloeiender (30 keer per seconde). Kost de meeste batterij.')
                 }[settings.graphics ?? 'balanced']
               }
             </div>

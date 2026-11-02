@@ -26,7 +26,7 @@ export interface Mountain3DApi {
   follow: (lat: number, lng: number) => void;
   /** like follow, but glides there over about a second (for someone who keeps moving) */
   glide: (lat: number, lng: number) => void;
-  /** called when you move the map yourself with one finger (that lets go of following) */
+  /** called when you move the map yourself, dragging with two fingers (that lets go of following) */
   onUserPan: (cb: (() => void) | null) => void;
   reset: () => void;
 }
@@ -633,11 +633,8 @@ function build(
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.maxPolarAngle = 1.32;
-  // map-style controls: one finger moves the map, two fingers pinch to zoom and twist/drag to
-  // turn and tilt (mouse: left drag moves, right drag turns, wheel zooms)
-  controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
-  controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
-  controls.screenSpacePanning = false; // slide over the ground, not up into the sky
+  // one finger turns and tilts, two fingers pinch to zoom and drag to move (mouse: left turns,
+  // right moves, wheel zooms)
   controls.minDistance = 700;
   controls.maxDistance = 11000;
   controls.autoRotate = false;
@@ -719,8 +716,8 @@ function build(
     lastCam.copy(camera.position);
     lastTarget.copy(controls.target);
     if (anim || controls.autoRotate || tweensRef.current.length || moved > 0.3) redraw();
-    // riding chairs keep the map drawing, at about 30 frames a second, only while it's on screen
-    else if (Q.ride && riders.length && document.visibilityState === 'visible' && !rideTimer) rideTimer = window.setTimeout(() => ((rideTimer = 0), redraw()), 33);
+    // riding chairs keep the map drawing (20 or 30 frames a second), only while it's on screen
+    else if (Q.ride && riders.length && document.visibilityState === 'visible' && !rideTimer) rideTimer = window.setTimeout(() => ((rideTimer = 0), redraw()), 1000 / Q.fps);
   };
   // ---- names on a tap: a small label over the nearest station, place or piste sign ----
   const tip = document.createElement('div');
@@ -740,19 +737,33 @@ function build(
   }
   let down: { x: number; y: number; t: number } | null = null;
   const onDown = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY, t: performance.now() });
-  // one pointer down and moving is a pan (two fingers turn and zoom)
+  // moving the map is a two-finger drag (both fingers travel together, unlike a pinch) or a
+  // right-button drag with a mouse
   let userPan: (() => void) | null = null;
   const pointers = new Map<number, { x: number; y: number }>();
-  const onPanDown = (e: PointerEvent) => pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  let panFrom: { x: number; y: number } | null = null;
+  const mid = () => {
+    const [a, b] = [...pointers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  };
+  const onPanDown = (e: PointerEvent) => {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    panFrom = pointers.size === 2 ? mid() : e.pointerType === 'mouse' && e.button === 2 ? { x: e.clientX, y: e.clientY } : null;
+  };
   const onPanMove = (e: PointerEvent) => {
-    const p = pointers.get(e.pointerId);
-    if (!p || pointers.size !== 1 || (e.pointerType === 'mouse' && e.buttons !== 1)) return;
-    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!panFrom) return;
+    const now = pointers.size === 2 ? mid() : { x: e.clientX, y: e.clientY };
+    if (Math.hypot(now.x - panFrom.x, now.y - panFrom.y) > 14) {
       userPan?.();
-      pointers.set(e.pointerId, { x: Infinity, y: Infinity }); // once per gesture
+      panFrom = null; // once per gesture
     }
   };
-  const onPanUp = (e: PointerEvent) => pointers.delete(e.pointerId);
+  const onPanUp = (e: PointerEvent) => {
+    pointers.delete(e.pointerId);
+    panFrom = null;
+  };
   renderer.domElement.addEventListener('pointerdown', onPanDown);
   renderer.domElement.addEventListener('pointermove', onPanMove);
   renderer.domElement.addEventListener('pointerup', onPanUp);
@@ -1105,10 +1116,11 @@ function bounceOut(k: number) {
 // ---------- graphics levels ----------
 
 export type Graphics = 'eco' | 'balanced' | 'high';
-const GFX: Record<Graphics, { pixelRatio: number; antialias: boolean; trees: number; tiers: number; detail: boolean; chairs: boolean; ride: boolean; snowOnTrees: boolean }> = {
-  eco: { pixelRatio: 1, antialias: false, trees: 1200, tiers: 1, detail: false, chairs: false, ride: false, snowOnTrees: false },
-  balanced: { pixelRatio: 1.5, antialias: true, trees: 2600, tiers: 3, detail: true, chairs: true, ride: false, snowOnTrees: false },
-  high: { pixelRatio: 2, antialias: true, trees: 4200, tiers: 4, detail: true, chairs: true, ride: true, snowOnTrees: true }
+// `fps`: how often the riding chairs redraw the map
+const GFX: Record<Graphics, { pixelRatio: number; antialias: boolean; trees: number; tiers: number; detail: boolean; chairs: boolean; ride: boolean; fps: number; snowOnTrees: boolean }> = {
+  eco: { pixelRatio: 1, antialias: false, trees: 1200, tiers: 1, detail: false, chairs: false, ride: false, fps: 0, snowOnTrees: false },
+  balanced: { pixelRatio: 1.5, antialias: true, trees: 2600, tiers: 3, detail: true, chairs: true, ride: true, fps: 20, snowOnTrees: false },
+  high: { pixelRatio: 2, antialias: true, trees: 4200, tiers: 4, detail: true, chairs: true, ride: true, fps: 30, snowOnTrees: true }
 };
 
 /** A spruce: a short trunk and `tiers` cones stacked and narrowing, ~52 m tall at scale 1. */

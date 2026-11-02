@@ -54,7 +54,7 @@ export function MapScreen() {
     return live ? [...others, { uid: me.uid, name: me.name, color: me.color, lat: live.lat, lng: live.lng, speed: live.v, activity: myActivity, t: live.t }] : others;
   }, [locations, live, me, myActivity]);
   // Follow mode: the locate button locks the map on you, tapping someone locks it on them. The
-  // map glides along as they move; moving the map yourself with one finger lets go.
+  // map glides along as they move; dragging the map away lets go (2D one finger, 3D two fingers).
   const [following, setFollowing] = useState<string | null>(null);
   const target = following ? everyone.find((l) => l.uid === following) : undefined;
   const lockedOnce = useRef<string | null>(null);
@@ -81,14 +81,6 @@ export function MapScreen() {
     const id = following;
     if (id) setTimeout(() => setFollowing((f) => (f === id ? id : f)), 0);
   }, [view]);
-  // the 3D controls changed once (one finger moves, two turn): say so the first few times
-  const [hint, setHint] = useState(() => view === '3d' && Number(ls.get('mami.hint3d') ?? 0) < 3);
-  useEffect(() => {
-    if (!hint) return;
-    ls.set('mami.hint3d', String(Number(ls.get('mami.hint3d') ?? 0) + 1));
-    const id = setTimeout(() => setHint(false), 5000);
-    return () => clearTimeout(id);
-  }, [hint]);
   const follow = (uid: string) => {
     lockedOnce.current = null;
     setFollowing(uid);
@@ -133,7 +125,7 @@ export function MapScreen() {
             meetups={upcoming}
             onReady={(api) => {
               mountain.current = api;
-              api.onUserPan(() => setFollowing(null)); // moving the map yourself lets go
+              api.onUserPan(() => setFollowing(null)); // dragging the map away with two fingers lets go
               lockedOnce.current = null;
               if (following) setFollowing(following);
             }}
@@ -156,11 +148,6 @@ export function MapScreen() {
       </div>
 
 
-      {hint && view === '3d' && (
-        <m.div className="gesture-hint" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.6, duration: 0.3 }}>
-          {t('1 finger moves · 2 fingers turn and zoom', '1 vinger verschuift · 2 vingers draaien en zoomen')}
-        </m.div>
-      )}
 
       {!online && (
         <div className="offline-pill" role="status" >
