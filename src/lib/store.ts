@@ -71,8 +71,6 @@ export interface State {
   toasts: Toast[];
   votes: Vote[];
   photos: Photo[];
-  /** bingo squares ticked by hand */
-  bingo: number[];
   /** jumps per day */
   air: Record<string, Jump[]>;
   /** full-screen story pages */
@@ -115,13 +113,6 @@ let state: State = {
   toasts: [],
   votes: [],
   photos: [],
-  bingo: (() => {
-    try {
-      return JSON.parse(ls.get('mami.bingo') || '[]') as number[];
-    } catch {
-      return [];
-    }
-  })(),
   air: loadJSON<Record<string, Jump[]>>('mami.air', {})
 };
 
@@ -135,7 +126,6 @@ export const store = {
     if (p.settings) ls.set(SETTINGS_KEY, JSON.stringify(state.settings));
     if (p.flags) ls.set('mami.flags', JSON.stringify(state.flags));
     if (p.unlocked) ls.set('mami.unlocked', JSON.stringify(state.unlocked));
-    if (p.bingo) ls.set('mami.bingo', JSON.stringify(state.bingo));
     if (p.air) ls.set('mami.air', JSON.stringify(state.air));
     listeners.forEach((l) => l());
   },

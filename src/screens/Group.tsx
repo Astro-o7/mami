@@ -11,7 +11,7 @@ import { AT_SPOT_M, etaMinutes } from '../lib/meetup';
 import { rsvp } from '../lib/services';
 import { ls } from '../lib/safeStorage';
 import { liftBuddies } from '../lib/fun';
-import { BingoCard, BingoStandings, PhotoWall, VoteCard } from '../components/Games';
+import { PhotoWall, VoteCard } from '../components/Games';
 import { dateKey, speedOn, useStore } from '../lib/store';
 
 type Today = NonNullable<MemberStats['today']>;
@@ -36,8 +36,8 @@ const METRICS: MetricDef[] = [
 
 const SPEED_METRICS = new Set(['speed', 'avg', 'air']); // off for parents, like jumps
 
-type Tab = 'together' | 'ranks' | 'bingo';
-const TAB_ORDER: Tab[] = ['together', 'ranks', 'bingo'];
+type Tab = 'together' | 'ranks';
+const TAB_ORDER: Tab[] = ['together', 'ranks'];
 
 export function Group({ onShowMap }: { onShowMap: () => void }) {
   const me = useStore((s) => s.me)!;
@@ -114,8 +114,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
         {(
           [
             ['together', t('Together', 'Samen')],
-            ['ranks', t('Rankings', 'Ranglijst')],
-            ['bingo', 'Bingo']
+            ['ranks', t('Rankings', 'Ranglijst')]
           ] as [Tab, string][]
         ).map(([id, label]) => (
           <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
@@ -262,17 +261,6 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                   </div>
                 )}
               </div>
-            </Section>
-          </>
-        )}
-
-        {tab === 'bingo' && (
-          <>
-            <Section title={t('Holiday bingo', 'Vakantiebingo')}>
-              <BingoCard />
-            </Section>
-            <Section title={t('Crew standings', 'Stand in de crew')}>
-              <BingoStandings stats={stats} meUid={me.uid} />
             </Section>
           </>
         )}

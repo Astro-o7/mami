@@ -126,7 +126,6 @@ function fakeStats(i: number, name: string, color: string): MemberStats {
   const huts = resort.pois.filter((p) => p.kind === 'hut');
   s.rides = today.rides;
   s.huts = Object.fromEntries(huts.filter(() => r() < 0.5).map((h) => [h.id, 1 + Math.floor(r() * days)]));
-  s.bingo = Array.from({ length: 16 }, (_, k) => k).filter(() => r() < 0.25 + skill * 0.15);
   s.air = r() < 0.7 ? { count: 1 + Math.floor(r() * 8), best: Math.round(250 + r() * 700) } : { count: 0, best: 0 };
   s.bestDay = skiDistance / days + r() * 3000;
   s.today!.avgSpeed = (6 + r() * 4) * skill;

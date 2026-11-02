@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bingoLines, liftBuddies } from './fun';
+import { liftBuddies } from './fun';
 import { hutVisits } from './tracker/analyze';
 import { resort } from '../data/resort';
 import type { MemberStats } from './backend/types';
@@ -18,15 +18,6 @@ describe('lift buddies', () => {
     expect(pairs.has('a|c')).toBe(false); // different lift
   });
 });
-
-describe('bingo', () => {
-  it('counts rows, columns and diagonals', () => {
-    expect(bingoLines([0, 1, 2])).toBe(0);
-    expect(bingoLines([0, 1, 2, 3])).toBe(1);
-    expect(bingoLines([0, 5, 10, 15, 3, 7, 11])).toBe(2); // diagonal + right column
-  });
-});
-
 describe('hut visits', () => {
   const hut = resort.pois.find((p) => p.kind === 'hut')!;
   const at = (t: number, v: number, near = true): TrackPoint => ({ t, lat: near ? hut.pos[0] : hut.pos[0] + 0.01, lng: hut.pos[1], alt: 2000, v, acc: 10 });

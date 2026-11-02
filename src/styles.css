@@ -422,11 +422,6 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .photo-meta { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
 .photo-pin { width: 38px; height: 38px; border-radius: 10px; border: 2px solid #fff; overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); background: var(--surface); transform: translate(-50%, -50%); }
 .photo-pin img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.bingo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
-.bingo-sq { position: relative; aspect-ratio: 1; border-radius: 10px; background: var(--surface); border: 1px solid var(--line-2); color: var(--muted); font: 600 10.5px/1.15 var(--font-ui); padding: 5px 4px; display: grid; place-items: center; text-align: center; hyphens: auto; overflow-wrap: anywhere; }
-.bingo-sq.on { background: linear-gradient(160deg, rgba(245, 200, 106, 0.28), rgba(245, 200, 106, 0.1)); border-color: rgba(245, 200, 106, 0.6); color: var(--text); }
-.bingo-sq.on svg { position: absolute; top: 4px; right: 4px; color: var(--gold); }
-.bingo-sq .auto-ico { position: absolute; top: 4px; right: 4px; color: var(--faint); }
 .replay-bar { position: absolute; left: 12px; right: 12px; bottom: calc(12px + var(--safe-b)); z-index: 600; background: var(--glass); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .replay-bar input[type='range'] { width: 100%; accent-color: var(--accent); }
 .wrapped-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; max-width: 320px; margin: 10px auto; }
@@ -685,3 +680,10 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .panel { position: relative; }
 .roll-d + .roll-d, .roll > span + .roll-d, .roll-d + span { margin-left: -0.045em; } /* the tight tracking the plain numbers had */
 .statblock .roll, .statblock .roll span { font: inherit; color: inherit; letter-spacing: inherit; }
+
+/* follow mode on the map */
+.follow-chip { position: absolute; top: calc(66px + var(--safe-t)); left: 50%; translate: -50% 0; z-index: 520; display: flex; align-items: center; gap: 8px; padding: 7px 12px 7px 10px; border-radius: 999px; background: var(--glass); border: 1px solid var(--line-2); box-shadow: var(--shadow); font-size: 13px; font-weight: 700; white-space: nowrap; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.follow-dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 0%, var(--surface)); }
+.icon-btn.following { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.crew-chip.following { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.list-item.following b { color: var(--accent); }

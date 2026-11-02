@@ -7,7 +7,6 @@ import { checkLastRides, onLiftStatus, reportMyQueue, watchMyLift } from './lift
 import { liftById, resort } from '../data/resort';
 import type { Meetup, MemberStats, Rsvp, SharedTrack, Vote } from './backend/types';
 import { startAirtime } from './airtime';
-import { bingoLines, bingoTicks } from './fun';
 import { achievementsFor, progressFor } from './achievements';
 import { challengeFor } from './challenges';
 import { bumpFlag, dateKey, ownSpeedOn, store, toast } from './store';
@@ -281,7 +280,6 @@ function onPoint(fix: RawFix) {
       lastRideStart = newest.start;
     }
     void checkAchievements();
-    void checkBingo();
   }
   if (now - lastPersist > (hidden ? PERSIST_MS.hidden : PERSIST_MS.visible)) {
     lastPersist = now;
@@ -536,7 +534,6 @@ export function lifetime(): MemberStats {
     out.bestDay = Math.max(out.bestDay!, d.skiDistance);
   }
   for (const jumps of Object.values(s.air)) for (const j of jumps) (out.air!.count++, (out.air!.best = Math.max(out.air!.best, j.ms)));
-  out.bingo = bingoTicks({ life: out, fast: ownSpeedOn(), days, flags: s.flags, photos: s.photos.filter((p) => p.by === out.uid).length }, s.bingo);
   const today = s.days[s.todayKey];
   if (today)
     out.today = {
@@ -677,28 +674,6 @@ function checkSchedule() {
 }
 
 // ---------- crew games ----------
-
-export function toggleBingo(i: number) {
-  const s = store.get();
-  store.set({ bingo: s.bingo.includes(i) ? s.bingo.filter((x) => x !== i) : [...s.bingo, i] });
-  void checkBingo();
-  void publishStats();
-}
-
-/** Toasts the first line and the full card, once each. */
-async function checkBingo() {
-  const ticks = lifetime().bingo ?? [];
-  const lines = bingoLines(ticks);
-  for (const [key, hit, title] of [
-    ['mami.bingo.line', lines > 0, 'BINGO!'],
-    ['mami.bingo.full', ticks.length === 16, t('Full card!', 'Volle kaart!')]
-  ] as const) {
-    if (!hit || ls.get(key)) continue;
-    ls.set(key, '1');
-    toast('trophy', title, t('Holiday bingo', 'Vakantiebingo'), 7000, 'gold');
-    navigator.vibrate?.([80, 40, 80, 40, 200]);
-  }
-}
 
 export async function castVote(date: string, picks: Vote['picks']) {
   await store.get().backend!.vote(date, picks);

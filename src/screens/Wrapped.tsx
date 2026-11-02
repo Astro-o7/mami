@@ -8,7 +8,7 @@ import { achievementsFor } from '../lib/achievements';
 import { fmtKm, fmtRace, pathLength } from '../lib/geo';
 import { lifetime } from '../lib/services';
 import { speedOn, useStore } from '../lib/store';
-import { bingoLines, hutName, liftBuddies, VOTE_CATS } from '../lib/fun';
+import { hutName, liftBuddies, VOTE_CATS } from '../lib/fun';
 import { voteWinners } from '../components/Games';
 
 const EVEREST = 8849;
@@ -153,7 +153,7 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
         <>
           <Small>{t('The fun stuff', 'Het leuke werk')}</Small>
           <Big>
-            {t('Bingo', 'Bingo')} {st.bingo?.length ?? 0}/16{bingoLines(st.bingo ?? []) ? ` · ${bingoLines(st.bingo ?? [])}× BINGO` : ''}
+            {Object.values(st.huts ?? {}).reduce((a, b) => a + b, 0)} {t('hut stops', 'keer naar de hut')}
           </Big>
           {fast && (st.air?.best ?? 0) > 0 && (
             <Small>

@@ -22,6 +22,10 @@ export interface Mountain3DApi {
   focus: (lat: number, lng: number) => void;
   /** keeps the camera's angle and distance but centres it on a point, every frame if you like */
   follow: (lat: number, lng: number) => void;
+  /** like follow, but glides there over about a second (for someone who keeps moving) */
+  glide: (lat: number, lng: number) => void;
+  /** while following someone the map can turn and zoom around them, but not pan away */
+  setLocked: (on: boolean) => void;
   reset: () => void;
 }
 
@@ -557,7 +561,7 @@ function build(
   controls.zoomToCursor = true; // pinch and wheel zoom towards your fingers, not the middle
   controls.addEventListener('start', () => {
     controls.autoRotate = false;
-    anim = null; // grabbing the map takes over from any flight
+    if (!anim?.soft) anim = null; // grabbing the map takes over from a flight (a follow glide keeps going)
   });
   controls.addEventListener('change', () => redraw());
   let introTurn = 0;
@@ -568,7 +572,7 @@ function build(
   });
 
   // camera flights: eased, and arcing up over the mountain when they go far, like a drone would
-  let anim: { from: THREE.Vector3; to: THREE.Vector3; cFrom: THREE.Vector3; cTo: THREE.Vector3; t0: number; ms: number; lift: number; ease: (k: number) => number; done?: () => void } | null = null;
+  let anim: { from: THREE.Vector3; to: THREE.Vector3; cFrom: THREE.Vector3; cTo: THREE.Vector3; t0: number; ms: number; lift: number; ease: (k: number) => number; done?: () => void; soft?: boolean } | null = null;
   const fly = (target: THREE.Vector3, cam: THREE.Vector3, opts: { ms?: number; ease?: (k: number) => number; done?: () => void } = {}) => {
     controls.autoRotate = false;
     const dist = target.distanceTo(controls.target);
@@ -600,9 +604,17 @@ function build(
     if (anim) {
       const k = Math.min(1, (now - anim.t0) / anim.ms);
       const e = anim.ease(k);
-      controls.target.lerpVectors(anim.from, anim.to, e);
-      camera.position.lerpVectors(anim.cFrom, anim.cTo, e);
-      camera.position.y += Math.sin(Math.PI * e) * anim.lift; // the arc
+      if (anim.soft) {
+        // a follow glide moves the view along without touching the angle, so turning and
+        // zooming around the person keeps working while they move
+        const step = new THREE.Vector3().lerpVectors(anim.from, anim.to, e).sub(controls.target);
+        controls.target.add(step);
+        camera.position.add(step);
+      } else {
+        controls.target.lerpVectors(anim.from, anim.to, e);
+        camera.position.lerpVectors(anim.cFrom, anim.cTo, e);
+        camera.position.y += Math.sin(Math.PI * e) * anim.lift; // the arc
+      }
       if (k >= 1) {
         const done = anim.done;
         anim = null;
@@ -718,6 +730,19 @@ function build(
       controls.target.add(delta);
       camera.position.add(delta);
       redraw();
+    },
+    glide: (lat, lng) => {
+      if (anim && !anim.soft) return; // let a flight finish first
+      const to = toWorld(lat, lng);
+      const delta = to.clone().sub(controls.target);
+      if (delta.length() < 0.5) return;
+      controls.autoRotate = false;
+      anim = { from: controls.target.clone(), to, cFrom: camera.position.clone(), cTo: camera.position.clone().add(delta), t0: performance.now(), ms: REDUCE ? 1 : 1000, lift: 0, ease: easeInOut, soft: true };
+      redraw();
+    },
+    setLocked: (on) => {
+      controls.enablePan = !on;
+      if (on) controls.autoRotate = false;
     },
     reset: () => {
       const { target, cam } = homeView();

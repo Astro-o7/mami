@@ -7,6 +7,7 @@ import type { Mountain3DApi } from '../components/Mountain3D';
 import { loadDem, renderRelief } from '../lib/dem';
 import { ls } from '../lib/safeStorage';
 import { useOnline } from '../lib/offline';
+import { AnimatePresence, m } from 'motion/react';
 
 const Mountain3D = lazy(() => import('../components/Mountain3D').then((m) => ({ default: m.Mountain3D })));
 import { MeetupForm, SosModal } from '../components/MeetupForm';
@@ -51,6 +52,39 @@ export function MapScreen() {
     const others = locations.filter((l) => l.uid !== me.uid);
     return live ? [...others, { uid: me.uid, name: me.name, color: me.color, lat: live.lat, lng: live.lng, speed: live.v, activity: myActivity, t: live.t }] : others;
   }, [locations, live, me, myActivity]);
+  // Follow mode: the locate button locks the map on you, tapping someone locks it on them. The
+  // map glides along as they move; dragging it (2D) or the stop chip lets go.
+  const [following, setFollowing] = useState<string | null>(null);
+  const target = following ? everyone.find((l) => l.uid === following) : undefined;
+  const lockedOnce = useRef<string | null>(null);
+  useEffect(() => {
+    if (!following) {
+      lockedOnce.current = null;
+      mountain.current?.setLocked(false);
+      return;
+    }
+    if (!target) return setFollowing(null); // they left the map
+    if (lockedOnce.current !== following) {
+      lockedOnce.current = following;
+      mountain.current?.setLocked(true);
+      focus(target.lat, target.lng); // the first lock flies there
+      return;
+    }
+    if (view === '3d') mountain.current?.glide(target.lat, target.lng);
+    else map.current?.panTo([target.lat, target.lng], { animate: true, duration: 1, easeLinearity: 0.25, noMoveStart: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [following, target?.lat, target?.lng]);
+  // switching 2D/3D: lock again on the new map
+  useEffect(() => {
+    lockedOnce.current = null;
+    const id = following;
+    if (id) setTimeout(() => setFollowing((f) => (f === id ? id : f)), 0);
+  }, [view]);
+  const follow = (uid: string) => {
+    lockedOnce.current = null;
+    setFollowing(uid);
+  };
+
   const upcoming = meetups.filter((m) => m.at > Date.now() - 30 * 60_000);
   const friends = everyone
     .filter((l) => l.uid !== me.uid)
@@ -67,7 +101,10 @@ export function MapScreen() {
         photos={photos}
         onPhoto={(id) => store.set({ viewPhoto: id })}
         pick={pick}
-        onReady={(m) => (map.current = m)}
+        onReady={(m) => {
+          map.current = m;
+          m.on('dragstart', () => setFollowing(null)); // panning away lets go
+        }}
         onPick={
           picking
             ? (lat, lng) => {
@@ -80,7 +117,16 @@ export function MapScreen() {
       />
       ) : (
         <Suspense fallback={<div className="map" />}>
-          <Mountain3D members={everyone} meUid={me.uid} meetups={upcoming} onReady={(api) => (mountain.current = api)} />
+          <Mountain3D
+            members={everyone}
+            meUid={me.uid}
+            meetups={upcoming}
+            onReady={(api) => {
+              mountain.current = api;
+              lockedOnce.current = null;
+              if (following) setFollowing(following);
+            }}
+          />
         </Suspense>
       )}
 
@@ -98,8 +144,27 @@ export function MapScreen() {
         </button>
       </div>
 
+      <AnimatePresence>
+        {target && (
+          <m.button
+            key="follow"
+            className="follow-chip"
+            initial={{ opacity: 0, y: -8, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.97, transition: { duration: 0.15 } }}
+            transition={{ type: 'spring', bounce: 0.25, visualDuration: 0.3 }}
+            onClick={() => setFollowing(null)}
+            aria-label={t('Stop following', 'Stop met volgen')}
+          >
+            <span className="follow-dot" style={{ background: target.uid === me.uid ? 'var(--accent)' : target.color }} />
+            {target.uid === me.uid ? t('Following you', 'Volgt jou') : `${t('Following', 'Volgt')} ${target.name.split(' ')[0]}`}
+            <Icon name="close" size={14} />
+          </m.button>
+        )}
+      </AnimatePresence>
+
       {!online && (
-        <div className="offline-pill" role="status">
+        <div className="offline-pill" role="status" style={target ? { top: 'calc(108px + var(--safe-t))' } : undefined}>
           <Icon name="noSignal" size={15} /> {t('No reception: the map still works', 'Geen bereik: de kaart werkt gewoon')}
         </div>
       )}
@@ -124,7 +189,12 @@ export function MapScreen() {
             <Icon name="layers" />
           </button>
         )}
-        <button className="icon-btn" aria-label={t('Show me', 'Toon mij')} onClick={() => (live ? focus(live.lat, live.lng) : view === '3d' ? mountain.current?.reset() : map.current?.flyToBounds(resort.bounds, { duration: 1.1, easeLinearity: 0.15 }))}>
+        <button
+          className={`icon-btn ${following === me.uid ? 'following' : ''}`}
+          aria-label={t('Follow me', 'Volg mij')}
+          aria-pressed={following === me.uid}
+          onClick={() => (live ? (following === me.uid ? setFollowing(null) : follow(me.uid)) : view === '3d' ? mountain.current?.reset() : map.current?.flyToBounds(resort.bounds, { duration: 1.1, easeLinearity: 0.15 }))}
+        >
           <Icon name="locate" />
         </button>
         <button className="icon-btn accent" aria-label={t('New meetup', 'Nieuwe afspraak')} onClick={() => setForm(true)}>
@@ -158,7 +228,7 @@ export function MapScreen() {
         </div>
       )}
 
-      <CrewSheet friends={friends} visible={share ? (live ? t('You’re visible', 'Je bent zichtbaar') : t('You’re not tracking', 'Je meet niet')) : t('You’re hidden', 'Je bent verborgen')} onFocus={focus} />
+      <CrewSheet following={following} friends={friends} visible={share ? (live ? t('You’re visible', 'Je bent zichtbaar') : t('You’re not tracking', 'Je meet niet')) : t('You’re hidden', 'Je bent verborgen')} onFocus={follow} />
 
       {form && (
         <MeetupForm
@@ -272,7 +342,7 @@ const STALE = 10 * 60_000;
  * The crew under the map. Folded: a row of faces with where each person is. Pulled up: a
  * searchable list (a group of 50 doesn't fit in a row), nearest first.
  */
-function CrewSheet({ friends, visible, onFocus }: { friends: Friend[]; visible: string; onFocus: (lat: number, lng: number) => void }) {
+function CrewSheet({ friends, visible, onFocus, following }: { friends: Friend[]; visible: string; onFocus: (uid: string) => void; following: string | null }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const drag = useSheetDrag(open, setOpen);
@@ -282,7 +352,7 @@ function CrewSheet({ friends, visible, onFocus }: { friends: Friend[]; visible: 
   const dist = (m: number | null) => (m == null ? '' : m > 1000 ? `${fmtKm(m)} km` : `${Math.round(m / 10) * 10} m`);
   const go = (f: Friend) => {
     setOpen(false);
-    onFocus(f.lat, f.lng);
+    onFocus(f.uid);
   };
 
   return (
@@ -301,7 +371,7 @@ function CrewSheet({ friends, visible, onFocus }: { friends: Friend[]; visible: 
         <div className="chips" style={{ padding: '0 16px', gap: 8 }}>
           {rows.length === 0 && <span className="muted small">{t('Nobody is on the mountain yet.', 'Nog niemand op de berg.')}</span>}
           {rows.map((f) => (
-            <button key={f.uid} className="crew-chip" onClick={() => go(f)} style={Date.now() - f.t > STALE ? { opacity: 0.55 } : undefined}>
+            <button key={f.uid} className={`crew-chip ${following === f.uid ? 'following' : ''}`} onClick={() => go(f)} style={Date.now() - f.t > STALE ? { opacity: 0.55 } : undefined}>
               <Avatar name={f.name} color={f.color} />
               <span style={{ display: 'grid', textAlign: 'left' }}>
                 <b>{f.name.split(' ')[0]}</b>
@@ -318,7 +388,7 @@ function CrewSheet({ friends, visible, onFocus }: { friends: Friend[]; visible: 
             <input className="input" placeholder={t('Search the crew', 'Zoek in de crew')} value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 6 }} aria-label={t('Search the crew', 'Zoek in de crew')} />
           )}
           {shown.map((f) => (
-            <button key={f.uid} className="list-item" onClick={() => go(f)} style={Date.now() - f.t > STALE ? { opacity: 0.55 } : undefined}>
+            <button key={f.uid} className={`list-item ${following === f.uid ? 'following' : ''}`} onClick={() => go(f)} style={Date.now() - f.t > STALE ? { opacity: 0.55 } : undefined}>
               <Avatar name={f.name} color={f.color} />
               <span style={{ flex: 1, minWidth: 0 }}>
                 <b style={{ display: 'block' }}>{f.name}</b>

@@ -31,8 +31,6 @@ export interface MemberStats {
   rides?: { l: string; s: number }[];
   /** hut visits (auto-detected lunch stops) per hut */
   huts?: Record<string, number>;
-  /** ticked holiday-bingo squares */
-  bingo?: number[];
   /** jumps measured by the motion sensors: count and longest airtime in ms */
   air?: { count: number; best: number };
   /** most kilometres skied in a single day */

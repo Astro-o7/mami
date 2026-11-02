@@ -1,12 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { t } from '../lib/i18n';
 import { Icon } from './icons';
-import { Avatar, EmptyState, Modal } from './ui';
+import { Avatar, Modal } from './ui';
 import type { MemberStats, Photo, VoteCat } from '../lib/backend/types';
-import { bingoLines, SQUARES, squareFor, VOTE_CATS } from '../lib/fun';
-import { castVote, lifetime, toggleBingo } from '../lib/services';
+import { VOTE_CATS } from '../lib/fun';
+import { castVote } from '../lib/services';
 import { pickPhoto } from '../lib/photos';
-import { speedOn, store, useStore } from '../lib/store';
+import { store, useStore } from '../lib/store';
 import { fmtTime } from '../lib/geo';
 
 // ---------- photo wall ----------
@@ -149,71 +149,4 @@ export function voteWinners(votes: { date: string; picks: Partial<Record<VoteCat
     if (lead) out[c.id] = { uid: lead[0], n: lead[1] };
   }
   return out;
-}
-
-// ---------- holiday bingo ----------
-
-export function BingoCard() {
-  const days = useStore((s) => s.days);
-  const manual = useStore((s) => s.bingo);
-  const photos = useStore((s) => s.photos);
-  const air = useStore((s) => s.air);
-  const fast = useStore(speedOn);
-  const ticks = useMemo(() => lifetime().bingo ?? [], [days, manual, photos, air, fast]);
-  const lines = bingoLines(ticks);
-  return (
-    <div className="card">
-      <div className="between" style={{ marginBottom: 10 }}>
-        <span className="muted small">
-          {ticks.length}/16 · {lines} {lines === 1 ? t('line', 'rij') : t('lines', 'rijen')}
-        </span>
-        {lines > 0 && <span className="chip" style={{ color: 'var(--gold)' }}>BINGO</span>}
-      </div>
-      <div className="bingo">
-        {SQUARES.map((_, i) => {
-          const sq = squareFor(i, fast);
-          const on = ticks.includes(i);
-          return (
-            <button
-              key={i}
-              className={`bingo-sq ${on ? 'on' : ''} ${sq.auto ? 'auto' : ''}`}
-              onClick={() => !sq.auto && toggleBingo(i)}
-              aria-pressed={on}
-              title={sq.auto ? t('Ticks itself', 'Gaat vanzelf') : t('Tap when it happened', 'Tik als het gebeurd is')}
-            >
-              {on && <Icon name="check" size={14} />}
-              <span>{t(...sq.title)}</span>
-              {sq.auto && !on && <Icon name="gauge" size={11} className="auto-ico" />}
-            </button>
-          );
-        })}
-      </div>
-      <div className="muted small" style={{ marginTop: 8 }}>
-        {t('Squares with a meter tick themselves from your tracking; tap the others when they happen.', 'Vakjes met een meter gaan vanzelf via je tracking; tik de rest aan als het gebeurd is.')}
-      </div>
-    </div>
-  );
-}
-
-export function BingoStandings({ stats, meUid }: { stats: MemberStats[]; meUid: string }) {
-  const ranked = stats
-    .map((s) => ({ s, n: s.bingo?.length ?? 0, lines: bingoLines(s.bingo ?? []) }))
-    .filter((x) => x.n > 0)
-    .sort((a, b) => b.lines - a.lines || b.n - a.n);
-  if (!ranked.length) return <div className="card"><EmptyState icon="target">{t('Nobody has ticked a square yet.', 'Nog niemand heeft een vakje.')}</EmptyState></div>;
-  return (
-    <div className="card tight">
-      {ranked.slice(0, 8).map(({ s, n, lines }) => (
-        <div key={s.uid} className={`list-item ${s.uid === meUid ? 'me-row' : ''}`}>
-          <Avatar name={s.name} color={s.color} />
-          <div style={{ flex: 1, fontWeight: 600 }}>{s.uid === meUid ? t('You', 'Jij') : s.name}</div>
-          {lines > 0 && <span className="chip" style={{ color: 'var(--gold)', padding: '2px 8px', fontSize: 11 }}>{lines}× BINGO</span>}
-          <span className="value-cell">
-            {n}
-            <small>/16</small>
-          </span>
-        </div>
-      ))}
-    </div>
-  );
 }
