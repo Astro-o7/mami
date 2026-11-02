@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { t } from '../lib/i18n';
 import { Icon } from './icons';
 import { Avatar, Modal } from './ui';
+import { PollBars } from './PollBars';
 import type { MemberStats, Photo, VoteCat } from '../lib/backend/types';
 import { VOTE_CATS } from '../lib/fun';
 import { castVote } from '../lib/services';
@@ -85,20 +86,19 @@ export function VoteCard({ date }: { date: string }) {
         for (const v of today) if (v.picks[c.id]) tally.set(v.picks[c.id]!, (tally.get(v.picks[c.id]!) ?? 0) + 1);
         const top = [...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
         return (
-          <button key={c.id} className="list-item" style={{ width: '100%', textAlign: 'left' }} onClick={() => setOpen(c.id)}>
+          <div key={c.id} className="vote-cat">
+          <button className="list-item" style={{ width: '100%', textAlign: 'left' }} onClick={() => setOpen(c.id)}>
             <div className="ico-tile" style={{ color: 'var(--gold)', background: 'rgba(245,200,106,.12)' }}>
               <Icon name={c.icon} size={18} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 700 }}>{t(...c.title)}</div>
-              <div className="muted small">
-                {mine[c.id]
-                  ? top.map(([u, n]) => `${first(u)} ${n}`).join(' · ')
-                  : t('Tap to vote', 'Tik om te stemmen')}
-              </div>
+              <div className="muted small">{mine[c.id] ? t('Results so far · tap to change', 'Uitslag tot nu toe · tik om te wijzigen') : t('Tap to vote', 'Tik om te stemmen')}</div>
             </div>
             {mine[c.id] ? <span className="chip on" style={{ padding: '3px 10px' }}>{first(mine[c.id])}</span> : <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />}
           </button>
+          {mine[c.id] && top.length > 0 && <PollBars rows={top.map(([u, n]) => ({ id: u, label: first(u), votes: n, mine: u === mine[c.id] }))} />}
+          </div>
         );
       })}
       {open && (

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Words } from '../components/motion';
+import { m } from 'motion/react';
 import { locale, t } from '../lib/i18n';
 import { EditProfile } from '../components/EditProfile';
 import { Avatar, Modal, Section } from '../components/ui';
@@ -116,13 +117,26 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
 function Medal({ a, p, onClick }: { a: Achievement; p: number; onClick: () => void }) {
   const done = p >= 1;
   const r = 25;
-  const c = 2 * Math.PI * r;
   return (
     <button className={`ach ${done ? 'unlocked' : 'locked'}`} onClick={onClick}>
       <div className="medal">
         <svg className="ring" viewBox="0 0 56 56">
           <circle cx="28" cy="28" r={r} stroke="var(--line)" strokeWidth="2.5" fill="none" />
-          {p > 0 && <circle cx="28" cy="28" r={r} stroke={done ? 'var(--gold)' : 'var(--accent)'} strokeWidth="2.5" fill="none" strokeLinecap="round" strokeDasharray={`${p * c} ${c}`} transform="rotate(-90 28 28)" />}
+          {p > 0 && (
+            <m.circle
+              cx="28"
+              cy="28"
+              r={r}
+              stroke={done ? 'var(--gold)' : 'var(--accent)'}
+              strokeWidth="2.5"
+              fill="none"
+              strokeLinecap="round"
+              transform="rotate(-90 28 28)"
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: Math.min(1, p) }}
+              transition={{ type: 'spring', stiffness: 120, damping: 24, delay: 0.15 }}
+            />
+          )}
         </svg>
         <Icon name={a.icon} size={24} />
       </div>

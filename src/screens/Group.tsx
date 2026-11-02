@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Panel, Seg, Words } from '../components/motion';
+import { Panel, Rolling, Seg, Swap, Words } from '../components/motion';
 import { t, kmh, locale } from '../lib/i18n';
 import { MeetupForm } from '../components/MeetupForm';
 import { Icon, type IconName } from '../components/icons';
@@ -164,7 +164,9 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div className="muted small">{t(...m.title)}</div>
-                        <div style={{ fontWeight: 700 }}>{leader ? (leader.uid === me.uid ? t('You', 'Jij') : leader.name) : t('Nobody yet', 'Nog niemand')}</div>
+                        <div style={{ fontWeight: 700 }}>
+                          <Swap>{leader ? (leader.uid === me.uid ? t('You', 'Jij') : leader.name) : t('Nobody yet', 'Nog niemand')}</Swap>
+                        </div>
                         {myRank > 0 && (
                           <div className="muted small">
                             {t('You', 'Jij')}: #{myRank + 1} · {m.fmt(value(ranked[myRank], m)).join(' ')}
@@ -172,7 +174,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                         )}
                       </div>
                       <div className="value-cell">
-                        {v}
+                        {/^[\d.,:\s]+$/.test(v) ? <Rolling text={v} /> : v}
                         <small>{unit}</small>
                       </div>
                     </div>
@@ -207,6 +209,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                   ))}
                 </div>
                 {slope.length === 0 && <div className="empty small">{slopeBy === 'time' ? t('No full top-to-bottom runs on this piste yet.', 'Nog geen volledige afdaling op deze piste.') : t('Nobody has been clocked on this piste yet.', 'Nog niemand gemeten op deze piste.')}</div>}
+                <Panel id={`${piste}|${slopeBy}`} index={resort.pistes.findIndex((p) => p.id === piste)}>
                 {slope.slice(0, 5).map(({ s, v, t: at }, i) => (
                   <div key={s.uid} className={`list-item ${s.uid === me.uid ? 'me-row' : ''}`}>
                     <Rank i={i} />
@@ -227,6 +230,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                     </div>
                   </div>
                 ))}
+                </Panel>
               </div>
             </Section>
             )}

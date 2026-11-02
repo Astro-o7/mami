@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { t, locale, kmh } from '../lib/i18n';
 import { Icon } from '../components/icons';
 import { Modal, PisteName, Stat } from '../components/ui';
-import { Rolling, Words } from '../components/motion';
+import { Rolling, Swap, Words } from '../components/motion';
 import { liftById, pisteById, resort } from '../data/resort';
 import { fmtDuration, fmtKm, fmtRace, fmtTime, haversine, pathLength } from '../lib/geo';
 import { EVENING_HOUR, startTracking, stopTracking } from '../lib/services';
@@ -263,7 +263,9 @@ function Hero() {
             <>
               <PisteName id={live.pi} />
               <span>
-                <strong>{activity === 'idle' ? t('Paused', 'Pauze') : t('Skiing', 'In afdaling')}</strong>
+                <strong>
+                  <Swap>{activity === 'idle' ? t('Paused', 'Pauze') : t('Skiing', 'In afdaling')}</Swap>
+                </strong>
                 {fast && top > 0 ? ` · ${t('top today', 'top vandaag')} ${top} ${kmh()}` : ''}
               </span>
             </>
@@ -355,7 +357,7 @@ function LiftsCard() {
               </span>
             </span>
             <span className={`queue-time ${down ? 'long' : q?.level ?? 'none'}`}>
-              {down ? stateLabel(st.state) : q ? (q.s < 60 ? t('no wait', 'geen wachttijd') : `~${Math.round(q.s / 60)} min`) : t('no news', 'geen nieuws')}
+              <Swap>{down ? stateLabel(st.state) : q ? (q.s < 60 ? t('no wait', 'geen wachttijd') : `~${Math.round(q.s / 60)} min`) : t('no news', 'geen nieuws')}</Swap>
             </span>
           </button>
         );

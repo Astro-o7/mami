@@ -687,3 +687,18 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .icon-btn.following { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 .crew-chip.following { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
 .list-item.following b { color: var(--accent); }
+.swap { display: inline-flex; position: relative; }
+/* vote results (PollBars) */
+.poll { display: grid; gap: 5px; margin-top: 8px; }
+.poll-row { position: relative; display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; border-radius: 9px; background: var(--surface-2); overflow: hidden; font-size: 13px; }
+.poll-fill { position: absolute; inset: 3px; border-radius: 7px; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.poll-row.mine .poll-fill { background: color-mix(in srgb, var(--gold) 34%, transparent); }
+.poll-label { position: relative; flex: 1; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poll-tick { position: relative; width: 14px; display: grid; place-items: center; color: var(--accent); }
+.poll-pct { position: relative; min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--muted); }
+.vote-cat { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.vote-cat:last-of-type { border-bottom: 0; }
+.vote-cat .list-item { border-bottom: 0; }
+/* separators and units inside a rolling number sit on the same line box as the digits */
+.roll { align-items: flex-end; line-height: 1; }
+.roll > span:not(.roll-d) { display: inline-block; height: 1em; line-height: 1; }

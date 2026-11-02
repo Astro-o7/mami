@@ -182,3 +182,28 @@ export function Panel({ id, index, children }: { id: string; index: number; chil
     </div>
   );
 }
+
+// ---------- a value that changes in place ----------
+
+/**
+ * Text that swaps with a short rise when it changes (a status, a label), instead of jumping.
+ * Same timing as the panel: 0.24 s, out a little faster than in.
+ */
+export function Swap({ children, className }: { children: string; className?: string }) {
+  return (
+    <span className={`swap ${className ?? ''}`}>
+      <AnimatePresence initial={false} mode="popLayout">
+        <m.span
+          key={children}
+          initial={{ opacity: 0, y: '60%', filter: 'blur(2px)' }}
+          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+          exit={{ opacity: 0, y: '-60%', filter: 'blur(2px)', transition: { duration: 0.16 } }}
+          transition={{ duration: 0.24, ease: [0.25, 1, 0.5, 1] }}
+          style={{ display: 'inline-block' }}
+        >
+          {children}
+        </m.span>
+      </AnimatePresence>
+    </span>
+  );
+}

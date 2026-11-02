@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Seg } from '../components/motion';
+import { Rolling, Seg } from '../components/motion';
+import { AnimatePresence, m } from 'motion/react';
 import { locale, t } from '../lib/i18n';
 import { Avatar, Page } from '../components/ui';
 import { flight, KICKERS, spin, startParkTracker } from '../lib/park';
@@ -189,7 +190,7 @@ export function Park({ onBack }: { onBack: () => void }) {
             {records.map((r) => (
               <button key={r.label} className="stat" onClick={() => r.j && (setSelected(r.j.id), setPlay((p) => p + 1))}>
                 <span className="label">{r.label}</span>
-                <span className="value num">{r.j ? r.val(r.j) : '–'}</span>
+                <span className="value num">{r.j ? <Rolling text={r.val(r.j)} /> : '–'}</span>
                 <span className="muted small">{r.j ? r.j.byName.split(' ')[0] : ''}</span>
               </button>
             ))}
@@ -197,8 +198,18 @@ export function Park({ onBack }: { onBack: () => void }) {
         )}
 
         <div className="park-list">
+          <AnimatePresence initial={false}>
           {shown.map((j, i) => (
-            <button key={j.id} className={`list-item ${selected === j.id ? 'on' : ''}`} onClick={() => (setSelected(j.id), setPlay((p) => p + 1))}>
+            <m.button
+              layout="position"
+              key={j.id}
+              initial={{ opacity: 0, y: -10, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, transition: { duration: 0.15 } }}
+              transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+              className={`list-item ${selected === j.id ? 'on' : ''}`}
+              onClick={() => (setSelected(j.id), setPlay((p) => p + 1))}
+            >
               {solo ? <span className="park-swatch" style={{ background: colorOf(j, i) }} aria-hidden="true" /> : <Avatar name={j.byName} color={j.color} />}
               <span style={{ flex: 1, minWidth: 0 }}>
                 <b style={{ display: 'block' }}>{solo ? `${t('Jump', 'Sprong')} ${shown.length - i}` : j.by === me.uid ? t('You', 'Jij') : j.byName}</b>
@@ -211,8 +222,9 @@ export function Park({ onBack }: { onBack: () => void }) {
                 <b style={{ display: 'block' }}>↑ {num(j.f.height, 1)} m</b>
                 <span className="muted small">→ {num(j.f.distance, 1)} m</span>
               </span>
-            </button>
+            </m.button>
           ))}
+          </AnimatePresence>
         </div>
 
         <div className="muted small" style={{ margin: '14px 2px 24px' }}>

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Seg } from '../components/motion';
+import { Seg, Words } from '../components/motion';
+import { m } from 'motion/react';
 import { t } from '../lib/i18n';
 import { LogoMark, MOTTO, Wordmark } from '../brand/Logo';
 import { useStore } from '../lib/store';
@@ -60,13 +61,13 @@ export function Login() {
       <div className="bg-glow" />
       <Snowfall />
       <div className="login-hero">
-        <div style={{ display: 'inline-block', marginBottom: 18 }}>
+        <m.div style={{ display: 'inline-block', marginBottom: 18 }} initial={{ opacity: 0, scale: 0.8, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ type: 'spring', bounce: 0.35, visualDuration: 0.6 }}>
           <LogoMark size={96} />
-        </div>
-        <div>
+        </m.div>
+        <m.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
           <Wordmark size={54} />
-        </div>
-        <div className="motto">{MOTTO}</div>
+        </m.div>
+        <Words className="motto" as="div" text={MOTTO} />
         <div className="muted small" style={{ marginTop: 6 }}>
           Zettersfeld · Lienz
         </div>
