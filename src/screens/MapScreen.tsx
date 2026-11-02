@@ -28,6 +28,7 @@ export function MapScreen() {
   const myActivity = useStore((s) => s.activity);
   const share = useStore((s) => s.settings.shareLocation);
   const mapStyle = useStore((s) => s.settings.mapStyle) ?? 'snow';
+  const graphics = useStore((s) => s.settings.graphics) ?? 'balanced';
   const [layersOpen, setLayersOpen] = useState(false);
   const online = useOnline();
   const [view, setViewRaw] = useState<'2d' | '3d'>(() => (ls.get('mami.mapView') === '2d' ? '2d' : '3d'));
@@ -126,6 +127,7 @@ export function MapScreen() {
       ) : (
         <Suspense fallback={<div className="map" />}>
           <Mountain3D
+            key={graphics}
             members={everyone}
             meUid={me.uid}
             meetups={upcoming}

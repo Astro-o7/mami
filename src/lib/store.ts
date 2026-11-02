@@ -26,6 +26,8 @@ export interface Settings {
   lastRides?: Record<string, string>;
   /** minutes before the last ride to warn; 0 = off */
   lastRideWarn?: number;
+  /** 3D map detail: eco (battery), balanced, high (riding chairs, snowy trees) */
+  graphics?: 'eco' | 'balanced' | 'high';
 }
 
 export interface Jump {

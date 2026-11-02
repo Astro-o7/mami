@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { difficultyColor, pisteLines, resort, SIGN_MIN_M, pisteTitle } from '../data/resort';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { difficultyColor, pisteLines, resort, SIGN_MIN_M, pisteTitle, type Lift } from '../data/resort';
+import { store } from '../lib/store';
 import { iconHtml, POI_ICON, type IconName } from './icons';
 import type { LiveLocation, Meetup } from '../lib/backend/types';
 import { gridHeight, loadDem, toGrid, type Dem } from '../lib/dem';
@@ -89,7 +91,7 @@ export function Mountain3D({
     loadDem().then((dem) => {
       if (disposed) return;
       if (!dem) return setState('missing');
-      cleanup = build(el.current!, dem, dynamic, toWorld, redraw, tweens, onReady);
+      cleanup = build(el.current!, dem, dynamic, toWorld, redraw, tweens, store.get().settings.graphics ?? 'balanced', onReady);
       setState('ready');
     });
     return () => {
@@ -230,8 +232,10 @@ function build(
   toWorldRef: React.MutableRefObject<((lat: number, lng: number, lift?: number) => THREE.Vector3) | null>,
   redrawRef: React.MutableRefObject<() => void>,
   tweensRef: React.MutableRefObject<Tween[]>,
+  gfx: Graphics,
   onReady?: (api: Mountain3DApi) => void
 ) {
+  const Q = GFX[gfx];
   const lat0 = (CROP.s + CROP.n) / 2;
   const lng0 = (CROP.w + CROP.e) / 2;
   const mLat = 111_320;
@@ -245,9 +249,9 @@ function build(
   const inCrop = (lat: number, lng: number) => lat >= CROP.s && lat <= CROP.n && lng >= CROP.w && lng <= CROP.e;
 
   // ---- renderer, scene, camera ----
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  // full sharpness: the map only draws when something changes, so this costs little battery
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+  const renderer = new THREE.WebGLRenderer({ antialias: Q.antialias });
+  // sharpness by the graphics setting; the map only draws when something changes either way
+  renderer.setPixelRatio(Math.min(Q.pixelRatio, window.devicePixelRatio));
   spritePx = SPRITE_K * (host.clientHeight || 700) * renderer.getPixelRatio();
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   host.appendChild(renderer.domElement);
@@ -447,36 +451,95 @@ function build(
     return geo;
   }
 
-  // ---- lifts: cable, pylons, stations, name ----
+  // ---- lifts: a cable loop (up on one side, down on the other), pylons with cross arms,
+  // stations, and the chairs or cabins hanging from the cable. On "high" they ride. ----
   const cableMat = new THREE.MeshStandardMaterial({ color: 0x10131c, roughness: 0.5 });
-  const pylonMat = new THREE.MeshStandardMaterial({ color: 0x3a4152, roughness: 0.6 });
+  const pylonMat = new THREE.MeshStandardMaterial({ color: 0x5b6475, roughness: 0.5, metalness: 0.3 });
   const stationMat = new THREE.MeshStandardMaterial({ color: 0xffe08a, roughness: 0.7 });
+  const CABLE_H = 22; // m above the snow (before height exaggeration of the terrain)
+  const riders: { mesh: THREE.InstancedMesh; curves: THREE.CatmullRomCurve3[]; lens: number[]; u: number[]; speed: number }[] = [];
   for (const l of resort.lifts) {
     const pts = l.path.filter((q) => inCrop(q[0], q[1]));
     if (pts.length < 2) continue;
     const len = pathLength(pts);
-    const cable: THREE.Vector3[] = [];
+    const surface = l.kind === 'tbar' || l.kind === 'button';
+    const gap = l.kind === 'gondola' ? 9 : l.kind === 'chair6' ? 8 : l.kind === 'chair4' ? 7 : 3; // half the distance between up and down cable, m
+    const h = surface ? 9 : CABLE_H;
+    const centre: THREE.Vector3[] = [];
     for (let d = 0; d <= len; d += 40) {
-      const [lat, lng] = pointAlong(pts, d);
-      cable.push(toWorld(lat, lng, 22));
+      const [lat, lng] = pointAlong(pts, Math.min(d, len));
+      centre.push(toWorld(lat, lng, h));
     }
-    cable.push(toWorld(pts[pts.length - 1][0], pts[pts.length - 1][1], 22));
-    statics.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cable), cable.length * 2, 3, 4, false), cableMat));
-    for (let d = 120; d < len - 60; d += 140) {
+    centre.push(toWorld(pts[pts.length - 1][0], pts[pts.length - 1][1], h));
+    // the two cables, offset sideways from the line
+    const dir = centre[centre.length - 1].clone().sub(centre[0]).setY(0).normalize();
+    const side = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(gap);
+    const up = new THREE.CatmullRomCurve3(centre.map((v) => v.clone().add(side)));
+    const down = new THREE.CatmullRomCurve3(centre.map((v) => v.clone().sub(side)).reverse());
+    const lines = Q.detail ? [up, down] : [new THREE.CatmullRomCurve3(centre)];
+    for (const c of lines) statics.add(new THREE.Mesh(new THREE.TubeGeometry(c, centre.length * 2, Q.detail ? 1.6 : 3, 4, false), cableMat));
+    // pylons: a mast with a cross arm carrying both cables
+    for (let d = 120; d < len - 60; d += surface ? 90 : 140) {
       const [lat, lng] = pointAlong(pts, d);
       const g = toWorld(lat, lng);
-      const pylon = new THREE.Mesh(new THREE.CylinderGeometry(3, 4, 22 * EXAG, 5), pylonMat);
-      pylon.position.set(g.x, g.y + (11 * EXAG), g.z);
-      statics.add(pylon);
+      const mastH = h * EXAG;
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.4, mastH, Q.detail ? 6 : 4), pylonMat);
+      mast.position.set(g.x, g.y + mastH / 2, g.z);
+      statics.add(mast);
+      if (Q.detail && !surface) {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(gap * 2 + 6, 2.2, 2.6), pylonMat);
+        arm.position.set(g.x, g.y + mastH + 1, g.z);
+        arm.rotation.y = Math.atan2(side.x, side.z) + Math.PI / 2;
+        statics.add(arm);
+      }
     }
     for (const end of [pts[0], pts[pts.length - 1]]) {
-      const station = new THREE.Mesh(new THREE.BoxGeometry(34, 22, 26), stationMat);
+      const station = new THREE.Mesh(new THREE.BoxGeometry(34 + gap * 2, 22, 26), stationMat);
       station.position.copy(toWorld(end[0], end[1], 11));
+      station.rotation.y = Math.atan2(dir.x, dir.z);
       statics.add(station);
     }
     // names only on a tap, like the 2D map
     for (const end of [pts[0], pts[pts.length - 1]]) pickables.push({ pos: toWorld(end[0], end[1], 11), title: l.name, sub: l.official });
+
+    // chairs / cabins / T-bars along both cables
+    if (Q.chairs) {
+      const spacing = l.kind === 'gondola' ? 70 : surface ? 30 : 45;
+      const geo = carrierGeometry(l.kind);
+      const n = Math.max(2, Math.floor(len / spacing));
+      const mesh = new THREE.InstancedMesh(geo, carrierMat(l.kind), n * 2);
+      const curves = [up, down];
+      const u: number[] = [];
+      for (let k = 0; k < n * 2; k++) u.push((k % n) / n);
+      riders.push({ mesh, curves, lens: curves.map((c) => c.getLength()), u, speed: l.kind === 'gondola' ? 5 : surface ? 2.5 : 4.5 });
+      statics.add(mesh);
+    }
   }
+  const pos3 = new THREE.Vector3();
+  const tan3 = new THREE.Vector3();
+  const m4c = new THREE.Matrix4();
+  const qc = new THREE.Quaternion();
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  const one = new THREE.Vector3(1, 1, 1);
+  /** places every chair at its spot on the loop; moves them on by `dt` seconds of riding */
+  const placeRiders = (dt: number) => {
+    for (const r of riders) {
+      const n = r.u.length / 2;
+      for (let k = 0; k < r.u.length; k++) {
+        const side = k < n ? 0 : 1;
+        const curve = r.curves[side];
+        r.u[k] = (r.u[k] + (dt * r.speed) / r.lens[side]) % 1;
+        curve.getPointAt(r.u[k], pos3);
+        curve.getTangentAt(r.u[k], tan3);
+        qc.setFromAxisAngle(yAxis, Math.atan2(tan3.x, tan3.z));
+        m4c.compose(pos3, qc, one);
+        r.mesh.setMatrixAt(k, m4c);
+      }
+      r.mesh.instanceMatrix.needsUpdate = true;
+    }
+  };
+  placeRiders(0);
+  let lastRide = 0;
 
   // ---- huts ----
   const wood = new THREE.MeshStandardMaterial({ color: 0xc98b52, roughness: 0.9 });
@@ -513,16 +576,20 @@ function build(
     pickables.push({ pos: icon.position.clone(), title: poi.name });
   }
 
-  // ---- forest: instanced pines below the tree line, kept off the pistes ----
-  const tree = new THREE.ConeGeometry(16, 52, 5);
-  tree.translate(0, 26, 0);
-  const treeMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.9 });
-  const MAX_TREES = 2600;
+  // ---- forest: spruces below the tree line, kept off the pistes. Each tree is a trunk and
+  // stacked tiers (fewer on "eco"), turned and leaning a little, in a spread of greens; on "high"
+  // the upper ones carry snow. ----
+  const tree = spruceGeometry(Q.tiers);
+  const treeMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.92, vertexColors: true });
+  const MAX_TREES = Q.trees;
   const forest = new THREE.InstancedMesh(tree, treeMat, MAX_TREES);
+  const snowCaps = Q.snowOnTrees ? new THREE.InstancedMesh(snowCapGeometry(), new THREE.MeshStandardMaterial({ color: 0xf4f8ff, flatShading: true, roughness: 0.85 }), MAX_TREES) : null;
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
+  const euler = new THREE.Euler();
   const tint = new THREE.Color();
   let count = 0;
+  let caps = 0;
   for (let k = 0; k < MAX_TREES * 4 && count < MAX_TREES; k++) {
     const lat = CROP.s + r() * (CROP.n - CROP.s);
     const lng = CROP.w + r() * (CROP.e - CROP.w);
@@ -532,15 +599,26 @@ function build(
     if (slope > 1.1) continue;
     if (pistePaths.some((path) => projectOnPath(lat, lng, path).dist < 45)) continue;
     if (resort.lifts.some((l) => projectOnPath(lat, lng, l.path).dist < 25)) continue;
-    const s = 0.7 + r() * 0.7;
+    // smaller and sparser towards the tree line
+    const toLine = Math.max(0, Math.min(1, (SNOWLINE - h) / 500));
+    const s = (0.55 + r() * 0.55) * (0.65 + 0.35 * toLine);
     const v = toWorld(lat, lng);
-    m4.compose(v, q, new THREE.Vector3(s, s * (0.9 + r() * 0.4), s));
+    euler.set((r() - 0.5) * 0.08, r() * Math.PI * 2, (r() - 0.5) * 0.08);
+    q.setFromEuler(euler);
+    m4.compose(v, q, new THREE.Vector3(s, s * (0.85 + r() * 0.45), s));
     forest.setMatrixAt(count, m4);
-    forest.setColorAt(count, tint.setRGB(0.1 + r() * 0.05, 0.27 + r() * 0.08, 0.26 + r() * 0.06));
+    // dark spruce greens, a few bluer or yellower; darker in the valley
+    const g = 0.22 + r() * 0.1 - (1 - toLine) * 0.03;
+    forest.setColorAt(count, tint.setRGB(0.07 + r() * 0.06, g, 0.16 + r() * 0.08));
+    if (snowCaps && h > SNOWLINE - 380) snowCaps.setMatrixAt(caps++, m4);
     count++;
   }
   forest.count = count;
   scene.add(forest);
+  if (snowCaps) {
+    snowCaps.count = caps;
+    scene.add(snowCaps);
+  }
 
   // ---- crew and meetups live in their own group ----
   const dynamic = new THREE.Group();
@@ -548,6 +626,7 @@ function build(
   dynamicRef.current = dynamic;
 
   let raf = 0; // pending frame; see redraw() below
+  let rideTimer = 0;
   // ---- camera & controls ----
   const centre = toWorld(46.869, 12.789);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -628,6 +707,10 @@ function build(
     }
     const tw = tweensRef.current;
     if (tw.length) tweensRef.current = tw.filter((step) => step(now));
+    if (Q.ride && riders.length) {
+      placeRiders(lastRide ? Math.min(0.1, (now - lastRide) / 1000) : 0);
+      lastRide = now;
+    }
     controls.update();
     renderer.render(scene, camera);
     placeTip();
@@ -636,6 +719,8 @@ function build(
     lastCam.copy(camera.position);
     lastTarget.copy(controls.target);
     if (anim || controls.autoRotate || tweensRef.current.length || moved > 0.3) redraw();
+    // riding chairs keep the map drawing, at about 30 frames a second, only while it's on screen
+    else if (Q.ride && riders.length && document.visibilityState === 'visible' && !rideTimer) rideTimer = window.setTimeout(() => ((rideTimer = 0), redraw()), 33);
   };
   // ---- names on a tap: a small label over the nearest station, place or piste sign ----
   const tip = document.createElement('div');
@@ -774,6 +859,7 @@ function build(
   return () => {
     cancelAnimationFrame(raf);
     clearTimeout(introTurn);
+    clearTimeout(rideTimer);
     tweensRef.current = [];
     tip.remove();
     redrawRef.current = () => {};
@@ -1014,4 +1100,84 @@ function bounceOut(k: number) {
   if (k < 2 / d) return n * (k -= 1.5 / d) * k + 0.75;
   if (k < 2.5 / d) return n * (k -= 2.25 / d) * k + 0.9375;
   return n * (k -= 2.625 / d) * k + 0.984375;
+}
+
+// ---------- graphics levels ----------
+
+export type Graphics = 'eco' | 'balanced' | 'high';
+const GFX: Record<Graphics, { pixelRatio: number; antialias: boolean; trees: number; tiers: number; detail: boolean; chairs: boolean; ride: boolean; snowOnTrees: boolean }> = {
+  eco: { pixelRatio: 1, antialias: false, trees: 1200, tiers: 1, detail: false, chairs: false, ride: false, snowOnTrees: false },
+  balanced: { pixelRatio: 1.5, antialias: true, trees: 2600, tiers: 3, detail: true, chairs: true, ride: false, snowOnTrees: false },
+  high: { pixelRatio: 2, antialias: true, trees: 4200, tiers: 4, detail: true, chairs: true, ride: true, snowOnTrees: true }
+};
+
+/** A spruce: a short trunk and `tiers` cones stacked and narrowing, ~52 m tall at scale 1. */
+function spruceGeometry(tiers: number) {
+  const parts: THREE.BufferGeometry[] = [];
+  const paint = (g: THREE.BufferGeometry, c: number) => {
+    const col = new THREE.Color(c);
+    const n = g.getAttribute('position').count;
+    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [col.r, col.g, col.b][i % 3]), 3));
+    return g;
+  };
+  const trunk = new THREE.CylinderGeometry(2, 2.8, 12, 5);
+  trunk.translate(0, 6, 0);
+  parts.push(paint(trunk, 0x3a2a1e));
+  if (tiers <= 1) {
+    const cone = new THREE.ConeGeometry(15, 46, 6);
+    cone.translate(0, 8 + 23, 0);
+    parts.push(paint(cone, 0xffffff));
+  } else {
+    for (let i = 0; i < tiers; i++) {
+      const k = i / tiers;
+      const rad = 17 * (1 - k * 0.72);
+      const hgt = 26 * (1 - k * 0.35);
+      const cone = new THREE.ConeGeometry(rad, hgt, 7);
+      cone.translate(0, 8 + i * 11 + hgt / 2, 0);
+      parts.push(paint(cone, 0xffffff));
+    }
+  }
+  const merged = mergeGeometries(parts.map((g) => g.toNonIndexed()))!;
+  merged.computeVertexNormals();
+  return merged;
+}
+
+/** Snow on the upper tiers of a spruce, the same size so it sits on the tree. */
+function snowCapGeometry() {
+  const cap = new THREE.ConeGeometry(8.5, 13, 7);
+  cap.translate(0, 8 + 3 * 11 + 6, 0);
+  const brim = new THREE.ConeGeometry(12.5, 5, 7);
+  brim.translate(0, 8 + 2 * 11 + 18, 0);
+  return mergeGeometries([cap.toNonIndexed(), brim.toNonIndexed()])!;
+}
+
+/** What hangs from the cable: a chair (seat, back, safety bar), a cabin, or a T-bar. */
+function carrierGeometry(kind: Lift['kind']) {
+  const parts: THREE.BufferGeometry[] = [];
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number) => {
+    const g = new THREE.BoxGeometry(w, h, d);
+    g.translate(x, y, z);
+    parts.push(g.toNonIndexed());
+  };
+  if (kind === 'gondola') {
+    box(0.8, 7, 0.8, 0, -3.5, 0); // hanger
+    box(5, 5.5, 6, 0, -10, 0); // cabin
+  } else if (kind === 'tbar' || kind === 'button') {
+    box(0.4, 7, 0.4, 0, -3.5, 0);
+    box(kind === 'tbar' ? 4 : 1.6, 0.6, 0.6, 0, -7, 0);
+  } else {
+    const w = kind === 'chair6' ? 11 : 8;
+    box(0.6, 9, 0.6, 0, -4.5, 0); // hanger
+    box(w, 0.8, 3.2, 0, -10, 0.6); // seat
+    box(w, 3.8, 0.6, 0, -8, -1.1); // back
+    box(w, 0.4, 0.4, 0, -6.6, 2.6); // safety bar
+  }
+  return mergeGeometries(parts)!;
+}
+
+const carrierMats = new Map<string, THREE.Material>();
+function carrierMat(kind: Lift['kind']) {
+  const key = kind === 'gondola' ? 'cabin' : 'chair';
+  if (!carrierMats.has(key)) carrierMats.set(key, new THREE.MeshStandardMaterial({ color: key === 'cabin' ? 0xd94848 : 0x2b3242, roughness: 0.5, metalness: 0.25 }));
+  return carrierMats.get(key)!;
 }

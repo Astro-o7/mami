@@ -107,6 +107,31 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
               ))}
             </div>
             <div className="sub" style={{ margin: '16px 0 8px' }}>
+              {t('3D map graphics', 'Graphics 3D-kaart')}
+            </div>
+            <Seg>
+              {(
+                [
+                  ['eco', t('Saver', 'Zuinig')],
+                  ['balanced', t('Balanced', 'Gebalanceerd')],
+                  ['high', t('Beautiful', 'Mooi')]
+                ] as const
+              ).map(([id, label]) => (
+                <button key={id} className={(settings.graphics ?? 'balanced') === id ? 'on' : ''} onClick={() => set({ graphics: id })}>
+                  {label}
+                </button>
+              ))}
+            </Seg>
+            <div className="sub" style={{ marginTop: 8 }}>
+              {
+                {
+                  eco: t('Fewer, simpler trees and one cable per lift, at normal sharpness. Easiest on the battery.', 'Minder en simpelere bomen en één kabel per lift, gewone scherpte. Het zuinigst voor je batterij.'),
+                  balanced: t('Spruces with tiers, lifts with both cables, cross arms and chairs. The map still only draws when something moves.', 'Sparren met lagen, liften met twee kabels, dwarsbalken en stoeltjes. De kaart tekent nog steeds alleen als er iets beweegt.'),
+                  high: t('Full sharpness, more trees with snow on them, and chairs and cabins that ride. The map keeps drawing while it’s open: costs battery.', 'Volle scherpte, meer bomen met sneeuw erop, en stoeltjes en cabines die rijden. De kaart blijft tekenen zolang hij open is: kost batterij.')
+                }[settings.graphics ?? 'balanced']
+              }
+            </div>
+            <div className="sub" style={{ margin: '16px 0 8px' }}>
               {t('Language', 'Taal')}
             </div>
             <Seg>
