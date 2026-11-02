@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, m, useDragControls } from 'motion/react';
 import { Rolling, Words } from './motion';
 import { locale, t, kmh } from '../lib/i18n';
-import { difficultyColor, difficultyName, pisteById, liftById } from '../data/resort';
+import { difficultyColor, pisteById, liftById, pisteTitle } from '../data/resort';
 import { speedOn, useStore } from '../lib/store';
 import { Icon, IconBack, type IconName } from './icons';
 
@@ -40,7 +40,7 @@ export function PisteName({ id, size }: { id: string; size?: 'sm' | 'lg' }) {
   const p = pisteById.get(id);
   if (!p) return <span>{liftById.get(id)?.name ?? 'Off piste'}</span>;
   return (
-    <span className={`piste-badge ${p.difficulty} ${size ?? ''}`} style={{ background: difficultyColor[p.difficulty] }} aria-label={`${difficultyName[p.difficulty]} ${p.label}`} title={`${difficultyName[p.difficulty]} ${p.label}`}>
+    <span className={`piste-badge ${p.difficulty} ${size ?? ''}`} style={{ background: difficultyColor[p.difficulty] }} aria-label={pisteTitle(p)} title={pisteTitle(p)}>
       {p.label}
     </span>
   );

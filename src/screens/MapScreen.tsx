@@ -372,7 +372,7 @@ function CrewSheet({ friends, visible, onFocus, following }: { friends: Friend[]
               <Avatar name={f.name} color={f.color} />
               <span style={{ display: 'grid', textAlign: 'left' }}>
                 <b>{f.name.split(' ')[0]}</b>
-                <span className="muted">{f.place.piste ? `${pisteById.get(f.place.piste)?.label} · ` : ''}{f.place.text.replace(/^(In de |In the |Bij |At )/, '')}</span>
+                <span className="muted">{f.place.piste ? `${pisteById.get(f.place.piste)?.nick ?? pisteById.get(f.place.piste)?.label} · ` : ''}{f.place.text.replace(/^(In de |In the |Bij |At )/, '')}</span>
               </span>
             </m.button>
           ))}

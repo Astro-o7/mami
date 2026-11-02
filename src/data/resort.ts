@@ -16,6 +16,8 @@ export interface Piste {
   /** what the piste map shows, e.g. "2a" */
   label?: string;
   name: string;
+  /** what the group calls it ("Babypiste"), shown next to the number */
+  nick?: string;
   difficulty: Difficulty;
   path: LatLngAlt[]; // top → bottom
   /** side arms and alternative lines of the same piste, also top → bottom */
@@ -157,7 +159,7 @@ const LIFT_KINDS: Record<string, Lift['kind']> = { faschingalm: 'chair6' };
 /** Piste numbers as on the official piste map, where OSM differs. */
 const PISTE_LABELS: Record<string, string> = { peheimabfahrt: '8a', bidneralm: '10' };
 /** What our group calls the pistes and huts. */
-const PISTE_NAMES: Record<string, string> = { faschingalm: 'Fasching' };
+const PISTE_NAMES: Record<string, string> = { faschingalm: 'Fasching', bidneralm: 'Babypiste' };
 const POI_NAMES: Record<string, string> = { 'alpengasthof-bidner': 'Bidner', 'die-alm': 'Alm', moar: 'Peppo’s', 'mecki-s': 'Mecki’s' };
 /** The fun park ("de speeltuin"): blue 7 from where the Fasching crosses it down to the bottom of the Bidner lift. */
 export const PARK_LINE: LatLngAlt[] = [
@@ -189,16 +191,31 @@ const EXTRA_BRANCHES: Record<string, LatLngAlt[][]> = {
 // Only our huts, no peaks: "Pepo's am Berg" sits next to the Alm, and for us Peppo's is the hut at the top.
 const HIDDEN_POIS = new Set(['goiselemandl', 'steinermandl', 'schoberkopfl', 'pepo-s-am-berg', 'faschingalm']);
 
+/**
+ * The two slopes either side of our stay are "the baby piste" to the group: blue 10 and the arm
+ * of blue 1 that runs past Zettersfeld. That arm becomes its own piste (still number 1).
+ */
+function splitBaby(p: Piste): Piste[] {
+  if (p.id !== 'familienabfahrt' || !p.branches?.length) return [p];
+  const near = (l: LatLngAlt[]) => Math.min(...l.map((q) => Math.hypot((q[0] - HOME.pos[0]) * 111_320, (q[1] - HOME.pos[1]) * 76_000)));
+  const i = p.branches.findIndex((l) => near(l) < 60);
+  if (i < 0) return [p];
+  const baby: Piste = { ...p, id: 'babypiste', name: 'Babypiste', nick: 'Babypiste', path: p.branches[i], branches: undefined };
+  return [{ ...p, branches: p.branches.filter((_, k) => k !== i) }, baby];
+}
+
 function withGroupNames(r: Resort): Resort {
   return {
     ...r,
     pistes: r.pistes
-      .map((p) => {
+      .flatMap((p) => {
         const label = PISTE_LABELS[p.id] ?? p.label ?? String(p.number);
         const extra = EXTRA_BRANCHES[p.id];
-        return { ...p, name: PISTE_NAMES[p.id] ?? p.name, label, number: parseInt(label), ...(extra ? { branches: [...(p.branches ?? []), ...extra] } : {}) };
+        const nick = PISTE_NAMES[p.id];
+        const piste: Piste = { ...p, name: nick ?? p.name, nick, label, number: parseInt(label), ...(extra ? { branches: [...(p.branches ?? []), ...extra] } : {}) };
+        return splitBaby(piste);
       })
-      .sort((a, b) => parseInt(a.label) - parseInt(b.label) || a.label.localeCompare(b.label)),
+      .sort((a, b) => parseInt(a.label!) - parseInt(b.label!) || a.label!.localeCompare(b.label!)),
     lifts: r.lifts.map((l) => ({
       ...l,
       kind: LIFT_KINDS[l.id] ?? l.kind,
@@ -223,6 +240,9 @@ export const liftById = new Map(resort.lifts.map((l) => [l.id, l]));
 
 /** Branches at least this long (m) get their own number sign on the maps. */
 export const SIGN_MIN_M = 350;
+
+/** "Blauw 10 · Babypiste": colour, number and the group's name for it if it has one. */
+export const pisteTitle = (p: Piste) => `${difficultyName[p.difficulty]} ${p.label ?? p.number}${p.nick ? ` · ${p.nick}` : ''}`;
 
 export const pisteLabel = (id: string) => pisteById.get(id)?.label ?? '?';
 export const difficultyName: Record<Difficulty, string> = {

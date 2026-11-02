@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { t, kmh, locale } from '../lib/i18n';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { difficultyColor, difficultyName, PARK_LINE, pisteLines as linesOf, resort, SIGN_MIN_M } from '../data/resort';
+import { difficultyColor, PARK_LINE, pisteLines as linesOf, resort, SIGN_MIN_M, pisteTitle } from '../data/resort';
 import { pathLength, pointAlong } from '../lib/geo';
 import type { LiveLocation, Meetup, Photo } from '../lib/backend/types';
 import type { TrackPoint } from '../lib/tracker/types';
@@ -111,7 +111,7 @@ export function MapView(props: MapViewProps) {
     // all white casings first, so a casing never paints over a crossing piste's colour
     const casings = L.layerGroup().addTo(pistes);
     for (const p of resort.pistes) {
-      const popup = `<b>${difficultyName[p.difficulty]} ${p.label}</b>`;
+      const popup = `<b>${pisteTitle(p)}</b>`;
       const route = p.difficulty === 'route';
       for (const path of linesOf(p)) {
         const ll = path.map((q) => [q[0], q[1]] as [number, number]);

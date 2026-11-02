@@ -4,7 +4,7 @@ import { t, kmh, locale } from '../lib/i18n';
 import { MeetupForm } from '../components/MeetupForm';
 import { Icon, type IconName } from '../components/icons';
 import { Avatar, EmptyState, Rank, Section } from '../components/ui';
-import { difficultyColor, difficultyName, resort } from '../data/resort';
+import { difficultyColor, resort, pisteTitle } from '../data/resort';
 import type { Meetup, MemberStats, Rsvp } from '../lib/backend/types';
 import { fmtKm, fmtRace, fmtTime, haversine } from '../lib/geo';
 import { AT_SPOT_M, etaMinutes } from '../lib/meetup';
@@ -203,7 +203,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
               <div className="card tight" style={{ paddingTop: 12 }}>
                 <div className="chips piste-picker" style={{ flexWrap: 'wrap' }}>
                   {resort.pistes.map((p) => (
-                    <button key={p.id} className={`piste-badge ${p.difficulty} ${piste === p.id ? 'on' : ''}`} style={{ background: difficultyColor[p.difficulty], opacity: piste === p.id ? 1 : 0.55 }} onClick={() => setPiste(p.id)} aria-label={`${difficultyName[p.difficulty]} ${p.label}`}>
+                    <button key={p.id} className={`piste-badge ${p.difficulty} ${piste === p.id ? 'on' : ''}`} style={{ background: difficultyColor[p.difficulty], opacity: piste === p.id ? 1 : 0.55 }} onClick={() => setPiste(p.id)} aria-label={pisteTitle(p)}>
                       {p.label}
                     </button>
                   ))}

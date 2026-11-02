@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { difficultyColor, difficultyName, pisteLines, resort, SIGN_MIN_M } from '../data/resort';
+import { difficultyColor, pisteLines, resort, SIGN_MIN_M, pisteTitle } from '../data/resort';
 import { iconHtml, POI_ICON, type IconName } from './icons';
 import type { LiveLocation, Meetup } from '../lib/backend/types';
 import { gridHeight, loadDem, toGrid, type Dem } from '../lib/dem';
@@ -396,7 +396,7 @@ function build(
       const label = pisteSprite(p.label ?? String(p.number), difficultyColor[p.difficulty], route);
       label.position.copy(toWorld(mid[0], mid[1], 55));
       statics.add(label);
-      pickables.push({ pos: label.position.clone(), title: `${difficultyName[p.difficulty]} ${p.label ?? p.number}` });
+      pickables.push({ pos: label.position.clone(), title: pisteTitle(p) });
     }
   }
 
