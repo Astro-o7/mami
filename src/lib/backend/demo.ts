@@ -282,7 +282,7 @@ export function createDemoBackend(): Backend {
       if (!saved.me) return;
       Object.assign(saved.me, p);
       // the birth year stays private: only name and colour show up for the crew
-      if (saved.stats) Object.assign(saved.stats, { name: saved.me.name, color: saved.me.color });
+      if (saved.stats) Object.assign(saved.stats, { name: saved.me.name, color: saved.me.color, photo: saved.me.photo });
       save(saved);
       authCbs.forEach((cb) => cb({ ...saved.me! }));
       emitStats();

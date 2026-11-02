@@ -703,3 +703,9 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 
 /* the piste picker wraps, so it doesn't need to scroll; room for the selected sign's ring */
 .piste-picker { overflow: visible; padding: 8px 6px 12px; margin: 0 -6px; gap: 10px 8px; }
+.avatar { overflow: hidden; }
+.avatar.has-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar-edit { position: relative; display: inline-block; }
+.avatar-edit .avatar.lg { width: 96px; height: 96px; font-size: 30px; }
+.avatar-edit .cam { position: absolute; right: -2px; bottom: -2px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); border: 3px solid var(--surface); }
+.member-dot.photo { background-size: cover !important; background-position: center !important; }

@@ -141,7 +141,7 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
                 <div className="ico-tile" style={{ color: 'var(--gold)', background: 'rgba(245,200,106,.12)' }}>
                   <Icon name={a.icon} size={18} />
                 </div>
-                <Avatar name={winner.s.name} color={winner.s.color} />
+                <Avatar uid={winner.s.uid} name={winner.s.name} color={winner.s.color} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="muted small">{t(...a.title)}</div>
                   <div style={{ fontWeight: 700 }}>{winner.s.uid === me.uid ? t('You', 'Jij') : winner.s.name}</div>

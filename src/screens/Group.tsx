@@ -213,7 +213,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                 {slope.slice(0, 5).map(({ s, v, t: at }, i) => (
                   <div key={s.uid} className={`list-item ${s.uid === me.uid ? 'me-row' : ''}`}>
                     <Rank i={i} />
-                    <Avatar name={s.name} color={s.color} />
+                    <Avatar uid={s.uid} name={s.name} color={s.color} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontWeight: 600 }}>{s.uid === me.uid ? t('You', 'Jij') : s.name}</div>
                       <div className="muted small">{new Date(at).toLocaleDateString(locale(), { weekday: 'short' })} {fmtTime(at)}</div>
@@ -244,7 +244,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                   return (
                     <div key={k} className="list-item">
                       <Rank i={i} />
-                      {st && <Avatar name={st.name} color={st.color} />}
+                      {st && <Avatar uid={st.uid} name={st.name} color={st.color} />}
                       <div style={{ flex: 1, fontWeight: 600 }}>{name(other)}</div>
                       <span className="value-cell">
                         {n}
@@ -280,7 +280,7 @@ function Faces({ people, max = 6 }: { people: { uid: string; name: string; color
   return (
     <span className="faces">
       {people.slice(0, max).map((p) => (
-        <Avatar key={p.uid} name={p.name} color={p.color} />
+        <Avatar key={p.uid} uid={p.uid} name={p.name} color={p.color} />
       ))}
       {people.length > max && <span className="avatar more">+{people.length - max}</span>}
     </span>

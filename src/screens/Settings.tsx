@@ -146,7 +146,7 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
 
           <Group id="profile" title={t('Profile', 'Profiel')}>
             <button className="row" style={{ width: '100%', textAlign: 'left' }} onClick={() => setEdit(true)}>
-              <Avatar name={me.name} color={me.color} />
+              <Avatar uid={me.uid} name={me.name} color={me.color} />
               <div className="grow">
                 <div className="title">{me.name}</div>
                 <div className="sub">{me.birthYear ? `${t('Born', 'Geboren')} ${me.birthYear}` : t('Add your birth year', 'Voeg je geboortejaar toe')}</div>

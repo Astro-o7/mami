@@ -358,7 +358,7 @@ function CrewSheet({ friends, visible, onFocus, following }: { friends: Friend[]
           {rows.length === 0 && <span className="muted small">{t('Nobody is on the mountain yet.', 'Nog niemand op de berg.')}</span>}
           {rows.map((f) => (
             <m.button layout="position" transition={{ type: 'spring', stiffness: 380, damping: 34 }} key={f.uid} className={`crew-chip ${following === f.uid ? 'following' : ''}`} onClick={() => go(f)} style={Date.now() - f.t > STALE ? { opacity: 0.55 } : undefined}>
-              <Avatar name={f.name} color={f.color} />
+              <Avatar uid={f.uid} name={f.name} color={f.color} />
               <span style={{ display: 'grid', textAlign: 'left' }}>
                 <b>{f.name.split(' ')[0]}</b>
                 <span className="muted">{f.place.piste ? `${pisteById.get(f.place.piste)?.nick ?? pisteById.get(f.place.piste)?.label} · ` : ''}{f.place.text.replace(/^(In de |In the |Bij |At )/, '')}</span>
@@ -375,7 +375,7 @@ function CrewSheet({ friends, visible, onFocus, following }: { friends: Friend[]
           )}
           {shown.map((f) => (
             <m.button layout="position" transition={{ type: 'spring', stiffness: 380, damping: 34 }} key={f.uid} className={`list-item ${following === f.uid ? 'following' : ''}`} onClick={() => go(f)} style={Date.now() - f.t > STALE ? { opacity: 0.55 } : undefined}>
-              <Avatar name={f.name} color={f.color} />
+              <Avatar uid={f.uid} name={f.name} color={f.color} />
               <span style={{ flex: 1, minWidth: 0 }}>
                 <b style={{ display: 'block' }}>{f.name}</b>
                 <span className="muted small flex" style={{ gap: 6 }}>

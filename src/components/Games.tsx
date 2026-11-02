@@ -39,7 +39,7 @@ export function PhotoViewer({ id, onClose, onMap }: { id: string; onClose: () =>
     <div className="photo-viewer" onClick={onClose}>
       <img src={photo.data} alt={photo.caption ?? ''} onClick={(e) => e.stopPropagation()} />
       <div className="photo-meta" onClick={(e) => e.stopPropagation()}>
-        <Avatar name={photo.byName} color={photo.color} />
+        <Avatar uid={photo.by} name={photo.byName} color={photo.color} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <b>{photo.by === me.uid ? t('You', 'Jij') : photo.byName}</b>
           <div className="muted small">
@@ -128,7 +128,7 @@ function VotePicker({ title, people, current, onPick, onClose }: { title: string
       <div style={{ maxHeight: '50vh', overflowY: 'auto', marginTop: 8 }}>
         {list.map((p) => (
           <button key={p.uid} className={`list-item ${current === p.uid ? 'me-row' : ''}`} style={{ width: '100%', textAlign: 'left' }} onClick={() => onPick(p.uid)}>
-            <Avatar name={p.name} color={p.color} />
+            <Avatar uid={p.uid} name={p.name} color={p.color} />
             <b style={{ flex: 1 }}>{p.name}</b>
             {current === p.uid && <Icon name="check" size={16} style={{ color: 'var(--accent)' }} />}
           </button>

@@ -4,9 +4,13 @@ import { Rolling, Words } from './motion';
 import { locale, t, kmh } from '../lib/i18n';
 import { difficultyColor, pisteById, liftById, pisteTitle } from '../data/resort';
 import { speedOn, useStore } from '../lib/store';
+import { photoOf } from '../lib/avatar';
 import { Icon, IconBack, type IconName } from './icons';
 
-export function Avatar({ name, color, size }: { name: string; color: string; size?: 'lg' }) {
+/** A face: the profile picture when there is one, the initials on their colour otherwise. */
+export function Avatar({ name, color, size, uid, photo }: { name: string; color: string; size?: 'lg'; uid?: string; photo?: string }) {
+  const known = useStore((s) => photoOf(s, uid));
+  const src = photo ?? known;
   const initials = name
     .split(/\s+/)
     .map((w) => w[0])
@@ -14,8 +18,8 @@ export function Avatar({ name, color, size }: { name: string; color: string; siz
     .slice(0, 2)
     .toUpperCase();
   return (
-    <div className={`avatar ${size ?? ''}`} style={{ background: color }}>
-      {initials}
+    <div className={`avatar ${size ?? ''} ${src ? 'has-photo' : ''}`} style={{ background: color }}>
+      {src ? <img src={src} alt="" /> : initials}
     </div>
   );
 }

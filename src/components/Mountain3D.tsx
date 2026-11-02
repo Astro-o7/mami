@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { difficultyColor, pisteLines, resort, SIGN_MIN_M, pisteTitle, type Lift } from '../data/resort';
 import { store } from '../lib/store';
+import { photoOf } from '../lib/avatar';
 import { iconHtml, POI_ICON, type IconName } from './icons';
 import type { LiveLocation, Meetup } from '../lib/backend/types';
 import { gridHeight, loadDem, toGrid, type Dem } from '../lib/dem';
@@ -112,7 +113,8 @@ export function Mountain3D({
     for (const m of members) {
       const me = m.uid === meUid;
       const name = me ? t('You', 'Jij') : m.name.split(' ')[0];
-      const key = `${name}|${me ? '#7cc4ff' : m.color}|${me}`;
+      const photo = photoOf(store.get(), m.uid);
+      const key = `${name}|${me ? '#7cc4ff' : m.color}|${me}|${photo?.length ?? 0}`;
       const to = w(m.lat, m.lng, 70);
       seen.add(m.uid);
       let c = crew.current.get(m.uid);
@@ -123,7 +125,7 @@ export function Mountain3D({
         c = undefined;
       }
       if (!c) {
-        const sprite = badgeSprite(name, me ? '#7cc4ff' : m.color, me);
+        const sprite = badgeSprite(name, me ? '#7cc4ff' : m.color, me, photo, () => redraw.current());
         sprite.renderOrder = me ? 31 : 30; // people are drawn over everything else
         sprite.position.copy(to);
         const base = new THREE.Vector2(sprite.scale.x, sprite.scale.y);
@@ -1000,8 +1002,28 @@ function slopeTexture(color: string, dashed: boolean) {
   return tex;
 }
 
-function badgeSprite(name: string, color: string, me: boolean) {
-  return canvasSprite(120, 92, (ctx) => {
+function badgeSprite(name: string, color: string, me: boolean, photo?: string, onPhoto?: () => void) {
+  const sprite = canvasSprite(120, 92, (ctx) => drawBadge(ctx, name, color, me), 0.05);
+  if (photo) {
+    // the face replaces the initial once the picture has decoded
+    const img = new Image();
+    img.onload = () => {
+      const tex = (sprite.material as THREE.SpriteMaterial).map as THREE.CanvasTexture;
+      const c = tex.image as HTMLCanvasElement;
+      const ctx = c.getContext('2d')!;
+      ctx.setTransform(c.width / 120, 0, 0, c.height / 92, 0, 0);
+      ctx.clearRect(0, 0, 120, 92);
+      drawBadge(ctx, name, color, me, img);
+      tex.needsUpdate = true;
+      onPhoto?.();
+    };
+    img.src = photo;
+  }
+  return sprite;
+}
+
+function drawBadge(ctx: CanvasRenderingContext2D, name: string, color: string, me: boolean, img?: HTMLImageElement) {
+  {
     ctx.beginPath();
     ctx.arc(60, 30, me ? 24 : 20, 0, Math.PI * 2);
     ctx.fillStyle = color;
@@ -1009,11 +1031,21 @@ function badgeSprite(name: string, color: string, me: boolean) {
     ctx.lineWidth = 5;
     ctx.strokeStyle = '#fff';
     ctx.stroke();
-    ctx.fillStyle = '#06162f';
-    ctx.font = '800 18px "Inter Tight", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(name.slice(0, 1).toUpperCase(), 60, 31);
+    if (img) {
+      const r = me ? 21.5 : 17.5;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(60, 30, r, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(img, 60 - r, 30 - r, r * 2, r * 2);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#06162f';
+      ctx.font = '800 18px "Inter Tight", system-ui, sans-serif';
+      ctx.fillText(name.slice(0, 1).toUpperCase(), 60, 31);
+    }
     ctx.font = '700 16px "Inter Tight", system-ui, sans-serif';
     const w = ctx.measureText(name).width + 14;
     ctx.fillStyle = 'rgba(8,17,42,.9)';
@@ -1021,7 +1053,7 @@ function badgeSprite(name: string, color: string, me: boolean) {
     ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.fillText(name, 60, 73);
-  }, 0.05);
+  }
 }
 
 function pinSprite(color: string) {

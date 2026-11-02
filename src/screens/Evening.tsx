@@ -121,7 +121,7 @@ export function Evening({ date, onBack }: { date: string; onBack: () => void }) 
         </div>
         <div className="evening-faces">
           {today.slice(0, 14).map((s) => (
-            <Avatar key={s.uid} name={s.name} color={s.color} />
+            <Avatar key={s.uid} uid={s.uid} name={s.name} color={s.color} />
           ))}
           {today.length > 14 && <span className="avatar more">+{today.length - 14}</span>}
         </div>

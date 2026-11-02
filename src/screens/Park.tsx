@@ -139,7 +139,7 @@ export function Park({ onBack }: { onBack: () => void }) {
             )}
             {people.map((p) => (
               <button key={p.uid} className={`crew-chip ${hidden.has(p.uid) ? 'off' : 'on'}`} onClick={() => toggle(p.uid)} aria-pressed={!hidden.has(p.uid)}>
-                <Avatar name={p.name} color={p.color} />
+                <Avatar uid={p.uid} name={p.name} color={p.color} />
                 <span>
                   <b>{p.name}</b> <span className="muted">{p.n}</span>
                 </span>
@@ -210,7 +210,7 @@ export function Park({ onBack }: { onBack: () => void }) {
               className={`list-item ${selected === j.id ? 'on' : ''}`}
               onClick={() => (setSelected(j.id), setPlay((p) => p + 1))}
             >
-              {solo ? <span className="park-swatch" style={{ background: colorOf(j, i) }} aria-hidden="true" /> : <Avatar name={j.byName} color={j.color} />}
+              {solo ? <span className="park-swatch" style={{ background: colorOf(j, i) }} aria-hidden="true" /> : <Avatar uid={j.by} name={j.byName} color={j.color} />}
               <span style={{ flex: 1, minWidth: 0 }}>
                 <b style={{ display: 'block' }}>{solo ? `${t('Jump', 'Sprong')} ${shown.length - i}` : j.by === me.uid ? t('You', 'Jij') : j.byName}</b>
                 <span className="muted small num">

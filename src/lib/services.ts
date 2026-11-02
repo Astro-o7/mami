@@ -497,6 +497,7 @@ export function lifetime(): MemberStats {
     uid: me?.uid ?? 'me',
     name: me?.name ?? 'Me',
     color: me?.color ?? '#7CC4FF',
+    ...(me?.photo ? { photo: me.photo } : {}),
     days: days.length,
     skiDistance: 0,
     liftDistance: 0,

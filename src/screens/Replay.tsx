@@ -129,7 +129,7 @@ export function Replay({ date, onClose }: { date: string; onClose: () => void })
                     style={follow === tr.uid ? { borderColor: 'var(--accent)' } : undefined}
                     onClick={() => setFollow((f) => (f === tr.uid ? null : tr.uid))}
                   >
-                    <Avatar name={tr.name} color={tr.color} />
+                    <Avatar uid={tr.uid} name={tr.name} color={tr.color} />
                     <span style={{ display: 'grid', textAlign: 'left' }}>
                       <b>{tr.uid === me.uid ? t('You', 'Jij') : tr.name.split(' ')[0]}</b>
                       <span className="muted">{at ? (fast ? `${Math.round(at.v * 3.6)} ${kmh()}` : at.v > 2 ? t('Skiing', 'Skiën') : '·') : '–'}</span>

@@ -26,7 +26,7 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
     <div className="screen">
       <div className="topbar" style={{ marginBottom: 8 }}>
         <button className="brand" onClick={() => setEdit(true)} aria-label={t('Edit profile', 'Profiel wijzigen')} style={{ textAlign: 'left' }}>
-          <Avatar name={me.name} color={me.color} size="lg" />
+          <Avatar uid={me.uid} name={me.name} color={me.color} size="lg" />
           <div style={{ minWidth: 0 }}>
             <Words as="h1" text={me.name} />
             <div className="muted small">

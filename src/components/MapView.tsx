@@ -7,6 +7,7 @@ import { pathLength, pointAlong } from '../lib/geo';
 import type { LiveLocation, Meetup, Photo } from '../lib/backend/types';
 import type { TrackPoint } from '../lib/tracker/types';
 import { speedOn, store, useStore, type MapStyle } from '../lib/store';
+import { photoOf } from '../lib/avatar';
 import { loadDem, renderRelief } from '../lib/dem';
 import { iconHtml, POI_ICON } from './icons';
 
@@ -162,9 +163,7 @@ export function MapView(props: MapViewProps) {
     props.onReady?.(m);
     // container may have been sized after mount (sheets, pages)
     setTimeout(() => m.invalidateSize(), 50);
-    const stopChairs = props.interactive !== false && !props.track ? rideChairs(m) : () => {};
     return () => {
-      stopChairs();
       m.remove();
       map.current = null;
     };
@@ -260,9 +259,11 @@ export function MapView(props: MapViewProps) {
     for (const mbr of props.members ?? []) {
       const me = mbr.uid === props.meUid;
       const size = me ? 18 : 14;
-      const key = `${mbr.activity}|${me}|${mbr.color}`;
+      const key = `${mbr.activity}|${me}|${mbr.color}|${photoOf(store.get(), mbr.uid)?.length ?? 0}`;
       const popup = `<b>${me ? t('You', 'Jij') : mbr.name}</b><br>${mbr.activity === 'lift' ? t('On a lift', 'In de lift') : mbr.activity === 'ski' ? (speedOn() ? `${t('Skiing', 'Skiën')} · ${Math.round(mbr.speed * 3.6)} ${kmh()}` : t('Skiing', 'Skiën')) : t('Taking a break', 'Even pauze')}<br><span class="sub">${t('Updated', 'Bijgewerkt')} ${Math.max(0, Math.round((Date.now() - mbr.t) / 60000))} ${t('min ago', 'min geleden')}</span>`;
-      const icon = () => L.divIcon({ className: '', html: `<div class="member-dot ${mbr.activity} ${me ? 'me' : ''}" style="background:${me ? 'var(--accent)' : mbr.color}"></div>`, iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
+      const photo = photoOf(store.get(), mbr.uid);
+      const px = photo ? size + 8 : size; // a face needs a little more room than a dot
+      const icon = () => L.divIcon({ className: '', html: `<div class="member-dot ${mbr.activity} ${me ? 'me' : ''} ${photo ? 'photo' : ''}" style="background:${photo ? `url(${photo})` : me ? 'var(--accent)' : mbr.color}"></div>`, iconSize: [px, px], iconAnchor: [px / 2, px / 2] });
       seen.add(mbr.uid);
       const have = memberMarks.current.get(mbr.uid);
       if (have) {
@@ -336,95 +337,4 @@ function glide(m: L.Marker, to: L.LatLng, ms = 1000): () => void {
   };
   raf = requestAnimationFrame(step);
   return () => cancelAnimationFrame(raf);
-}
-
-// ---------- chairs riding the lifts ----------
-
-/**
- * Chairs (and gondola cabins) going up one side of each lift and back down the other, drawn on
- * a canvas in their own pane above the lift lines. Zoomed in only, about 15 frames a second,
- * paused while zooming, off on the "Zuinig" graphics setting, with reduced motion, or when the
- * app isn't on screen.
- */
-function rideChairs(m: L.Map): () => void {
-  const gfx = store.get().settings.graphics ?? 'balanced';
-  if (gfx === 'eco' || REDUCE) return () => {};
-  const pane = m.createPane('chairs');
-  pane.style.zIndex = '425';
-  pane.style.pointerEvents = 'none';
-  const canvas = L.DomUtil.create('canvas', '', pane);
-  const ctx = canvas.getContext('2d')!;
-  const lifts = resort.lifts.map((l) => ({
-    l,
-    len: pathLength(l.path),
-    spacing: l.kind === 'gondola' ? 120 : l.kind === 'tbar' || l.kind === 'button' ? 40 : 60,
-    speed: l.kind === 'gondola' ? 5 : l.kind === 'tbar' || l.kind === 'button' ? 2.5 : 4.5,
-    color: l.kind === 'gondola' ? '#d94848' : '#1b2130'
-  }));
-  let zooming = false;
-  let timer = 0;
-  const t0 = performance.now();
-  const draw = () => {
-    timer = 0;
-    const size = m.getSize();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    if (canvas.width !== size.x * dpr || canvas.height !== size.y * dpr) {
-      canvas.width = size.x * dpr;
-      canvas.height = size.y * dpr;
-      canvas.style.width = `${size.x}px`;
-      canvas.style.height = `${size.y}px`;
-    }
-    // the canvas covers the view; between frames it moves along with the map pane under the finger
-    L.DomUtil.setPosition(canvas, m.containerPointToLayerPoint([0, 0]));
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, size.x, size.y);
-    const z = m.getZoom();
-    if (!zooming && z >= 14) {
-      const sec = (performance.now() - t0) / 1000;
-      const r = z >= 16 ? 3 : 2.2;
-      const off = z >= 16 ? 4 : 3; // px between the up and the down cable
-      for (const { l, len, spacing, speed, color } of lifts) {
-        const loop = len * 2;
-        const a = m.latLngToContainerPoint(l.path[0] as unknown as L.LatLngTuple);
-        const b = m.latLngToContainerPoint(l.path[l.path.length - 1] as unknown as L.LatLngTuple);
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const n = Math.hypot(dx, dy) || 1;
-        const nx = -dy / n;
-        const ny = dx / n;
-        ctx.fillStyle = color;
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 1.2;
-        for (let d = (sec * speed) % spacing; d < loop; d += spacing) {
-          const goingUp = d < len;
-          const along = goingUp ? d : loop - d;
-          const [lat, lng] = pointAlong(l.path, along);
-          const p = m.latLngToContainerPoint([lat, lng]);
-          const sgn = goingUp ? 1 : -1;
-          const x = p.x + nx * off * sgn;
-          const y = p.y + ny * off * sgn;
-          if (x < -10 || y < -10 || x > size.x + 10 || y > size.y + 10) continue;
-          ctx.beginPath();
-          ctx.roundRect(x - r, y - r, r * 2, r * 2, 1.2);
-          ctx.fill();
-          ctx.stroke();
-        }
-      }
-    }
-    if (document.visibilityState === 'visible') timer = window.setTimeout(() => requestAnimationFrame(draw), 66);
-  };
-  const onZoomStart = () => {
-    zooming = true;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-  };
-  const onZoomEnd = () => (zooming = false);
-  const onVisible = () => document.visibilityState === 'visible' && !timer && draw();
-  m.on('zoomstart', onZoomStart);
-  m.on('zoomend', onZoomEnd);
-  document.addEventListener('visibilitychange', onVisible);
-  draw();
-  return () => {
-    clearTimeout(timer);
-    document.removeEventListener('visibilitychange', onVisible);
-  };
 }

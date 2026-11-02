@@ -82,7 +82,7 @@ export function createFirebaseBackend(): Backend {
           return;
         }
         const data = snap.data() as Partial<Member> | undefined;
-        me = { uid: u.uid, name: data?.name ?? u.displayName ?? 'Skier', color: data?.color ?? AVATAR_COLORS[0], birthYear: data?.birthYear, admin: data?.admin === true };
+        me = { uid: u.uid, name: data?.name ?? u.displayName ?? 'Skier', color: data?.color ?? AVATAR_COLORS[0], birthYear: data?.birthYear, admin: data?.admin === true, photo: data?.photo };
         cb(me);
       });
     },
@@ -108,7 +108,8 @@ export function createFirebaseBackend(): Backend {
     },
     async updateProfile(p) {
       const u = requireMe();
-      await updateDoc(doc(db, 'members', u.uid), p);
+      // a removed photo is stored as null so the field really goes away
+      await updateDoc(doc(db, 'members', u.uid), { ...p, ...('photo' in p && !p.photo ? { photo: null } : {}) });
       me = { ...u, ...p };
     },
     async publishLocation(loc) {

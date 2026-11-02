@@ -8,12 +8,16 @@ export interface Member {
   birthYear?: number;
   /** can preview the app as a parent sees it; set by hand on the member document */
   admin?: boolean;
+  /** profile picture: a small square JPEG as a data URL (~10 kB) */
+  photo?: string;
 }
 
 export interface MemberStats {
   uid: string;
   name: string;
   color: string;
+  /** the profile picture travels with the stats, so everyone's faces show without extra reads */
+  photo?: string;
   days: number;
   skiDistance: number;
   liftDistance: number;
@@ -160,7 +164,7 @@ export interface Backend {
   signIn(email: string, password: string): Promise<void>;
   signUp(email: string, password: string, name: string, code: string, birthYear?: number): Promise<void>;
   signOut(): Promise<void>;
-  updateProfile(p: Partial<Pick<Member, 'name' | 'color' | 'birthYear'>>): Promise<void>;
+  updateProfile(p: Partial<Pick<Member, 'name' | 'color' | 'birthYear' | 'photo'>>): Promise<void>;
 
   publishLocation(loc: LiveLocation | null): Promise<void>;
   onLocations(cb: (l: LiveLocation[]) => void): Unsub;
