@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Seg } from '../components/motion';
 import { t } from '../lib/i18n';
 import { LogoMark, MOTTO, Wordmark } from '../brand/Logo';
 import { useStore } from '../lib/store';
@@ -72,14 +73,14 @@ export function Login() {
       </div>
 
       <div className="card" style={{ padding: 18 }}>
-        <div className="seg" style={{ marginBottom: 16 }}>
+        <Seg style={{ marginBottom: 16 }}>
           <button className={mode === 'up' ? 'on' : ''} onClick={() => setMode('up')} type="button">
             {t('Join the group', 'Word lid')}
           </button>
           <button className={mode === 'in' ? 'on' : ''} onClick={() => setMode('in')} type="button">
             {t('Sign in', 'Inloggen')}
           </button>
-        </div>
+        </Seg>
         <form onSubmit={submit}>
           {mode === 'up' && (
             <label className="field">

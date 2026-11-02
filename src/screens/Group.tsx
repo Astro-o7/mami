@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Panel, Seg, Words } from '../components/motion';
 import { t, kmh, locale } from '../lib/i18n';
 import { MeetupForm } from '../components/MeetupForm';
 import { Icon, type IconName } from '../components/icons';
@@ -36,6 +37,7 @@ const METRICS: MetricDef[] = [
 const SPEED_METRICS = new Set(['speed', 'avg', 'air']); // off for parents, like jumps
 
 type Tab = 'together' | 'ranks' | 'bingo';
+const TAB_ORDER: Tab[] = ['together', 'ranks', 'bingo'];
 
 export function Group({ onShowMap }: { onShowMap: () => void }) {
   const me = useStore((s) => s.me)!;
@@ -84,14 +86,14 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
 
   const segBtn = { padding: '5px 10px', fontSize: 12 };
   const scopeToggle = (
-    <div className="seg" style={{ padding: 2 }}>
+    <Seg style={{ padding: 2 }}>
       <button className={scope === 'today' ? 'on' : ''} onClick={() => setScope('today')} style={segBtn}>
         {t('Today', 'Vandaag')}
       </button>
       <button className={scope === 'all' ? 'on' : ''} onClick={() => setScope('all')} style={segBtn}>
         {t('Trip', 'Reis')}
       </button>
-    </div>
+    </Seg>
   );
 
   return (
@@ -101,14 +103,14 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
           <div className="muted small" style={{ fontWeight: 500 }}>
             Snow happy together · {stats.length} {t('in the crew', 'in de crew')}
           </div>
-          <h1>Crew</h1>
+          <Words as="h1" text="Crew" />
         </div>
         <button className="btn sm primary" onClick={() => setForm(true)}>
           <Icon name="plus" size={16} /> {t('Meetup', 'Afspraak')}
         </button>
       </div>
 
-      <div className="seg" style={{ marginBottom: 6 }}>
+      <Seg style={{ marginBottom: 6 }}>
         {(
           [
             ['together', t('Together', 'Samen')],
@@ -120,159 +122,161 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
             {label}
           </button>
         ))}
-      </div>
+      </Seg>
 
-      {tab === 'together' && (
-        <>
-          <OnMountain onMap={onShowMap} />
-          <Section title={t('Meetups', 'Afspraken')}>
-            {upcoming.length === 0 && (
-              <div className="card">
-                <EmptyState icon="pin">{t('No meetups planned. Pick a spot and a time, and everyone gets a notification.', 'Nog geen afspraken. Kies een plek en tijd, en iedereen krijgt een melding.')}</EmptyState>
-              </div>
-            )}
-            {upcoming.map((m) => (
-              <MeetupCard key={m.id} m={m} me={me.uid} people={stats} onMap={onShowMap} onDelete={m.by === me.uid ? () => backend.deleteMeetup(m.id) : undefined} />
-            ))}
-          </Section>
-
-          <Section title={t('Tonight’s vote', 'Stemming van vanavond')}>
-            <VoteCard date={todayKey} />
-          </Section>
-
-          <Section title={t('Photo wall', 'Fotomuur')} action={<span className="muted small">{photos.length}</span>}>
-            <PhotoWall photos={photos} />
-          </Section>
-        </>
-      )}
-
-      {tab === 'ranks' && (
-        <>
-          <Section title={t('Podium', 'Podium')} action={scopeToggle}>
-            <div className="card tight">
-              {(allMetrics ? metrics : metrics.slice(0, 4)).map((m) => {
-                const ranked = stats.filter((s) => value(s, m) > 0).sort((x, y) => value(y, m) - value(x, m));
-                const leader = ranked[0];
-                const myRank = ranked.findIndex((s) => s.uid === me.uid);
-                const [v, unit] = leader ? m.fmt(value(leader, m)) : ['–', ''];
-                return (
-                  <div key={m.id} className="list-item">
-                    <div className="ico-tile">
-                      <Icon name={m.icon} size={18} />
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="muted small">{t(...m.title)}</div>
-                      <div style={{ fontWeight: 700 }}>{leader ? (leader.uid === me.uid ? t('You', 'Jij') : leader.name) : t('Nobody yet', 'Nog niemand')}</div>
-                      {myRank > 0 && (
-                        <div className="muted small">
-                          {t('You', 'Jij')}: #{myRank + 1} · {m.fmt(value(ranked[myRank], m)).join(' ')}
-                        </div>
-                      )}
-                    </div>
-                    <div className="value-cell">
-                      {v}
-                      <small>{unit}</small>
-                    </div>
-                  </div>
-                );
-              })}
-              <button className="btn sm ghost block" onClick={() => setAllMetrics((x) => !x)}>
-                {allMetrics ? t('Fewer', 'Minder') : t(`All ${metrics.length} categories`, `Alle ${metrics.length} categorieën`)}
-              </button>
-            </div>
-          </Section>
-
-          {fast && (
-          <Section
-            title={t('Fastest per slope', 'Snelste per piste')}
-            action={
-              <div className="seg" style={{ padding: 2 }}>
-                <button className={slopeBy === 'time' ? 'on' : ''} onClick={() => setSlopeBy('time')} style={{ padding: '5px 10px', fontSize: 12 }}>
-                  {t('Time', 'Tijd')}
-                </button>
-                <button className={slopeBy === 'speed' ? 'on' : ''} onClick={() => setSlopeBy('speed')} style={{ padding: '5px 10px', fontSize: 12 }}>
-                  {t('Top speed', 'Topsnelheid')}
-                </button>
-              </div>
-            }
-          >
-            <div className="card tight" style={{ paddingTop: 12 }}>
-              <div className="chips" style={{ padding: '2px 0 8px', flexWrap: 'wrap' }}>
-                {resort.pistes.map((p) => (
-                  <button key={p.id} className={`piste-badge ${p.difficulty} ${piste === p.id ? 'on' : ''}`} style={{ background: difficultyColor[p.difficulty], opacity: piste === p.id ? 1 : 0.55 }} onClick={() => setPiste(p.id)} aria-label={`${difficultyName[p.difficulty]} ${p.label}`}>
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-              {slope.length === 0 && <div className="empty small">{slopeBy === 'time' ? t('No full top-to-bottom runs on this piste yet.', 'Nog geen volledige afdaling op deze piste.') : t('Nobody has been clocked on this piste yet.', 'Nog niemand gemeten op deze piste.')}</div>}
-              {slope.slice(0, 5).map(({ s, v, t: at }, i) => (
-                <div key={s.uid} className={`list-item ${s.uid === me.uid ? 'me-row' : ''}`}>
-                  <Rank i={i} />
-                  <Avatar name={s.name} color={s.color} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 600 }}>{s.uid === me.uid ? t('You', 'Jij') : s.name}</div>
-                    <div className="muted small">{new Date(at).toLocaleDateString([], { weekday: 'short' })} {fmtTime(at)}</div>
-                  </div>
-                  <div className="value-cell">
-                    {slopeBy === 'time' ? (
-                      fmtRace(v)
-                    ) : (
-                      <>
-                        {Math.round(v * 3.6)}
-                        <small>{kmh()}</small>
-                      </>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Section>
-          )}
-
-          <Section title={t('Lift buddies', 'Liftmaatjes')} action={scopeToggle}>
-            <div className="card tight">
-              {myBuddies.length === 0 && <div className="empty small">{t('Ride a chair with someone and they show up here.', 'Neem een stoeltje samen met iemand en die verschijnt hier.')}</div>}
-              {myBuddies.map(([k, n], i) => {
-                const other = k.split('|').find((u) => u !== me.uid)!;
-                const st = stats.find((s) => s.uid === other);
-                return (
-                  <div key={k} className="list-item">
-                    <Rank i={i} />
-                    {st && <Avatar name={st.name} color={st.color} />}
-                    <div style={{ flex: 1, fontWeight: 600 }}>{name(other)}</div>
-                    <span className="value-cell">
-                      {n}
-                      <small>{n === 1 ? t('ride', 'rit') : t('rides', 'ritten')}</small>
-                    </span>
-                  </div>
-                );
-              })}
-              {buddies[0] && (
-                <div className="list-item muted small">
-                  <Icon name="heart" size={16} style={{ color: 'var(--bad)' }} />
-                  <div style={{ flex: 1 }}>
-                    {t('Most inseparable', 'Onafscheidelijk')}: <b style={{ color: 'var(--text)' }}>{buddies[0][0].split('|').map(name).join(' & ')}</b>
-                  </div>
-                  <span>
-                    {buddies[0][1]} {buddies[0][1] === 1 ? t('ride', 'rit') : t('rides', 'ritten')}
-                  </span>
+      <Panel id={tab} index={TAB_ORDER.indexOf(tab)}>
+        {tab === 'together' && (
+          <>
+            <OnMountain onMap={onShowMap} />
+            <Section title={t('Meetups', 'Afspraken')}>
+              {upcoming.length === 0 && (
+                <div className="card">
+                  <EmptyState icon="pin">{t('No meetups planned. Pick a spot and a time, and everyone gets a notification.', 'Nog geen afspraken. Kies een plek en tijd, en iedereen krijgt een melding.')}</EmptyState>
                 </div>
               )}
-            </div>
-          </Section>
-        </>
-      )}
+              {upcoming.map((m) => (
+                <MeetupCard key={m.id} m={m} me={me.uid} people={stats} onMap={onShowMap} onDelete={m.by === me.uid ? () => backend.deleteMeetup(m.id) : undefined} />
+              ))}
+            </Section>
 
-      {tab === 'bingo' && (
-        <>
-          <Section title={t('Holiday bingo', 'Vakantiebingo')}>
-            <BingoCard />
-          </Section>
-          <Section title={t('Crew standings', 'Stand in de crew')}>
-            <BingoStandings stats={stats} meUid={me.uid} />
-          </Section>
-        </>
-      )}
+            <Section title={t('Tonight’s vote', 'Stemming van vanavond')}>
+              <VoteCard date={todayKey} />
+            </Section>
+
+            <Section title={t('Photo wall', 'Fotomuur')} action={<span className="muted small">{photos.length}</span>}>
+              <PhotoWall photos={photos} />
+            </Section>
+          </>
+        )}
+
+        {tab === 'ranks' && (
+          <>
+            <Section title={t('Podium', 'Podium')} action={scopeToggle}>
+              <div className="card tight">
+                {(allMetrics ? metrics : metrics.slice(0, 4)).map((m) => {
+                  const ranked = stats.filter((s) => value(s, m) > 0).sort((x, y) => value(y, m) - value(x, m));
+                  const leader = ranked[0];
+                  const myRank = ranked.findIndex((s) => s.uid === me.uid);
+                  const [v, unit] = leader ? m.fmt(value(leader, m)) : ['–', ''];
+                  return (
+                    <div key={m.id} className="list-item">
+                      <div className="ico-tile">
+                        <Icon name={m.icon} size={18} />
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div className="muted small">{t(...m.title)}</div>
+                        <div style={{ fontWeight: 700 }}>{leader ? (leader.uid === me.uid ? t('You', 'Jij') : leader.name) : t('Nobody yet', 'Nog niemand')}</div>
+                        {myRank > 0 && (
+                          <div className="muted small">
+                            {t('You', 'Jij')}: #{myRank + 1} · {m.fmt(value(ranked[myRank], m)).join(' ')}
+                          </div>
+                        )}
+                      </div>
+                      <div className="value-cell">
+                        {v}
+                        <small>{unit}</small>
+                      </div>
+                    </div>
+                  );
+                })}
+                <button className="btn sm ghost block" onClick={() => setAllMetrics((x) => !x)}>
+                  {allMetrics ? t('Fewer', 'Minder') : t(`All ${metrics.length} categories`, `Alle ${metrics.length} categorieën`)}
+                </button>
+              </div>
+            </Section>
+
+            {fast && (
+            <Section
+              title={t('Fastest per slope', 'Snelste per piste')}
+              action={
+                <Seg style={{ padding: 2 }}>
+                  <button className={slopeBy === 'time' ? 'on' : ''} onClick={() => setSlopeBy('time')} style={{ padding: '5px 10px', fontSize: 12 }}>
+                    {t('Time', 'Tijd')}
+                  </button>
+                  <button className={slopeBy === 'speed' ? 'on' : ''} onClick={() => setSlopeBy('speed')} style={{ padding: '5px 10px', fontSize: 12 }}>
+                    {t('Top speed', 'Topsnelheid')}
+                  </button>
+                </Seg>
+              }
+            >
+              <div className="card tight" style={{ paddingTop: 12 }}>
+                <div className="chips" style={{ padding: '2px 0 8px', flexWrap: 'wrap' }}>
+                  {resort.pistes.map((p) => (
+                    <button key={p.id} className={`piste-badge ${p.difficulty} ${piste === p.id ? 'on' : ''}`} style={{ background: difficultyColor[p.difficulty], opacity: piste === p.id ? 1 : 0.55 }} onClick={() => setPiste(p.id)} aria-label={`${difficultyName[p.difficulty]} ${p.label}`}>
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+                {slope.length === 0 && <div className="empty small">{slopeBy === 'time' ? t('No full top-to-bottom runs on this piste yet.', 'Nog geen volledige afdaling op deze piste.') : t('Nobody has been clocked on this piste yet.', 'Nog niemand gemeten op deze piste.')}</div>}
+                {slope.slice(0, 5).map(({ s, v, t: at }, i) => (
+                  <div key={s.uid} className={`list-item ${s.uid === me.uid ? 'me-row' : ''}`}>
+                    <Rank i={i} />
+                    <Avatar name={s.name} color={s.color} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 600 }}>{s.uid === me.uid ? t('You', 'Jij') : s.name}</div>
+                      <div className="muted small">{new Date(at).toLocaleDateString([], { weekday: 'short' })} {fmtTime(at)}</div>
+                    </div>
+                    <div className="value-cell">
+                      {slopeBy === 'time' ? (
+                        fmtRace(v)
+                      ) : (
+                        <>
+                          {Math.round(v * 3.6)}
+                          <small>{kmh()}</small>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Section>
+            )}
+
+            <Section title={t('Lift buddies', 'Liftmaatjes')} action={scopeToggle}>
+              <div className="card tight">
+                {myBuddies.length === 0 && <div className="empty small">{t('Ride a chair with someone and they show up here.', 'Neem een stoeltje samen met iemand en die verschijnt hier.')}</div>}
+                {myBuddies.map(([k, n], i) => {
+                  const other = k.split('|').find((u) => u !== me.uid)!;
+                  const st = stats.find((s) => s.uid === other);
+                  return (
+                    <div key={k} className="list-item">
+                      <Rank i={i} />
+                      {st && <Avatar name={st.name} color={st.color} />}
+                      <div style={{ flex: 1, fontWeight: 600 }}>{name(other)}</div>
+                      <span className="value-cell">
+                        {n}
+                        <small>{n === 1 ? t('ride', 'rit') : t('rides', 'ritten')}</small>
+                      </span>
+                    </div>
+                  );
+                })}
+                {buddies[0] && (
+                  <div className="list-item muted small">
+                    <Icon name="heart" size={16} style={{ color: 'var(--bad)' }} />
+                    <div style={{ flex: 1 }}>
+                      {t('Most inseparable', 'Onafscheidelijk')}: <b style={{ color: 'var(--text)' }}>{buddies[0][0].split('|').map(name).join(' & ')}</b>
+                    </div>
+                    <span>
+                      {buddies[0][1]} {buddies[0][1] === 1 ? t('ride', 'rit') : t('rides', 'ritten')}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </Section>
+          </>
+        )}
+
+        {tab === 'bingo' && (
+          <>
+            <Section title={t('Holiday bingo', 'Vakantiebingo')}>
+              <BingoCard />
+            </Section>
+            <Section title={t('Crew standings', 'Stand in de crew')}>
+              <BingoStandings stats={stats} meUid={me.uid} />
+            </Section>
+          </>
+        )}
+      </Panel>
 
       {form && <MeetupForm onClose={() => setForm(false)} />}
     </div>
@@ -386,13 +390,13 @@ function MeetupCard({ m, me, people, onMap, onDelete }: { m: Meetup; me: string;
               {late ? ` · ${late} ${t('late', 'later')}` : ''}
             </span>
           </div>
-          <div className="seg" style={{ marginTop: 12 }}>
+          <Seg style={{ marginTop: 12 }}>
             {(['yes', 'late', 'no'] as const).map((r) => (
               <button key={r} className={mine === r ? 'on' : ''} onClick={() => rsvp(m.id, r)} aria-pressed={mine === r}>
                 {r === 'yes' ? t('Coming', 'Ik kom') : r === 'late' ? t('Late', 'Later') : t('Can’t', 'Kan niet')}
               </button>
             ))}
-          </div>
+          </Seg>
         </>
       )}
       <div className="flex" style={{ marginTop: 8 }}>

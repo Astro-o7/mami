@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Words } from '../components/motion';
 import { locale, t } from '../lib/i18n';
 import { EditProfile } from '../components/EditProfile';
 import { Avatar, Modal, Section } from '../components/ui';
@@ -26,7 +27,7 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
         <button className="brand" onClick={() => setEdit(true)} aria-label={t('Edit profile', 'Profiel wijzigen')} style={{ textAlign: 'left' }}>
           <Avatar name={me.name} color={me.color} size="lg" />
           <div style={{ minWidth: 0 }}>
-            <h1>{me.name}</h1>
+            <Words as="h1" text={me.name} />
             <div className="muted small">
               {t(`${count} of ${achs.length} achievements`, `${count} van ${achs.length} prestaties`)}
             </div>

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Seg } from '../components/motion';
 import { locale, t } from '../lib/i18n';
 import { Avatar, Page } from '../components/ui';
 import { flight, KICKERS, spin, startParkTracker } from '../lib/park';
@@ -116,13 +117,13 @@ export function Park({ onBack }: { onBack: () => void }) {
       <div className="park">
         <div className="between" style={{ margin: '4px 0 10px' }}>
           <span className="muted small">{t('Kicker size', 'Schansmaat')}</span>
-          <div className="seg">
+          <Seg>
             {(['S', 'M', 'L'] as const).map((k) => (
               <button key={k} className={kicker === k ? 'on' : ''} onClick={() => setKicker(k)}>
                 {t(...KICKERS[k].label)}
               </button>
             ))}
-          </div>
+          </Seg>
         </div>
 
         {people.length > 1 && (

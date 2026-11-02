@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, m, useDragControls } from 'motion/react';
+import { Rolling, Words } from './motion';
 import { locale, t, kmh } from '../lib/i18n';
 import { difficultyColor, difficultyName, pisteById, liftById } from '../data/resort';
 import { speedOn, useStore } from '../lib/store';
@@ -27,7 +28,7 @@ export function Stat({ label, value, unit, hero, icon }: { label: string; value:
         {label}
       </div>
       <div className="value">
-        {value}
+        {typeof value === 'number' || (typeof value === 'string' && /^[\d.,:\s]+$/.test(value)) ? <Rolling text={String(value)} /> : value}
         {unit && <span className="unit">{unit}</span>}
       </div>
     </div>
@@ -49,7 +50,7 @@ export function Section({ title, action, children }: { title: string; action?: R
   return (
     <>
       <div className="section-title">
-        <h2>{title}</h2>
+        <Words as="h2" text={title} stagger={0.05} />
         {action}
       </div>
       {children}
@@ -139,7 +140,7 @@ function PageBody({ title, back, children, right }: { title: string; back: () =>
         <button className="icon-btn" onClick={back} aria-label={t('Back', 'Terug')}>
           <IconBack />
         </button>
-        <h2>{title}</h2>
+        <Words as="h2" text={title} stagger={0.05} />
         {right}
       </div>
       <div style={{ padding: '16px 16px calc(40px + var(--safe-b))' }}>{children}</div>

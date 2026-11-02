@@ -367,7 +367,7 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .hero-status .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--good); animation: pulse 1.6s infinite; }
 .hero-number { display: flex; align-items: baseline; gap: 10px; margin-top: 8px; }
 .hero-number b { font: 600 112px/0.88 var(--font-num); letter-spacing: -0.055em; font-variant-numeric: tabular-nums; }
-.hero-number span { font-size: 19px; font-weight: 600; color: var(--muted); }
+.hero-number > span { font-size: 19px; font-weight: 600; color: var(--muted); }
 .hero-where { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 15px; color: var(--muted); font-weight: 500; min-height: 32px; }
 .hero-where strong { color: var(--text); font-weight: 600; }
 .statblock { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--card-line); border-radius: var(--radius); overflow: hidden; margin-top: 22px; box-shadow: var(--shadow); }
@@ -669,3 +669,19 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 /* pages: swipe in from the left edge to go back */
 .page-edge { position: fixed; left: 0; top: 0; bottom: 0; width: 18px; z-index: 20; touch-action: none; }
 .modal > .sheet-grab { animation: none; }
+
+/* ---------- Subframe motion pieces (components/motion.tsx) ---------- */
+.seg-js { position: relative; isolation: isolate; }
+.seg-js::before { display: none !important; }
+.seg-js > button { position: relative; z-index: 1; }
+.seg-js > button.on { background: transparent !important; box-shadow: none !important; animation: none; }
+.seg-pill { position: absolute; z-index: 0; left: 0; border-radius: 9px; background: var(--seg-on); box-shadow: var(--seg-shadow); pointer-events: none; }
+.view-toggle .seg-pill { background: var(--accent); }
+.word-mask { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.12em; margin-bottom: -0.12em; }
+.word { display: inline-block; white-space: pre; }
+.roll { display: inline-flex; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.roll-d { display: inline-block; position: relative; width: 1ch; letter-spacing: 0; height: 1em; overflow: hidden; line-height: 1; vertical-align: baseline; }
+.roll-n { position: absolute; inset: 0; height: 1em; display: flex; align-items: center; justify-content: center; }
+.panel { position: relative; }
+.roll-d + .roll-d, .roll > span + .roll-d, .roll-d + span { margin-left: -0.045em; } /* the tight tracking the plain numbers had */
+.statblock .roll, .statblock .roll span { font: inherit; color: inherit; letter-spacing: inherit; }

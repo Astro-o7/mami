@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Seg } from '../components/motion';
 import { t, kmh } from '../lib/i18n';
 import { Icon } from '../components/icons';
 import { Avatar } from '../components/ui';
@@ -107,13 +108,13 @@ export function Replay({ date, onClose }: { date: string; onClose: () => void })
               <div style={{ flex: 1 }}>
                 <div className="between">
                   <span className="num" style={{ fontSize: 22 }}>{fmtTime(time)}</span>
-                  <div className="seg" style={{ padding: 2 }}>
+                  <Seg style={{ padding: 2 }}>
                     {SPEEDS.map((x) => (
                       <button key={x} className={speed === x ? 'on' : ''} onClick={() => setSpeed(x)} style={{ padding: '4px 8px', fontSize: 12 }}>
                         ×{x}
                       </button>
                     ))}
-                  </div>
+                  </Seg>
                 </div>
                 <input type="range" min={start} max={end} step={1000} value={time} onChange={(e) => setTime(Number(e.target.value))} aria-label={t('Time of day', 'Tijdstip')} />
               </div>

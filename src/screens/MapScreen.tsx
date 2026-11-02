@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Seg } from '../components/motion';
 import { t, kmh } from '../lib/i18n';
 import type L from 'leaflet';
 import { MAP_STYLES, MapView, tileUrl } from '../components/MapView';
@@ -84,14 +85,14 @@ export function MapScreen() {
       )}
 
       <div className="map-overlay-top" style={{ justifyContent: 'space-between' }}>
-        <div className="seg view-toggle" role="tablist" aria-label={t('Map view', 'Kaartweergave')}>
+        <Seg className="view-toggle" role="tablist" aria-label={t('Map view', 'Kaartweergave')}>
           <button className={view === '3d' ? 'on' : ''} onClick={() => setView('3d')}>
             3D
           </button>
           <button className={view === '2d' ? 'on' : ''} onClick={() => setView('2d')}>
             2D
           </button>
-        </div>
+        </Seg>
         <button className="icon-btn sos" aria-label={t('Emergency', 'Noodgeval')} onClick={() => setSos(true)}>
           SOS
         </button>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { t, locale, kmh } from '../lib/i18n';
 import { Icon } from '../components/icons';
-import { CountUp, Modal, PisteName, Stat } from '../components/ui';
+import { Modal, PisteName, Stat } from '../components/ui';
+import { Rolling, Words } from '../components/motion';
 import { liftById, pisteById, resort } from '../data/resort';
 import { fmtDuration, fmtKm, fmtRace, fmtTime, haversine, pathLength } from '../lib/geo';
 import { EVENING_HOUR, startTracking, stopTracking } from '../lib/services';
@@ -52,9 +53,7 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
           <div className="muted small" style={{ fontWeight: 500 }}>
             {today} · Zettersfeld
           </div>
-          <h1>
-            {greet}, {me.name.split(' ')[0]}
-          </h1>
+          <Words as="h1" text={`${greet}, ${me.name.split(' ')[0]}`} />
         </div>
         <div className="flex" style={{ gap: 8 }}>
           {wx && (
@@ -101,14 +100,16 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
             <div>
               <span>{t('Skied', 'Geskied')}</span>
               <b>
-                {fmtKm(day?.skiDistance ?? 0)}
+                <Rolling text={fmtKm(day?.skiDistance ?? 0)} />
                 <small>km</small>
               </b>
             </div>
           ) : (
             <div>
               <span>{t('Lift rides', 'Liftritten')}</span>
-              <b>{day?.lifts.length ?? 0}</b>
+              <b>
+                <Rolling text={String(day?.lifts.length ?? 0)} />
+              </b>
             </div>
           )}
           <div>
@@ -120,7 +121,9 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
           </div>
           <div>
             <span>{t('Runs', 'Afdalingen')}</span>
-            <b>{day?.runs.length ?? 0}</b>
+            <b>
+              <Rolling text={String(day?.runs.length ?? 0)} />
+            </b>
           </div>
         </div>
       )}
@@ -239,13 +242,15 @@ function Hero() {
       <div className="hero-number" style={tracking ? undefined : { color: 'var(--faint)' }}>
         {fast ? (
           <>
-            <b>{speed}</b>
+            <b>
+              <Rolling text={String(speed)} />
+            </b>
             <span>{kmh()}</span>
           </>
         ) : (
           <>
             <b>
-              <CountUp value={(day?.skiDistance ?? 0) / 1000} format={(v) => v.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} />
+              <Rolling text={((day?.skiDistance ?? 0) / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} />
             </b>
             <span>{t('km today', 'km vandaag')}</span>
           </>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Seg } from '../components/motion';
 import { t } from '../lib/i18n';
 import { Avatar, Page, Switch } from '../components/ui';
 import { Icon, type IconName } from '../components/icons';
@@ -108,14 +109,14 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
             <div className="sub" style={{ margin: '16px 0 8px' }}>
               {t('Language', 'Taal')}
             </div>
-            <div className="seg">
+            <Seg>
               <button className={settings.lang === 'nl' ? 'on' : ''} onClick={() => set({ lang: 'nl' })}>
                 Nederlands
               </button>
               <button className={settings.lang === 'en' ? 'on' : ''} onClick={() => set({ lang: 'en' })}>
                 English
               </button>
-            </div>
+            </Seg>
           </Group>
 
           <Group id="profile" title={t('Profile', 'Profiel')}>
@@ -241,13 +242,13 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
               )}
             </div>
             <div className="sub" style={{ marginBottom: 8 }}>{t('Warn me before the last ride', 'Waarschuw me voor de laatste rit')}</div>
-            <div className="seg">
+            <Seg>
               {[0, 10, 15, 30].map((m) => (
                 <button key={m} className={(settings.lastRideWarn ?? DEFAULT_LAST_RIDE_WARN) === m ? 'on' : ''} onClick={() => set({ lastRideWarn: m })}>
                   {m ? `${m} min` : t('Off', 'Uit')}
                 </button>
               ))}
-            </div>
+            </Seg>
           </Group>
 
           <Group id="try" title={t('Try out', 'Uitproberen')}>
