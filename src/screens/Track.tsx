@@ -12,7 +12,6 @@ import { useWeather, weatherIcon, weatherWarnings } from '../lib/weather';
 import { WeatherSheet, warningText } from '../components/WeatherSheet';
 import { hutName } from '../lib/fun';
 import { pickPhoto } from '../lib/photos';
-import { jumpHeight } from '../lib/airtime';
 import { nearPark } from '../lib/park';
 import { liftQueues, NO_QUEUE } from '../lib/queue';
 import { DEFAULT_LIFT_ALERTS, lastRideAt, lastRideOf, reportLift, stateLabel, todayStatus } from '../lib/liftAlerts';
@@ -80,17 +79,26 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
       {wxOpen && wx && <WeatherSheet w={wx} onClose={() => setWxOpen(false)} />}
 
       {gpsError && (
-        <div className="error">
-          {gpsError}{' '}
-          <button
-            style={{ color: 'var(--accent)', fontWeight: 600 }}
-            onClick={async () => {
-              await stopTracking();
-              await startTracking({ demo: true });
-            }}
-          >
-            {t('Try a demo ride instead', 'Probeer een demorit')}
-          </button>
+        <div className="notice">
+          <Icon name="locate" size={18} />
+          <div className="grow">
+            <b>{gpsError === 'denied' ? t('Mami can’t see your location', 'Mami ziet je locatie niet') : t('No GPS signal yet', 'Nog geen GPS-signaal')}</b>
+            <div className="sub">
+              {gpsError === 'denied'
+                ? t('Allow location for Mami in your phone settings (“always” keeps measuring in your pocket).', 'Sta locatie toe voor Mami in je telefooninstellingen (“altijd” blijft meten in je zak).')
+                : t('Step outside or wait a moment; it usually finds you within a minute.', 'Ga even naar buiten of wacht even; meestal vindt hij je binnen een minuut.')}
+            </div>
+            <button
+              className="btn sm ghost"
+              style={{ paddingLeft: 0, marginTop: 4 }}
+              onClick={async () => {
+                await stopTracking();
+                await startTracking({ demo: true });
+              }}
+            >
+              {t('Try a demo ride meanwhile', 'Probeer intussen een demorit')}
+            </button>
+          </div>
         </div>
       )}
 
@@ -155,7 +163,6 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
       {!onLift && <LiftsCard />}
       {!onLift && <NextUp onOpen={openCrew} />}
       <Collected />
-      <AirCard />
       <ChallengeCard />
 
       {!tracking && !!day?.runs.length && (
@@ -179,9 +186,10 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
 
       {tracking ? (
         <div style={{ marginTop: 22 }}>
-          <button className="btn quiet block xl" onClick={() => stopTracking(demo ? t('Demo ride ended.', 'Demorit gestopt.') : standby ? t('Auto-tracking is paused for today.', 'Automatisch meten staat vandaag uit.') : t('Your day is saved.', 'Je dag is opgeslagen.'), { manual: !demo })}>
+          <button className={`btn quiet block ${standby ? '' : 'xl'}`} onClick={() => stopTracking(demo ? t('Demo ride ended.', 'Demorit gestopt.') : standby ? t('Auto-tracking is paused for today.', 'Automatisch meten staat vandaag uit.') : t('Your day is saved.', 'Je dag is opgeslagen.'), { manual: !demo })}>
             {demo ? t('End demo ride', 'Stop demorit') : standby ? t('Not skiing today', 'Vandaag niet skiën') : t('End ski day', 'Skidag afsluiten')}
           </button>
+          {standby && !demo && <div className="center muted small" style={{ marginTop: 8 }}>{t('Mami is waiting for your first lift to start measuring. Not skiing? Tap above and it stops waiting for today.', 'Mami wacht op je eerste lift om te gaan meten. Ski je vandaag niet? Tik hierboven, dan stopt het wachten voor vandaag.')}</div>}
           {!demo && !standby && autoStop && <div className="center muted small" style={{ marginTop: 8 }}>{t(`Or it stops by itself at ${autoStop}`, `Of hij stopt vanzelf om ${autoStop}`)}</div>}
         </div>
       ) : (
@@ -368,10 +376,25 @@ function LiftsCard() {
             <Icon name="lift" /> {liftById.get(pick)?.name}
           </h3>
           <div className="sub" style={{ marginBottom: 12 }}>{t('What do you see? The crew gets a ping.', 'Wat zie je? De crew krijgt een melding.')}</div>
-          <div className="grid3">
-            {(['open', 'stopped', 'closed'] as const).map((s) => (
-              <button key={s} className={`btn ${s === 'open' ? '' : 'danger'}`} onClick={() => (void reportLift(pick, s), setPick(null))}>
-                {stateLabel(s)}
+          <div className="report-pick">
+            {(
+              [
+                ['open', 'check', t('Running', 'Draait')],
+                ['stopped', 'bars', t('Stopped', 'Staat stil')],
+                ['closed', 'close', t('Closed', 'Dicht')]
+              ] as const
+            ).map(([s, icon, label]) => (
+              <button
+                key={s}
+                className={`report-btn ${s}`}
+                onClick={() => {
+                  navigator.vibrate?.(15);
+                  void reportLift(pick, s);
+                  setPick(null);
+                }}
+              >
+                <Icon name={icon} size={20} />
+                {label}
               </button>
             ))}
           </div>
@@ -411,8 +434,10 @@ function ParkCard() {
     );
   if (!count) return null;
   return (
-    <button className="card row" style={{ marginTop: 12, width: '100%', textAlign: 'left' }} onClick={open}>
-      <Icon name="park" size={20} style={{ color: 'var(--accent)' }} />
+    <button className="card row" style={{ marginTop: 12, width: '100%', textAlign: 'left', padding: '12px 16px', borderBottom: 0 }} onClick={open}>
+      <span className="ico-tile">
+        <Icon name="park" size={18} />
+      </span>
       <span className="grow">
         <b>{'Speeltuin'}</b> <span className="muted small">· {count} {t('jumps today', 'sprongen vandaag')}</span>
       </span>
@@ -471,33 +496,6 @@ function ChallengeCard() {
       <div className="bar" style={{ marginTop: 10 }}>
         <i style={{ width: `${p * 100}%`, background: p >= 1 ? 'var(--gold)' : undefined }} />
       </div>
-    </div>
-  );
-}
-
-/** Jumps today, when airtime is switched on. */
-function AirCard() {
-  const on = useStore((s) => s.settings.airtime && speedOn(s));
-  const jumps = useStore((s) => s.air[s.todayKey]) ?? [];
-  if (!on) return null;
-  const best = Math.max(0, ...jumps.map((j) => j.ms));
-  return (
-    <div className="card flex" style={{ marginTop: 10, padding: '12px 14px', gap: 12 }}>
-      <div className="ico-tile">
-        <Icon name="sparkle" size={18} />
-      </div>
-      <div style={{ flex: 1 }}>
-        <div className="muted small">{t('Airtime today', 'Airtime vandaag')}</div>
-        <div style={{ fontWeight: 700 }}>
-          {jumps.length ? t(`${jumps.length} jumps`, `${jumps.length} sprongen`) : t('No jumps yet', 'Nog geen sprongen')}
-        </div>
-      </div>
-      {best > 0 && (
-        <div style={{ textAlign: 'right' }}>
-          <div className="num" style={{ fontSize: 20 }}>{(best / 1000).toFixed(2)} s</div>
-          <div className="muted small">≈ {Math.round(jumpHeight(best) * 100)} cm</div>
-        </div>
-      )}
     </div>
   );
 }

@@ -3,6 +3,8 @@ import { Rolling, Seg } from '../components/motion';
 import { AnimatePresence, m } from 'motion/react';
 import { locale, t } from '../lib/i18n';
 import { Avatar, Page } from '../components/ui';
+import { JumpTest } from '../components/JumpTest';
+import { Icon } from '../components/icons';
 import { flight, KICKERS, spin, startParkTracker } from '../lib/park';
 import { keepGpsActive } from '../lib/services';
 import { dateKey, toast, useStore } from '../lib/store';
@@ -29,6 +31,7 @@ export function Park({ onBack }: { onBack: () => void }) {
   const [on, setOn] = useState(false);
   const [inAir, setInAir] = useState(false);
   const [pocket, setPocket] = useState(false);
+  const [test, setTest] = useState(false);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const stop = useRef<(() => void) | null>(null);
   const kickerRef = useRef(kicker);
@@ -227,13 +230,17 @@ export function Park({ onBack }: { onBack: () => void }) {
           </AnimatePresence>
         </div>
 
-        <div className="muted small" style={{ margin: '14px 2px 24px' }}>
+        <div className="muted small" style={{ margin: '14px 2px 12px' }}>
           {t(
             'Measured: time in the air (motion sensor) and spins (gyroscope). Height and distance are worked out from the airtime and the kicker size you pick; GPS is too coarse to see a landing.',
             'Gemeten: tijd in de lucht (bewegingssensor) en draaien (gyroscoop). Hoogte en afstand zijn berekend uit de tijd in de lucht en de schansmaat die je kiest; GPS is te grof om een landing te zien.'
           )}
         </div>
+        <button className="btn ghost block" style={{ marginBottom: 24 }} onClick={() => setTest(true)}>
+          <Icon name="bolt" size={16} /> {t('Test the jump meter first', 'Test eerst de springmeter')}
+        </button>
       </div>
+      {test && <JumpTest onClose={() => setTest(false)} />}
 
       {pocket && (
         <div className="pocket" onDoubleClick={() => setPocket(false)}>

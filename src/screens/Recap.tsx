@@ -27,8 +27,7 @@ export const AWARDS: Award[] = [
   { icon: 'repeat', title: ['Lap machine', 'Rondjesmachine'], pick: (d) => d.runs, fmt: (v) => `${v} ${t('runs', 'afdalingen')}` },
   { icon: 'sunrise', title: ['First up', 'Eerste in de lift'], pick: (t) => t.firstLift, lowest: true, fmt: (v) => fmtTime(v) },
   { icon: 'sunset', title: ['Last down', 'Laatste beneden'], pick: (t) => t.lastRun, fmt: (v) => fmtTime(v) },
-  { icon: 'kids', title: ['Pannenkoeken champion', 'Pannenkoekenkampioen'], pick: (d) => d.liftCounts?.['bidner'] || undefined, fmt: (v) => `${v} ${t('rides', 'ritten')}` },
-  { icon: 'sparkle', title: ['Longest airtime', 'Langste airtime'], pick: (d) => d.air?.best || undefined, speed: true, fmt: (v) => `${(v / 1000).toFixed(2)} s` }
+  { icon: 'kids', title: ['Pannenkoeken champion', 'Pannenkoekenkampioen'], pick: (d) => d.liftCounts?.['bidner'] || undefined, fmt: (v) => `${v} ${t('rides', 'ritten')}` }
 ];
 
 /** End-of-day summary: your day, the daily challenge and the crew awards. */

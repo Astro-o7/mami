@@ -30,11 +30,10 @@ const METRICS: MetricDef[] = [
   { id: 'runs', title: ['Most runs', 'Meeste afdalingen'], icon: 'repeat', all: (s) => s.runs, today: (t) => t.runs, fmt: (v) => [String(v), ''] },
   { id: 'lifts', title: ['Most lift rides', 'Meeste liftritten'], icon: 'lift', all: (s) => Object.values(s.liftCounts).reduce((a, b) => a + b, 0), today: (t) => t.lifts ?? 0, fmt: (v) => [String(v), ''] },
   { id: 'avg', title: ['Best average speed', 'Hoogste gemiddelde'], icon: 'gauge', all: (s) => (s.skiTime ? s.skiDistance / (s.skiTime / 1000) : 0), today: (t) => t.avgSpeed ?? 0, fmt: (v) => [`${Math.round(v * 3.6)}`, kmh()] },
-  { id: 'air', title: ['Longest airtime', 'Langste airtime'], icon: 'sparkle', all: (s) => s.air?.best ?? 0, today: (t) => t.air?.best ?? 0, fmt: (v) => [(v / 1000).toFixed(2), 's'] },
   { id: 'day', title: ['Biggest day', 'Grootste dag'], icon: 'calendar', all: (s) => s.bestDay ?? 0, fmt: (v) => [fmtKm(v), 'km'] }
 ];
 
-const SPEED_METRICS = new Set(['speed', 'avg', 'air']); // off for parents, like jumps
+const SPEED_METRICS = new Set(['speed', 'avg']);
 
 type Tab = 'together' | 'ranks';
 const TAB_ORDER: Tab[] = ['together', 'ranks'];
@@ -237,7 +236,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
 
             <Section title={t('Lift buddies', 'Liftmaatjes')} action={scopeToggle}>
               <div className="card tight">
-                {myBuddies.length === 0 && <div className="empty small">{t('Ride a chair with someone and they show up here.', 'Neem een stoeltje samen met iemand en die verschijnt hier.')}</div>}
+                {myBuddies.length === 0 && <div className="empty small">{t('Nobody shared a chair with you yet. Ride with someone and they show up here.', 'Nog niemand zat met jou in een stoeltje. Neem er een samen en die verschijnt hier.')}</div>}
                 {myBuddies.map(([k, n], i) => {
                   const other = k.split('|').find((u) => u !== me.uid)!;
                   const st = stats.find((s) => s.uid === other);
@@ -257,7 +256,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                   <div className="list-item muted small">
                     <Icon name="heart" size={16} style={{ color: 'var(--bad)' }} />
                     <div style={{ flex: 1 }}>
-                      {t('Most inseparable', 'Onafscheidelijk')}: <b style={{ color: 'var(--text)' }}>{buddies[0][0].split('|').map(name).join(' & ')}</b>
+                      {t('Crew’s closest duo', 'Hechtste duo van de crew')}: <b style={{ color: 'var(--text)' }}>{buddies[0][0].split('|').map(name).join(' & ')}</b>
                     </div>
                     <span>
                       {buddies[0][1]} {buddies[0][1] === 1 ? t('ride', 'rit') : t('rides', 'ritten')}

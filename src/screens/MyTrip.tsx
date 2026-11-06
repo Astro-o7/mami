@@ -3,7 +3,7 @@ import { t, kmh, locale } from '../lib/i18n';
 import { MapView } from '../components/MapView';
 import { Icon } from '../components/icons';
 import { EmptyState, PisteName, Section, Stat } from '../components/ui';
-import { difficultyColor, liftById, resort } from '../data/resort';
+import { difficultyColor, liftById, resort, difficultyName } from '../data/resort';
 import { fmtKm, fmtRace } from '../lib/geo';
 import { lifetime } from '../lib/services';
 import { speedOn, useStore } from '../lib/store';
@@ -49,8 +49,12 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
               <div className="row">
                 <div className="grow">
                   <div className="sub">{t('Favourite piste', 'Favoriete piste')}</div>
-                  <div className="title">
+                  <div className="title flex" style={{ gap: 10 }}>
                     <PisteName id={favPiste[0]} />
+                    {(() => {
+                      const p = resort.pistes.find((x) => x.id === favPiste[0]);
+                      return p ? <span>{p.nick ?? difficultyName[p.difficulty]}</span> : null;
+                    })()}
                   </div>
                 </div>
                 <span className="value-cell">
@@ -83,8 +87,9 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
               .map((p) => (
                 <div key={p.id} className="list-item">
                   <PisteName id={p.id} />
-                  <div style={{ flex: 1 }} className="muted small">
-                    {new Date(stats.bestTimeByPiste![p.id].t).toLocaleDateString(locale(), { weekday: 'short' })}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 600 }}>{p.nick ?? difficultyName[p.difficulty]}</div>
+                    <div className="muted small">{new Date(stats.bestTimeByPiste![p.id].t).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })}</div>
                   </div>
                   <span className="value-cell">{fmtRace(stats.bestTimeByPiste![p.id].ms)}</span>
                 </div>

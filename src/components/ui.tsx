@@ -3,7 +3,7 @@ import { AnimatePresence, m, useDragControls } from 'motion/react';
 import { Rolling, Words } from './motion';
 import { locale, t, kmh } from '../lib/i18n';
 import { difficultyColor, pisteById, liftById, pisteTitle } from '../data/resort';
-import { speedOn, useStore } from '../lib/store';
+import { dismissToast, speedOn, useStore } from '../lib/store';
 import { photoOf } from '../lib/avatar';
 import { Icon, IconBack, type IconName } from './icons';
 
@@ -175,6 +175,12 @@ export function Toasts() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -16, scale: 0.96, transition: { duration: 0.18 } }}
           transition={{ type: 'spring', bounce: 0.3, visualDuration: 0.35 }}
+          // tap or flick it up to make it go away
+          drag="y"
+          dragConstraints={{ top: 0, bottom: 0 }}
+          dragElastic={{ top: 0.6, bottom: 0.05 }}
+          onDragEnd={(_, i) => (i.offset.y < -24 || i.velocity.y < -300) && dismissToast(t.id)}
+          onTap={() => dismissToast(t.id)}
         >
           <div className={`ico ${t.tone ?? ''}`}>
             <Icon name={t.icon} size={18} />

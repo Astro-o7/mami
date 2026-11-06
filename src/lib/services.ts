@@ -6,7 +6,6 @@ import { AT_SPOT_M, etaMinutes } from './meetup';
 import { checkLastRides, onLiftStatus, reportMyQueue, watchMyLift } from './liftAlerts';
 import { liftById, resort } from '../data/resort';
 import type { Meetup, MemberStats, Rsvp, SharedTrack, Vote } from './backend/types';
-import { startAirtime } from './airtime';
 import { achievementsFor, progressFor } from './achievements';
 import { challengeFor } from './challenges';
 import { bumpFlag, dateKey, ownSpeedOn, store, toast } from './store';
@@ -143,33 +142,8 @@ export async function startTracking(opts: { demo?: boolean; standby?: boolean } 
   store.set({ tracking: true, demo: !!opts.demo, standby: !!opts.standby && !opts.demo, trackingSince: Date.now(), gpsError: undefined });
   source = opts.demo ? demoSource(onPoint) : await startFixSource(onPoint, (msg) => store.set({ gpsError: msg }));
   if (s.settings.keepAwake) void requestWakeLock();
-  syncAirtime();
 }
 
-// ---------- airtime ----------
-
-let stopAir: (() => void) | null = null;
-
-/** Listens to the motion sensors while recording, if airtime is switched on. */
-export function syncAirtime() {
-  const s = store.get();
-  const want = s.tracking && !s.demo && s.settings.airtime && ownSpeedOn(s);
-  if (want && !stopAir) stopAir = startAirtime(onJump);
-  if (!want && stopAir) {
-    stopAir();
-    stopAir = null;
-  }
-}
-
-function onJump(ms: number) {
-  const s = store.get();
-  // only while actually skiing: a phone dropped in the hut doesn't count
-  if (!s.settings.airtime || s.standby || s.activity !== 'ski' || !s.live || s.live.v < 3) return;
-  const day = s.air[s.todayKey] ?? [];
-  const best = Math.max(0, ...day.map((j) => j.ms));
-  store.set({ air: { ...s.air, [s.todayKey]: [...day, { t: Date.now(), ms, lat: s.live.lat, lng: s.live.lng }] } });
-  if (ms > best) toast('bolt', t(`Airtime ${(ms / 1000).toFixed(2)} s`, `Airtime ${(ms / 1000).toFixed(2).replace('.', ',')} s`), t('New best jump today!', 'Nieuwe beste sprong vandaag!'), 4000, 'gold');
-}
 
 export async function stopTracking(reason?: string, opts: { manual?: boolean } = {}) {
   if (opts.manual) ls.set(STOPPED_KEY, dateKey());
@@ -181,7 +155,6 @@ export async function stopTracking(reason?: string, opts: { manual?: boolean } =
   wakeLock = null;
   const wasDemo = store.get().demo;
   store.set({ tracking: false, demo: false, standby: false, trackingSince: undefined, live: undefined, activity: 'idle' });
-  syncAirtime();
   await finalizeToday();
   if (!wasDemo) void shareTrack(store.get().todayKey);
   const today = store.get().days[store.get().todayKey];
@@ -472,8 +445,6 @@ function demoSource(onFix: (f: RawFix) => void): FixSource {
     // skip the lift queue so there's always something to watch
     for (let i = 0; st.activity === 'idle' && i < 400; i++) st = g.next().value as SimState;
     onFix(noisyFix(st, Date.now(), r));
-    // the demo skier catches some air now and then, so the airtime card can be seen working
-    if (st.activity === 'ski' && st.speed > 8 && r() < 0.006) onJump(Math.round(280 + r() * 520));
   }, 1000);
   return { stop: () => clearInterval(id), setMode() {} };
 }
@@ -614,6 +585,7 @@ function onMeetups(meetups: Meetup[]) {
 
 export async function createMeetup(m: Parameters<NonNullable<ReturnType<typeof store.get>['backend']>['createMeetup']>[0]) {
   await store.get().backend!.createMeetup(m);
+  navigator.vibrate?.(30);
   if (m.kind === 'meetup') bumpFlag('hosted');
   await checkAchievements();
 }
@@ -622,6 +594,7 @@ export async function rsvp(id: string, r: Rsvp) {
   const s = store.get();
   const prev = s.meetups.find((m) => m.id === id)?.rsvp[s.me?.uid ?? ''];
   await s.backend!.rsvp(id, r);
+  navigator.vibrate?.(15);
   if (r === 'yes' && prev !== 'yes') bumpFlag('rsvp');
   await checkAchievements();
 }
@@ -678,6 +651,7 @@ function checkSchedule() {
 
 export async function castVote(date: string, picks: Vote['picks']) {
   await store.get().backend!.vote(date, picks);
+  navigator.vibrate?.(15);
 }
 
 /** Shares a downsampled day track (one point per 10 s) for the crew replay. */

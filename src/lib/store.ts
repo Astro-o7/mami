@@ -169,6 +169,10 @@ export function toast(icon: IconName, title: string, body?: string, ms = 4500, t
   setTimeout(() => store.set((s) => ({ toasts: s.toasts.filter((x) => x.id !== t.id) })), ms);
 }
 
+export function dismissToast(id: number) {
+  store.set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) }));
+}
+
 export function bumpFlag(name: string) {
   store.set((s) => ({ flags: { ...s.flags, [name]: (s.flags[name] ?? 0) + 1 } }));
 }

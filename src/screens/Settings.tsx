@@ -4,17 +4,16 @@ import { t } from '../lib/i18n';
 import { Avatar, Page, Switch } from '../components/ui';
 import { Icon, type IconName } from '../components/icons';
 import { EditProfile } from '../components/EditProfile';
-import { JumpTest } from '../components/JumpTest';
 import { LogoMark, MOTTO, Wordmark } from '../brand/Logo';
 import { resort } from '../data/resort';
-import { requestMotion } from '../lib/airtime';
 import { DEFAULT_LAST_RIDE, DEFAULT_LAST_RIDE_WARN, DEFAULT_LIFT_ALERTS } from '../lib/liftAlerts';
 import { downloadStyle, offlineSince, tileList, TILE_STYLES } from '../lib/offline';
 import { MAP_STYLES } from '../components/MapView';
-import { clearSimulated, publishStats, simulateDay, stopTracking, syncAirtime } from '../lib/services';
+import { resetTour } from '../components/Tour';
+import { clearSimulated, publishStats, simulateDay, stopTracking } from '../lib/services';
 import { dateKey, isAdmin, SPEED_AGE, speedOn, store, toast, useStore, type MapStyle, type Settings as SettingsT } from '../lib/store';
 
-type GroupId = 'look' | 'profile' | 'day' | 'offline' | 'speed' | 'privacy' | 'alerts' | 'lifts' | 'lastride' | 'try' | 'admin' | 'about';
+type GroupId = 'look' | 'profile' | 'day' | 'offline' | 'speed' | 'privacy' | 'alerts' | 'try' | 'admin' | 'about';
 const GROUPS: { id: GroupId; icon: IconName; label: [string, string] }[] = [
   { id: 'look', icon: 'sun', label: ['Display', 'Weergave'] },
   { id: 'profile', icon: 'user', label: ['Profile', 'Profiel'] },
@@ -23,10 +22,8 @@ const GROUPS: { id: GroupId; icon: IconName; label: [string, string] }[] = [
   { id: 'speed', icon: 'gauge', label: ['Speed', 'Snelheid'] },
   { id: 'privacy', icon: 'locate', label: ['Privacy', 'Privacy'] },
   { id: 'alerts', icon: 'bell', label: ['Alerts', 'Meldingen'] },
-  { id: 'lifts', icon: 'lift', label: ['Lifts', 'Liften'] },
-  { id: 'lastride', icon: 'clock', label: ['Last ride', 'Laatste rit'] },
   { id: 'try', icon: 'play', label: ['Try out', 'Uitproberen'] },
-  { id: 'admin', icon: 'user', label: ['Admin', 'Beheer'] },
+  { id: 'admin', icon: 'settings', label: ['Admin', 'Beheer'] },
   { id: 'about', icon: 'heart', label: ['About', 'Over'] }
 ];
 
@@ -45,7 +42,6 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
   const set = (p: Partial<SettingsT>) => store.set({ settings: { ...settings, ...p } });
   const [active, setActive] = useState<GroupId>('look');
   const [edit, setEdit] = useState(false);
-  const [jumpTest, setJumpTest] = useState(false);
   const [busy, setBusy] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const jumping = useRef(false);
@@ -172,7 +168,7 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
           </Group>
 
           <Group id="speed" title={t('Speed', 'Snelheid')}>
-            <Row title={t('Show speed', 'Snelheid tonen')} sub={t(`km/h, top speeds, race times, rankings and jumps (airtime, Speeltuin). Off by default over ${SPEED_AGE}`, `km/u, topsnelheden, racetijden, ranglijsten en sprongen (airtime, Speeltuin). Standaard uit boven de ${SPEED_AGE}`)}>
+            <Row title={t('Show speed', 'Snelheid tonen')} sub={t(`km/h, top speeds, race times, rankings and the Speeltuin jumps. Off by default over ${SPEED_AGE}`, `km/u, topsnelheden, racetijden, ranglijsten en de sprongen in de Speeltuin. Standaard uit boven de ${SPEED_AGE}`)}>
               <Switch
                 checked={fast}
                 onChange={(v) => {
@@ -181,23 +177,6 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
                 }}
               />
             </Row>
-            {fast && (
-              <>
-                <Row title={t('Airtime', 'Airtime')} sub={t('Jumps from the motion sensor, just for fun', 'Sprongen via de bewegingssensor, voor de lol')}>
-                  <Switch
-                    checked={settings.airtime}
-                    onChange={async (v) => {
-                      if (v && !(await requestMotion())) return toast('alert', t('Motion sensor blocked', 'Bewegingssensor geblokkeerd'), t('Allow motion access in your phone settings.', 'Sta bewegingstoegang toe in je telefooninstellingen.'));
-                      set({ airtime: v });
-                      syncAirtime();
-                    }}
-                  />
-                </Row>
-                <button className="btn sm ghost block" onClick={() => setJumpTest(true)}>
-                  {t('Test the jump meter', 'Test de sprongmeter')}
-                </button>
-              </>
-            )}
           </Group>
 
           <Group id="privacy" title={t('Privacy', 'Privacy')}>
@@ -222,9 +201,7 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
                 }}
               />
             </Row>
-          </Group>
-
-          <Group id="lifts" title={t('Lift alerts', 'Liftmeldingen')}>
+            <div className="sub" style={{ margin: '18px 0 2px', fontWeight: 700, color: 'var(--text)' }}>{t('Lifts', 'Liften')}</div>
             <div className="sub" style={{ marginBottom: 6 }}>
               {t(
                 'A ping when a lift closes or stops, or the queue gets long (or short again). The time per lift: its last ride. There is no live feed from the lift company: the crew reports it, and phones notice a stopped chair or a long wait by themselves.',
@@ -234,19 +211,26 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
             {resort.lifts.map((l) => {
               const on = (settings.liftAlerts ?? DEFAULT_LIFT_ALERTS).includes(l.id);
               return (
-                <Row key={l.id} title={l.name} sub={l.official}>
-                  <select
-                    className="input last-ride"
-                    value={settings.lastRides?.[l.id] ?? DEFAULT_LAST_RIDE}
-                    onChange={(e) => set({ lastRides: { ...settings.lastRides, [l.id]: e.target.value } })}
-                    aria-label={`${t('Last ride', 'Laatste rit')} ${l.name}`}
-                  >
-                    {LAST_RIDE_CHOICES.map((x) => (
-                      <option key={x} value={x}>
-                        {x}
-                      </option>
-                    ))}
-                  </select>
+                <div key={l.id} className="row lift-row">
+                  <div className="grow">
+                    <div className="title">{l.name}</div>
+                    <div className="sub">{l.official}</div>
+                    <label className="lift-last">
+                      {t('Last ride', 'Laatste rit')}
+                      <select
+                        className="input last-ride"
+                        value={settings.lastRides?.[l.id] ?? DEFAULT_LAST_RIDE}
+                        onChange={(e) => set({ lastRides: { ...settings.lastRides, [l.id]: e.target.value } })}
+                        aria-label={`${t('Last ride', 'Laatste rit')} ${l.name}`}
+                      >
+                        {LAST_RIDE_CHOICES.map((x) => (
+                          <option key={x} value={x}>
+                            {x}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
                   <Switch
                     checked={on}
                     onChange={(v) => {
@@ -254,12 +238,10 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
                       set({ liftAlerts: v ? [...cur, l.id] : cur.filter((x) => x !== l.id) });
                     }}
                   />
-                </Row>
+                </div>
               );
             })}
-          </Group>
-
-          <Group id="lastride" title={t('Last ride', 'Laatste rit')}>
+            <div className="sub" style={{ margin: '18px 0 2px', fontWeight: 700, color: 'var(--text)' }}>{t('Last ride', 'Laatste rit')}</div>
             <div className="sub" style={{ marginBottom: 10 }}>
               {t(
                 `The area runs until 16:00; set a lift's own time above once you've seen it on the board at the station. You get a ping for the lifts you've switched on.`,
@@ -275,6 +257,8 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
               ))}
             </Seg>
           </Group>
+
+
 
           <Group id="try" title={t('Try out', 'Uitproberen')}>
             <div className="sub" style={{ marginBottom: 10 }}>
@@ -323,6 +307,9 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
               <br />
               {backend.mode === 'demo' ? t('Demo mode: data stays on this device', 'Demomodus: data blijft op dit toestel') : t('Connected to the group', 'Verbonden met de groep')}
             </div>
+            <button className="btn sm ghost block" style={{ marginTop: 10 }} onClick={() => (resetTour(), location.reload())}>
+              {t('Show the welcome tour again', 'Rondleiding opnieuw bekijken')}
+            </button>
             <button
               className="btn quiet block"
               style={{ marginTop: 14, color: 'var(--bad)' }}
@@ -337,7 +324,6 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
         </div>
       </div>
       {edit && <EditProfile onClose={() => setEdit(false)} />}
-      {jumpTest && <JumpTest onClose={() => setJumpTest(false)} />}
     </Page>
   );
 }

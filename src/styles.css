@@ -486,7 +486,7 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 
 /* ---------- fun park ---------- */
 .park { padding: 4px 16px 0; }
-.park-stage { position: relative; height: 42vh; min-height: 260px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--card-line); box-shadow: var(--shadow); }
+.park-stage { position: relative; height: 34vh; min-height: 240px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--card-line); box-shadow: var(--shadow); }
 .park-scene { position: absolute; inset: 0; touch-action: none; }
 .park-empty { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; pointer-events: none; }
 .park-tracker { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; padding: 14px; }
@@ -526,7 +526,7 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 
 .evening-hero { text-align: center; padding: 22px 16px; }
 .evening-total { font-size: 52px; font-weight: 600; line-height: 1.05; margin: 8px 0 4px; letter-spacing: -0.03em; }
-.evening-total span { font-size: 17px; color: var(--muted); font-family: var(--font-ui); font-weight: 600; letter-spacing: 0; }
+.evening-total > span:not(.count-up) { font-size: 17px; color: var(--muted); font-family: var(--font-ui); font-weight: 600; letter-spacing: 0; }
 .evening-faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 14px; }
 .evening-faces .avatar { width: 28px; height: 28px; font-size: 11px; }
 
@@ -598,7 +598,7 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 }
 :is(.btn, .icon-btn, .chip, .crew-chip, .quick-meetup, .theme-pick button):active { transform: scale(0.96); }
 :is(button.card, button.stat):active { transform: scale(0.985); }
-:is(.list-item, .queue-row):is(button) { transition: background-color var(--dur-2); border-radius: 10px; }
+:is(.list-item, .queue-row):is(button) { transition: background-color var(--dur-2); }
 :is(.list-item, .queue-row):is(button):active { background-color: var(--surface-2); }
 @media (hover: hover) {
   button.card:hover { transform: translateY(-1px); box-shadow: 0 10px 28px rgba(2, 8, 23, 0.18); }
@@ -709,3 +709,31 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .avatar-edit .avatar.lg { width: 96px; height: 96px; font-size: 30px; }
 .avatar-edit .cam { position: absolute; right: -2px; bottom: -2px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); border: 3px solid var(--surface); }
 .member-dot.photo { background-size: cover !important; background-position: center !important; }
+
+.lift-row { align-items: flex-start; }
+.lift-last { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.lift-last .last-ride { width: 84px; height: 32px; margin: 0; }
+
+/* a calm notice instead of red error text */
+.notice { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; padding: 12px 14px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--warn) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); }
+.notice > svg { color: var(--warn); flex: none; margin-top: 2px; }
+.notice .grow { flex: 1; min-width: 0; }
+/* rows that are buttons: press feedback without bending their divider lines */
+:is(.list-item, .queue-row):is(button) { border-radius: 0; }
+
+/* reporting a lift: three clear choices, coloured by what they mean */
+.report-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.report-btn { display: grid; justify-items: center; gap: 6px; padding: 14px 6px; border-radius: var(--radius-sm); border: 1px solid var(--line-2); background: var(--surface-2); font-weight: 700; font-size: 14px; }
+.report-btn.open svg { color: var(--good); }
+.report-btn.stopped svg { color: var(--warn); }
+.report-btn.closed svg { color: var(--bad); }
+.report-btn:active { transform: scale(0.96); }
+
+/* welcome tour */
+.tour { text-align: center; padding: 6px 4px 0; }
+.tour .panel { min-height: 196px; }
+.tour-ico { width: 64px; height: 64px; margin: 6px auto 14px; border-radius: 20px; display: grid; place-items: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.tour p { margin: 0 auto; max-width: 320px; line-height: 1.5; }
+.tour-dots { display: flex; justify-content: center; gap: 6px; margin: 14px 0 16px; }
+.tour-dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--line-2); transition: width var(--dur-2) var(--ease-out), background-color var(--dur-2); }
+.tour-dots i.on { width: 22px; background: var(--accent); }

@@ -80,7 +80,7 @@ export async function startFixSource(onFix: OnFix, onError: OnError): Promise<Fi
           speed: p.coords.speed,
           heading: p.coords.heading
         }),
-      (e) => onError(e.code === e.PERMISSION_DENIED ? 'Location permission denied — enable it in your browser settings.' : e.message),
+      (e) => onError(e.code === e.PERMISSION_DENIED ? 'denied' : e.code === e.TIMEOUT ? 'timeout' : 'unavailable'), // the screen words it
       m === 'active' ? { enableHighAccuracy: true, maximumAge: 0, timeout: 30_000 } : { enableHighAccuracy: true, maximumAge: 20_000, timeout: 120_000 }
     );
   let id = watch('active');
