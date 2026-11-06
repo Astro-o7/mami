@@ -77,15 +77,6 @@ export function weatherWarnings(w: Weather): ('wind' | 'fog' | 'cold')[] {
   return out;
 }
 
-const SAMPLE: Weather = (() => {
-  const day = (i: number) => new Date(Date.now() + i * 86_400_000).toISOString().slice(0, 10);
-  return {
-    temp: -6, code: 71, wind: 28, gusts: 47, visibility: 2400, baseTemp: -2, depth: 85, fresh: 14, snowToday: 6, min: -9, max: -3,
-    days: [71, 2, 0, 3, 73].map((code, i) => ({ date: day(i), code, min: -9 + i, max: -3 + i, snow: [6, 0, 0, 1, 12][i], wind: [47, 25, 18, 30, 55][i] })),
-    at: Date.now()
-  };
-})();
-
 const KEY = 'mami.weather';
 // the last answer survives a restart, so the weather shows without reception too
 let cache: Weather | null = (() => {
@@ -99,8 +90,6 @@ let cache: Weather | null = (() => {
 export function useWeather() {
   const [w, setW] = useState<Weather | null>(cache);
   useEffect(() => {
-    // the preview link can't reach the internet: show a sample day so the screens can be tried
-    if (import.meta.env.VITE_EMBED === '1') return setW(SAMPLE);
     if (cache && Date.now() - cache.at < 20 * 60_000) return;
     fetch(URL)
       .then((r) => r.json())
@@ -110,7 +99,7 @@ export function useWeather() {
         ls.set(KEY, JSON.stringify(wx));
         setW(wx);
       })
-      .catch(() => {});
+      .catch(() => {}); // no reception: keep the last real answer, never make one up
   }, []);
   return w;
 }

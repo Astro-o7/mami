@@ -630,7 +630,6 @@ function build(
   let raf = 0; // pending frame; see redraw() below
   let rideTimer = 0;
   // ---- camera & controls ----
-  const centre = toWorld(46.869, 12.789);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
@@ -648,11 +647,49 @@ function build(
   });
   controls.addEventListener('change', () => redraw());
   let introTurn = 0;
-  const homeView = () => ({
-    // far enough to see the whole diorama, block edges and all
-    target: new THREE.Vector3(centre.x, centre.y - 150, centre.z - 200),
-    cam: new THREE.Vector3(centre.x - 2000, centre.y + 3500, centre.z + 6200)
-  });
+  // home: every piste in view, centred, clear of the buttons on top and the crew sheet below,
+  // whatever the shape of the screen. Found by projecting the pistes with a stand-in camera.
+  const homePts: THREE.Vector3[] = [];
+  for (const path of pistePaths) path.forEach(([lat, lng], i) => i % 3 === 0 && inCrop(lat, lng) && homePts.push(toWorld(lat, lng)));
+  const homeView = () => {
+    const dir = new THREE.Vector3(-0.24, 0.78, 0.6).normalize(); // from the south-southwest, high enough to see every piste
+    const cam = camera.clone();
+    const target = homePts.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(homePts.length || 1);
+    const ndc = new THREE.Vector3();
+    const extent = (d: number) => {
+      cam.position.copy(target).addScaledVector(dir, d);
+      cam.lookAt(target);
+      cam.updateMatrixWorld();
+      let x0 = 1, x1 = -1, y0 = 1, y1 = -1;
+      for (const p of homePts) {
+        ndc.copy(p).project(cam);
+        x0 = Math.min(x0, ndc.x); x1 = Math.max(x1, ndc.x); y0 = Math.min(y0, ndc.y); y1 = Math.max(y1, ndc.y);
+      }
+      return { x0, x1, y0, y1 };
+    };
+    // the room left for the mountain, in screen units (-1..1): toggles on top, crew sheet below
+    const X = 0.86, TOP = 0.7, BOTTOM = -0.42;
+    let d = 4000;
+    for (let round = 0; round < 4; round++) {
+      let lo = controls.minDistance, hi = controls.maxDistance;
+      for (let i = 0; i < 18; i++) {
+        const mid = (lo + hi) / 2;
+        const e = extent(mid);
+        if (e.x1 - e.x0 <= 2 * X && e.y1 - e.y0 <= TOP - BOTTOM) hi = mid;
+        else lo = mid;
+      }
+      d = hi;
+      // slide the target so the pistes sit in the middle of that room
+      const e = extent(d);
+      const halfW = d * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect;
+      const halfH = d * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+      const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+      const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+      target.addScaledVector(right, ((e.x0 + e.x1) / 2) * halfW);
+      target.addScaledVector(up, ((e.y0 + e.y1) / 2 - (TOP + BOTTOM) / 2) * halfH);
+    }
+    return { target, cam: target.clone().addScaledVector(dir, d) };
+  };
 
   // camera flights: eased, and arcing up over the mountain when they go far, like a drone would
   let anim: { from: THREE.Vector3; to: THREE.Vector3; cFrom: THREE.Vector3; cTo: THREE.Vector3; t0: number; ms: number; lift: number; ease: (k: number) => number; done?: () => void; soft?: boolean } | null = null;
@@ -836,7 +873,7 @@ function build(
       introTurn = window.setTimeout(() => {
         controls.autoRotate = false;
         redraw();
-      }, 9000);
+      }, 3500); // a short turn, so it stays framed
     }
   });
 
