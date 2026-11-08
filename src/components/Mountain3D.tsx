@@ -115,7 +115,7 @@ export function Mountain3D({
       const name = me ? t('You', 'Jij') : m.name.split(' ')[0];
       const photo = photoOf(store.get(), m.uid);
       const key = `${name}|${me ? '#7cc4ff' : m.color}|${me}|${photo?.length ?? 0}`;
-      const to = w(m.lat, m.lng, 70);
+      const to = w(m.lat, m.lng, 3); // on the snow, not floating above it
       seen.add(m.uid);
       let c = crew.current.get(m.uid);
       if (c && c.key !== key) {
@@ -127,6 +127,7 @@ export function Mountain3D({
       if (!c) {
         const sprite = badgeSprite(name, me ? '#7cc4ff' : m.color, me, photo, () => redraw.current());
         sprite.renderOrder = me ? 31 : 30; // people are drawn over everything else
+        sprite.center.set(0.5, 1 - 30 / 92); // the middle of the circle marks the spot, the name hangs below
         sprite.position.copy(to);
         const base = new THREE.Vector2(sprite.scale.x, sprite.scale.y);
         sprite.scale.set(0.001, 0.001, 1);
@@ -163,8 +164,9 @@ export function Mountain3D({
     for (const m of meetups) {
       if (pins.current.has(m.id)) continue;
       const sprite = pinSprite(m.kind === 'sos' ? '#f87171' : '#7cc4ff');
-      const to = w(m.lat, m.lng, 90);
+      const to = w(m.lat, m.lng, 3);
       const from = to.clone().add(new THREE.Vector3(0, 900, 0));
+      sprite.center.set(0.5, 4 / 76); // the pin's tip is the meeting point
       sprite.position.copy(from);
       sprite.renderOrder = 25;
       g.add(sprite);
@@ -400,7 +402,7 @@ function build(
       const mid = pointAlong(line, pathLength(line) / 2);
       if (!inCrop(mid[0], mid[1])) continue;
       const label = pisteSprite(p.label ?? String(p.number), difficultyColor[p.difficulty], route);
-      label.position.copy(toWorld(mid[0], mid[1], 55));
+      label.position.copy(toWorld(mid[0], mid[1], 3));
       statics.add(label);
       pickables.push({ pos: label.position.clone(), title: pisteTitle(p) });
     }
@@ -409,7 +411,7 @@ function build(
   for (const sh of SHARED_SIGNS) {
     const mid = pointAlong(sh.line, pathLength(sh.line) / 2);
     const label = pisteSprite(sh.label, difficultyColor[sh.difficulty], false);
-    label.position.copy(toWorld(mid[0], mid[1], 55));
+    label.position.copy(toWorld(mid[0], mid[1], 3));
     statics.add(label);
     pickables.push({ pos: label.position.clone(), title: sh.title });
   }
