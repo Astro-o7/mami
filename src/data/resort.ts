@@ -2,7 +2,8 @@ import { t } from '../lib/i18n';
 // Zettersfeld Lienz (Lienzer Bergbahnen, East Tyrol).
 //
 // Lift and piste names follow the official lift list and the Bergfex piste map
-// (6 lifts, ~21 km of pistes, 1,672–2,278 m). The geometry below is a hand-drawn
+// (6 lifts, ~21 km of pistes, 1,672–2,278 m), numbered and split as on the official
+// Lienzer Bergbahnen map (see withOfficialLayout). The geometry below is a hand-drawn
 // approximation good enough for run detection. Run `npm run fetch-osm` on a
 // machine with internet access to replace it with exact OpenStreetMap geometry
 // (written to src/data/resort.osm.json, which is picked up automatically).
@@ -22,6 +23,8 @@ export interface Piste {
   path: LatLngAlt[]; // top → bottom
   /** side arms and alternative lines of the same piste, also top → bottom */
   branches?: LatLngAlt[][];
+  /** groomed width in metres, as drawn on the official piste map (default 40) */
+  width?: number;
 }
 
 /** The main line plus every branch. */
@@ -192,6 +195,82 @@ const EXTRA_BRANCHES: Record<string, LatLngAlt[][]> = {
 const HIDDEN_POIS = new Set(['goiselemandl', 'steinermandl', 'schoberkopfl', 'pepo-s-am-berg', 'faschingalm']);
 
 /**
+ * OpenStreetMap splits and numbers some pistes differently from the official Lienzer Bergbahnen
+ * map. This puts them back the official way, without moving any geometry:
+ *  - 1 runs from the Steinermandl over the shared 1|8 stretch and then west, down to the base;
+ *  - 8 (our Fasching) leaves 1|8 and goes down to Faschingalm, with the arm from the Bidner lift;
+ *  - 3 is black and ends where it meets 2a; the last stretch to the base is 2a;
+ *  - the lower part OSM calls "Osthang 2" is 2a, and the right-hand arm of 4 is 4d.
+ */
+/** Signs for a stretch two pistes share, like 1|8 on the official map. */
+export const SHARED_SIGNS: { label: string; difficulty: Difficulty; line: LatLngAlt[]; title: string }[] = [];
+
+function withOfficialLayout(pistes: Piste[]): Piste[] {
+  const byId = new Map(pistes.map((p) => [p.id, p]));
+  const one = byId.get('familienabfahrt');
+  const eight = byId.get('faschingalm');
+  const three = byId.get('mittelhang');
+  const twoA = byId.get('osthang-red');
+  const four = byId.get('pflugabfahrt');
+  const near = (a: LatLngAlt, b: LatLngAlt) => Math.hypot((a[0] - b[0]) * 111_320, (a[1] - b[1]) * 76_000);
+  const closest = (line: LatLngAlt[], q: LatLngAlt) => line.reduce((best, x, i) => (near(x, q) < near(line[best], q) ? i : best), 0);
+  const out = new Map(pistes.map((p) => [p.id, { ...p }]));
+  const extra: Piste[] = [];
+
+  if (one && eight && eight.branches?.length) {
+    const upper = eight.path; // Z7 top → 1|8 → west to the base
+    const lower = eight.branches[0]; // Bidner lift top → split → Faschingalm
+    const join = closest(upper, one.path[one.path.length - 1]); // where 1 meets 8
+    // the split: the point the two OSM lines share, below the join
+    let best = { i: -1, j: 0, d: Infinity };
+    upper.forEach((a, i) => lower.forEach((b, j) => i > join && near(a, b) < best.d && (best = { i, j, d: near(a, b) })));
+    if (best.d < 15) {
+      SHARED_SIGNS.push({ label: '1|8', difficulty: 'blue', line: upper.slice(join, best.i + 1), title: t('Blue 1 and 8, together', 'Blauw 1 en 8, samen') });
+      out.set('familienabfahrt', { ...out.get('familienabfahrt')!, path: [...one.path, ...upper.slice(join + 1)] });
+      out.set('faschingalm', {
+        ...out.get('faschingalm')!,
+        path: [...upper.slice(0, best.i + 1), ...lower.slice(best.j + 1)],
+        branches: [lower.slice(0, best.j + 1), ...eight.branches.slice(1)]
+      });
+    }
+  }
+  if (three && twoA) {
+    const meet = closest(three.path, twoA.path[twoA.path.length - 1]);
+    if (meet > 0 && meet < three.path.length - 1) {
+      out.set('mittelhang', { ...out.get('mittelhang')!, difficulty: 'black', path: three.path.slice(0, meet + 1) });
+      out.set('osthang-red', { ...out.get('osthang-red')!, path: [...twoA.path, ...three.path.slice(meet + 1)] });
+    }
+  }
+  if (four && (four.branches?.length ?? 0) >= 2) {
+    out.set('pflugabfahrt', { ...out.get('pflugabfahrt')!, branches: four.branches!.filter((_, i) => i !== 1) });
+    extra.push({ id: 'pflugabfahrt-4d', number: 4, label: '4d', name: 'Pflugabfahrt', difficulty: 'red', path: four.branches![1] });
+  }
+  return [...pistes.map((p) => out.get(p.id)!), ...extra];
+}
+
+/** Piste numbers as on the official piste map, where OSM differs. */
+const OFFICIAL_LABELS: Record<string, string> = { 'osthang-red': '2a' };
+/** Widths as drawn on the official map: the long blue runs are the broad ones. */
+const WIDTHS: Record<string, number> = {
+  faschingalm: 70,
+  familienabfahrt: 55,
+  idlboden: 45,
+  'osthang-red': 45,
+  'osthang-umfahrung': 40,
+  osthang: 35,
+  mittelhang: 40,
+  pflugabfahrt: 38,
+  pflugumfahrung: 38,
+  'pflugabfahrt-4d': 30,
+  stieglerschuss: 30,
+  schoberkopflabfahrt: 34,
+  marchenabfahrt: 34,
+  panoramaabfahrt: 34,
+  peheimabfahrt: 40,
+  babypiste: 50
+};
+
+/**
  * The baby piste: the gentle slopes either side of our stay (blue 10 and the arm of blue 1 that
  * runs past Zettersfeld) are one green piste for the group, "Groen 1 · Babypiste".
  */
@@ -212,12 +291,12 @@ function withBabyPiste(pistes: Piste[]): Piste[] {
 function withGroupNames(r: Resort): Resort {
   return {
     ...r,
-    pistes: withBabyPiste(r.pistes)
+    pistes: withBabyPiste(withOfficialLayout(r.pistes))
       .map((p) => {
-        const label = PISTE_LABELS[p.id] ?? p.label ?? String(p.number);
+        const label = OFFICIAL_LABELS[p.id] ?? PISTE_LABELS[p.id] ?? p.label ?? String(p.number);
         const extra = EXTRA_BRANCHES[p.id];
         const nick = PISTE_NAMES[p.id] ?? p.nick;
-        const piste: Piste = { ...p, name: nick ?? p.name, nick, label, number: parseInt(label), ...(extra ? { branches: [...(p.branches ?? []), ...extra] } : {}) };
+        const piste: Piste = { ...p, name: nick ?? p.name, nick, label, number: parseInt(label), width: WIDTHS[p.id] ?? p.width, ...(extra ? { branches: [...(p.branches ?? []), ...extra] } : {}) };
         return piste;
       })
       .sort((a, b) => parseInt(a.label!) - parseInt(b.label!) || a.label!.localeCompare(b.label!)),

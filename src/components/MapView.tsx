@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { t, kmh, locale } from '../lib/i18n';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { difficultyColor, PARK_LINE, pisteLines as linesOf, resort, SIGN_MIN_M, pisteTitle } from '../data/resort';
+import { difficultyColor, PARK_LINE, pisteLines as linesOf, resort, SHARED_SIGNS, SIGN_MIN_M, pisteTitle } from '../data/resort';
 import { pathLength, pointAlong } from '../lib/geo';
 import type { LiveLocation, Meetup, Photo } from '../lib/backend/types';
 import type { TrackPoint } from '../lib/tracker/types';
@@ -114,10 +114,11 @@ export function MapView(props: MapViewProps) {
     for (const p of resort.pistes) {
       const popup = `<b>${pisteTitle(p)}</b>`;
       const route = p.difficulty === 'route';
+      const wide = Math.sqrt((p.width ?? 40) / 40); // the broad runs read broader, without swamping the map
       for (const path of linesOf(p)) {
         const ll = path.map((q) => [q[0], q[1]] as [number, number]);
-        const casing = L.polyline(ll, { pane: 'pistes', color: '#fff', weight: route ? 5 : 7, opacity: route ? 0.3 : 0.45 }).addTo(casings);
-        const line = L.polyline(ll, { pane: 'pistes', color: difficultyColor[p.difficulty], weight: route ? 3 : 4.5, opacity: 0.95, dashArray: route ? '7 6' : undefined }).addTo(pistes);
+        const casing = L.polyline(ll, { pane: 'pistes', color: '#fff', weight: route ? 5 : 2.5 + 4.5 * wide, opacity: route ? 0.3 : 0.45 }).addTo(casings);
+        const line = L.polyline(ll, { pane: 'pistes', color: difficultyColor[p.difficulty], weight: route ? 3 : 4.5 * wide, opacity: 0.95, dashArray: route ? '7 6' : undefined }).addTo(pistes);
         pisteLines.current.push([casing, route ? 0.3 : 0.45, p.id, 'casing'], [line, 0.95, p.id, 'line']);
         line.bindPopup(popup);
       }
@@ -130,6 +131,12 @@ export function MapView(props: MapViewProps) {
       }
     }
     // the fun park, drawn like a ski route but in the park colour
+    for (const sh of SHARED_SIGNS) {
+      const [lat, lng] = pointAlong(sh.line, pathLength(sh.line) / 2);
+      L.marker([lat, lng], { icon: L.divIcon({ className: '', html: `<div class="piste-no wide" style="background:${difficultyColor[sh.difficulty]}"><span>${sh.label}</span></div>`, iconSize: [30, 20] }), pane: 'labels' })
+        .bindPopup(`<b>${sh.title}</b>`)
+        .addTo(labels);
+    }
     L.polyline(PARK_LINE.map((q) => [q[0], q[1]] as [number, number]), { pane: 'pistes', color: '#F5A524', weight: 4, opacity: 0.95, dashArray: '2 7', lineCap: 'round' })
       .bindPopup(`<b>Speeltuin</b>`)
       .addTo(pistes);

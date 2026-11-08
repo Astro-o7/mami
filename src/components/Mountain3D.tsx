@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { difficultyColor, pisteLines, resort, SIGN_MIN_M, pisteTitle, type Lift } from '../data/resort';
+import { difficultyColor, pisteLines, resort, SHARED_SIGNS, SIGN_MIN_M, pisteTitle, type Lift } from '../data/resort';
 import { store } from '../lib/store';
 import { photoOf } from '../lib/avatar';
 import { iconHtml, POI_ICON, type IconName } from './icons';
@@ -386,7 +386,7 @@ function build(
         new THREE.MeshStandardMaterial({ map: tex, emissive: col, emissiveIntensity: 0.22, roughness: 0.85, alphaTest: route ? 0.5 : 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
       );
     }
-    const half = route ? 8 : 21; // groomed pistes are roughly 40 m wide
+    const half = route ? 8 : (p.width ?? 40) / 2 + 1; // as wide as on the official piste map
     for (const line of pisteLines(p)) {
       const geo = slopeGeometry(line, half, 2 + LAYER[p.difficulty] * 0.8);
       if (!geo) continue;
@@ -404,6 +404,14 @@ function build(
       statics.add(label);
       pickables.push({ pos: label.position.clone(), title: pisteTitle(p) });
     }
+  }
+
+  for (const sh of SHARED_SIGNS) {
+    const mid = pointAlong(sh.line, pathLength(sh.line) / 2);
+    const label = pisteSprite(sh.label, difficultyColor[sh.difficulty], false);
+    label.position.copy(toWorld(mid[0], mid[1], 55));
+    statics.add(label);
+    pickables.push({ pos: label.position.clone(), title: sh.title });
   }
 
   /** A strip `half` metres either side of the line, five vertices across so it drapes over the facets. */
@@ -971,16 +979,17 @@ function pisteSprite(label: string, color: string, diamond = false) {
       ctx.lineWidth = 3;
       ctx.stroke();
     } else {
-      // a round sign with a white ring, like the piste map
+      // a round sign with a white ring, like the piste map (a pill for a shared "1|8")
       ctx.beginPath();
-      ctx.arc(32, 22, 18, 0, Math.PI * 2);
+      if (label.length > 2) ctx.roundRect(5, 4, 54, 36, 18);
+      else ctx.arc(32, 22, 18, 0, Math.PI * 2);
       ctx.fill();
       ctx.lineWidth = 3.5;
       ctx.strokeStyle = '#fff';
       ctx.stroke();
     }
     ctx.fillStyle = '#fff';
-    ctx.font = `700 ${label.length > 1 ? 17 : 20}px "Inter Tight", system-ui, sans-serif`;
+    ctx.font = `700 ${label.length > 2 ? 15 : label.length > 1 ? 17 : 20}px "Inter Tight", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, 32, 23);
