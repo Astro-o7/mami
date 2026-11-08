@@ -78,6 +78,8 @@ export function Mountain3D({
   const dynamic = useRef<THREE.Group | null>(null);
   const replayGroup = useRef<{ group: THREE.Group; badges: Map<string, THREE.Sprite> } | null>(null);
   const toWorld = useRef<((lat: number, lng: number, lift?: number) => THREE.Vector3) | null>(null);
+  /** where someone riding a lift sits: on a chair on the way-up cable, or on the snow on a drag lift */
+  const seat = useRef<((lat: number, lng: number) => THREE.Vector3 | null) | null>(null);
   // the scene only redraws when asked (saves the battery a 60 fps loop would eat)
   const redraw = useRef<() => void>(() => {});
   // little animations (badges gliding, pins dropping) the render loop steps until they finish
@@ -92,7 +94,7 @@ export function Mountain3D({
     loadDem().then((dem) => {
       if (disposed) return;
       if (!dem) return setState('missing');
-      cleanup = build(el.current!, dem, dynamic, toWorld, redraw, tweens, store.get().settings.graphics ?? 'balanced', onReady);
+      cleanup = build(el.current!, dem, dynamic, toWorld, seat, redraw, tweens, store.get().settings.graphics ?? 'balanced', onReady);
       setState('ready');
     });
     return () => {
@@ -115,7 +117,8 @@ export function Mountain3D({
       const name = me ? t('You', 'Jij') : m.name.split(' ')[0];
       const photo = photoOf(store.get(), m.uid);
       const key = `${name}|${me ? '#7cc4ff' : m.color}|${me}|${photo?.length ?? 0}`;
-      const to = w(m.lat, m.lng, 3); // on the snow, not floating above it
+      // on a chair at cable height while riding a lift, otherwise on the snow
+      const to = (m.activity === 'lift' && seat.current?.(m.lat, m.lng)) || w(m.lat, m.lng, 3);
       seen.add(m.uid);
       let c = crew.current.get(m.uid);
       if (c && c.key !== key) {
@@ -234,6 +237,7 @@ function build(
   dem: Dem,
   dynamicRef: React.MutableRefObject<THREE.Group | null>,
   toWorldRef: React.MutableRefObject<((lat: number, lng: number, lift?: number) => THREE.Vector3) | null>,
+  seatRef: React.MutableRefObject<((lat: number, lng: number) => THREE.Vector3 | null) | null>,
   redrawRef: React.MutableRefObject<() => void>,
   tweensRef: React.MutableRefObject<Tween[]>,
   gfx: Graphics,
@@ -470,6 +474,7 @@ function build(
   const stationMat = new THREE.MeshStandardMaterial({ color: 0xffe08a, roughness: 0.7 });
   const CABLE_H = 22; // m above the snow (before height exaggeration of the terrain)
   const riders: { mesh: THREE.InstancedMesh; curves: THREE.CatmullRomCurve3[]; lens: number[]; u: number[]; speed: number }[] = [];
+  const seats: { pts: [number, number, number][]; side: THREE.Vector3; h: number; surface: boolean }[] = [];
   for (const l of resort.lifts) {
     const pts = l.path.filter((q) => inCrop(q[0], q[1]));
     if (pts.length < 2) continue;
@@ -489,6 +494,7 @@ function build(
     const up = new THREE.CatmullRomCurve3(centre.map((v) => v.clone().add(side)));
     const down = new THREE.CatmullRomCurve3(centre.map((v) => v.clone().sub(side)).reverse());
     const lines = Q.detail ? [up, down] : [new THREE.CatmullRomCurve3(centre)];
+    seats.push({ pts, side: Q.detail ? side : new THREE.Vector3(), h, surface });
     for (const c of lines) statics.add(new THREE.Mesh(new THREE.TubeGeometry(c, centre.length * 2, Q.detail ? 1.6 : 3, 4, false), cableMat));
     // pylons: a mast with a cross arm carrying both cables
     for (let d = 120; d < len - 60; d += surface ? 90 : 140) {
@@ -527,6 +533,19 @@ function build(
       statics.add(mesh);
     }
   }
+  // a rider sits where the chairs hang: the up cable, about 9 m under it (the hanger), or on
+  // the snow for a T-bar or button lift. The GPS is a few metres off, so snap to the lift line.
+  seatRef.current = (lat, lng) => {
+    let best: { s: (typeof seats)[number]; along: number; dist: number } | null = null;
+    for (const s of seats) {
+      const pr = projectOnPath(lat, lng, s.pts);
+      if (pr.dist < 40 && (!best || pr.dist < best.dist)) best = { s, along: pr.along, dist: pr.dist };
+    }
+    if (!best) return null;
+    const [la, ln] = pointAlong(best.s.pts, best.along);
+    if (best.s.surface) return toWorld(la, ln, 2).add(best.s.side);
+    return toWorld(la, ln, best.s.h).add(best.s.side).add(new THREE.Vector3(0, -8, 0));
+  };
   const pos3 = new THREE.Vector3();
   const tan3 = new THREE.Vector3();
   const m4c = new THREE.Matrix4();
@@ -930,6 +949,7 @@ function build(
     renderer.domElement.remove();
     dynamicRef.current = null;
     toWorldRef.current = null;
+    seatRef.current = null;
   };
 }
 
