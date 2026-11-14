@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PocketCheck } from '../components/PocketCheck';
 import { t, locale, kmh } from '../lib/i18n';
 import { Icon } from '../components/icons';
 import { Modal, PisteName, Stat } from '../components/ui';
@@ -26,6 +27,7 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
   const live = useStore((s) => s.live);
   const activity = useStore((s) => s.activity);
   const gpsError = useStore((s) => s.gpsError);
+  const [pocket, setPocket] = useState(false);
   const todayKey = useStore((s) => s.todayKey);
   const day = useStore((s) => s.days[s.todayKey]);
   const autoStop = useStore((s) => s.settings.autoStop);
@@ -47,6 +49,7 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
 
   return (
     <div className="screen">
+      {pocket && <PocketCheck onClose={() => setPocket(false)} />}
       <div className="topbar" style={{ alignItems: 'flex-start' }}>
         <div style={{ minWidth: 0 }}>
           <div className="muted small" style={{ fontWeight: 500 }}>
@@ -88,6 +91,11 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
                 ? t('Allow location for Mami in your phone settings (“always” keeps measuring in your pocket).', 'Sta locatie toe voor Mami in je telefooninstellingen (“altijd” blijft meten in je zak).')
                 : t('Step outside or wait a moment; it usually finds you within a minute.', 'Ga even naar buiten of wacht even; meestal vindt hij je binnen een minuut.')}
             </div>
+            {gpsError === 'denied' && (
+              <button className="btn sm" style={{ marginTop: 8, marginRight: 8 }} onClick={() => setPocket(true)}>
+                {t('Fix it', 'Los het op')}
+              </button>
+            )}
             <button
               className="btn sm ghost"
               style={{ paddingLeft: 0, marginTop: 4 }}

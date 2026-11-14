@@ -10,6 +10,7 @@ import { DEFAULT_LAST_RIDE, DEFAULT_LAST_RIDE_WARN, DEFAULT_LIFT_ALERTS } from '
 import { downloadStyle, offlineSince, tileList, TILE_STYLES } from '../lib/offline';
 import { MAP_STYLES } from '../components/MapView';
 import { resetTour } from '../components/Tour';
+import { PocketCheck } from '../components/PocketCheck';
 import { clearSimulated, publishStats, simulateDay, stopTracking } from '../lib/services';
 import { dateKey, isAdmin, SPEED_AGE, speedOn, store, toast, useStore, type MapStyle, type Settings as SettingsT } from '../lib/store';
 
@@ -42,6 +43,7 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
   const set = (p: Partial<SettingsT>) => store.set({ settings: { ...settings, ...p } });
   const [active, setActive] = useState<GroupId>('look');
   const [edit, setEdit] = useState(false);
+  const [pocket, setPocket] = useState(false);
   const [busy, setBusy] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const jumping = useRef(false);
@@ -152,6 +154,16 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
           </Group>
 
           <Group id="day" title={t('Ski day', 'Skidag')}>
+            <button className="list-item" style={{ width: '100%', textAlign: 'left' }} onClick={() => setPocket(true)}>
+              <div className="ico-tile">
+                <Icon name="target" size={18} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <b>{t('Ready for your pocket', 'Klaar voor in je zak')}</b>
+                <div className="muted small">{t('Check location and battery settings', 'Controleer locatie en batterij-instellingen')}</div>
+              </div>
+              <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
+            </button>
             <Row title={t('Start on my first lift', 'Start bij mijn eerste lift')} sub={t('Recording starts by itself when you ride your first lift', 'Opnemen start vanzelf zodra je in je eerste lift stapt')}>
               <Switch checked={settings.autoTrack} onChange={(v) => set({ autoTrack: v })} />
             </Row>
@@ -313,6 +325,7 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
               <br />
               {backend.mode === 'demo' ? t('Demo mode: data stays on this device', 'Demomodus: data blijft op dit toestel') : t('Connected to the group', 'Verbonden met de groep')}
             </div>
+            {pocket && <PocketCheck onClose={() => setPocket(false)} />}
             <button className="btn sm ghost block" style={{ marginTop: 10 }} onClick={() => (resetTour(), location.reload())}>
               {t('Show the welcome tour again', 'Rondleiding opnieuw bekijken')}
             </button>

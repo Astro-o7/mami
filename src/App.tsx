@@ -19,6 +19,7 @@ import { Settings } from './screens/Settings';
 import { Park } from './screens/Park';
 import { Evening } from './screens/Evening';
 import { Tour, tourSeen } from './components/Tour';
+import { PocketCheck, pocketSeen } from './components/PocketCheck';
 import { PhotoViewer } from './components/Games';
 
 type Tab = 'ski' | 'map' | 'crew' | 'me';
@@ -43,6 +44,7 @@ export function App() {
   const viewPhoto = useStore((s) => s.viewPhoto);
   const previewParent = useStore((s) => s.previewParent);
   const [tour, setTour] = useState(() => !tourSeen());
+  const [pocket, setPocket] = useState(false);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [day, setDay] = useState<string | null>(null);
   const [seen, setSeen] = useState(() => Number(ls.get('mami.seenMeetups') || 0));
@@ -108,7 +110,8 @@ export function App() {
       {overlay?.kind === 'replay' && <Replay date={overlay.date} onClose={() => store.set({ overlay: undefined })} />}
       {/* a day opens over whatever page asked for it (settings, recap, my trip) */}
       {day && <DayDetail date={day} onBack={() => setDay(null)} />}
-      {tour && <Tour onClose={() => setTour(false)} />}
+      {tour && <Tour onClose={() => (setTour(false), setPocket(!pocketSeen()))} />}
+      {pocket && <PocketCheck onClose={() => setPocket(false)} />}
       {previewParent && (
         <button className="preview-banner" onClick={() => store.set({ previewParent: false })}>
           {t('Parent view', 'Ouderweergave')} · <u>{t('stop', 'stoppen')}</u>
