@@ -245,7 +245,15 @@ function withOfficialLayout(pistes: Piste[]): Piste[] {
     out.set('pflugabfahrt', { ...out.get('pflugabfahrt')!, branches: four.branches!.filter((_, i) => i !== 1) });
     extra.push({ id: 'pflugabfahrt-4d', number: 4, label: '4d', name: 'Pflugabfahrt', difficulty: 'red', path: four.branches![1] });
   }
-  return [...pistes.map((p) => out.get(p.id)!), ...extra];
+  // one 2a, as on the map: the run down to the base is the main line, the loop round the
+  // black 2 is its arm
+  const lower = out.get('osthang-red');
+  const loop = out.get('osthang-umfahrung');
+  if (lower && loop) {
+    out.set('osthang-red', { ...lower, branches: [...(lower.branches ?? []), loop.path, ...(loop.branches ?? [])] });
+    out.delete('osthang-umfahrung');
+  }
+  return [...pistes.filter((p) => out.has(p.id)).map((p) => out.get(p.id)!), ...extra];
 }
 
 /** Piste numbers as on the official piste map, where OSM differs. */

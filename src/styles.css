@@ -738,3 +738,6 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .tour-dots { display: flex; justify-content: center; gap: 6px; margin: 14px 0 16px; }
 .tour-dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--line-2); transition: width var(--dur-2) var(--ease-out), background-color var(--dur-2); }
 .tour-dots i.on { width: 22px; background: var(--accent); }
+
+/* words with a number in them: proportional figures, so "11" doesn't read as "1 1" */
+.queue-time { font-variant-numeric: proportional-nums; letter-spacing: -0.01em; }

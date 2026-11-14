@@ -4,8 +4,40 @@ import { Kalman2D } from './kalman';
 import type { RawFix, TrackPoint } from './types';
 
 const MAX_ACC = 40; // ignore fixes worse than this (m)
+/** Compass direction from one point to the next, degrees. */
+function bearing(lat0: number, lng0: number, lat1: number, lng1: number) {
+  const y = (lng1 - lng0) * Math.cos((lat0 * Math.PI) / 180);
+  return ((Math.atan2(y, lat1 - lat0) * 180) / Math.PI + 360) % 360;
+}
 const MAX_SPEED = 42; // 151 km/h — anything faster is a GPS glitch
+// Nobody on skis gains speed faster than this: gravity on a 45° slope is 6.9 m/s², and real
+// pistes are far flatter. A Doppler reading that jumps up harder is a reflection, not a skier.
+const MAX_GAIN = 7; // m/s²
+const MAX_GRADE = Math.tan((42 * Math.PI) / 180);
 const LIFT_RANGE = 35;
+
+/**
+ * Height of the ground (m) at a position, or null where unknown. GPS reports speed over the
+ * map, flat; on a slope you travel further than the map shows. With the terrain under you
+ * the real speed along the snow follows: flat speed × √(1 + grade²). On a 25° red that is 10%
+ * more, which most speed apps simply miss.
+ */
+export type Terrain = (lat: number, lng: number) => number | null;
+let terrain: Terrain | null = null;
+export function setTerrain(t: Terrain | null) {
+  terrain = t;
+}
+
+/** Slope of the ground along the direction of travel (rise over run), over a 30 m baseline. */
+export function gradeAlong(t: Terrain, lat: number, lng: number, headingDeg: number): number {
+  const h = (headingDeg * Math.PI) / 180;
+  const dLat = (15 * Math.cos(h)) / 111_320;
+  const dLng = (15 * Math.sin(h)) / (111_320 * Math.cos((lat * Math.PI) / 180));
+  const a = t(lat - dLat, lng - dLng);
+  const b = t(lat + dLat, lng + dLng);
+  if (a == null || b == null) return 0;
+  return Math.max(-MAX_GRADE, Math.min(MAX_GRADE, (b - a) / 30));
+}
 const PISTE_RANGE = 60;
 
 /** Tags a point with the nearest lift and piste so day analysis never has to re-project. */
@@ -43,12 +75,15 @@ export class Recorder {
   private last?: TrackPoint;
   private lastRaw?: RawFix;
   private altEma: number | null = null;
+  /** last speed over the map, before the slope correction */
+  private flat: number | null = null;
 
   reset() {
     this.kf.reset();
     this.last = undefined;
     this.lastRaw = undefined;
     this.altEma = null;
+    this.flat = null;
   }
 
   push(f: RawFix): TrackPoint | null {
@@ -70,7 +105,19 @@ export class Recorder {
 
     // Doppler speed is the gold standard; fall back to the filter's estimate.
     let v = f.speed != null && f.speed >= 0 ? f.speed : k.speed;
-    if (v > MAX_SPEED) v = prev ? prev.v : 0;
+    if (v > MAX_SPEED) v = this.flat ?? 0;
+    // a jump up that gravity can't explain is capped at what it can (slowing down is never capped:
+    // a fall or a hockey stop is real)
+    if (this.flat != null && prev) {
+      const dt = (f.t - prev.t) / 1000;
+      if (dt > 0 && dt < 5) v = Math.min(v, this.flat + MAX_GAIN * dt);
+    }
+    this.flat = v;
+    // from speed over the map to speed along the snow
+    if (terrain && v > 2) {
+      const heading = f.heading != null && !Number.isNaN(f.heading) ? f.heading : prev ? bearing(prev.lat, prev.lng, k.lat, k.lng) : null;
+      if (heading != null) v *= Math.hypot(1, gradeAlong(terrain, k.lat, k.lng, heading));
+    }
 
     if (f.alt != null) this.altEma = this.altEma == null ? f.alt : this.altEma * 0.8 + f.alt * 0.2;
 

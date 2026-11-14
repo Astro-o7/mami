@@ -27,7 +27,10 @@ export function JumpTest({ onClose }: { onClose: () => void }) {
     let samples: [number, number][] = [];
     let raf = 0;
     stop.current = startAirtime(
-      (ms) => setJumps((j) => [ms, ...j].slice(0, 8)),
+      (ms) => {
+        navigator.vibrate?.(60); // you feel it count, with the phone in your pocket
+        setJumps((j) => [ms, ...j].slice(0, 8));
+      },
       (v, f) => {
         g = v;
         falling = f;
@@ -56,8 +59,8 @@ export function JumpTest({ onClose }: { onClose: () => void }) {
       </h3>
       <div className="sub" style={{ marginBottom: 12 }}>
         {t(
-          'Put your phone in your jacket pocket and hop on the spot, or drop it from about 50 cm onto a bed. A hop of 20 cm is about 0.4 s in the air.',
-          'Stop je telefoon in je jaszak en spring op de plek, of laat hem van zo’n 50 cm op je bed vallen. Een sprongetje van 20 cm is ongeveer 0,4 s in de lucht.'
+          'Put your phone in a zipped pocket and hop on the spot, or drop it from about 50 cm onto a bed. A hop of 20 cm is about 0.4 s in the air. The phone buzzes for every jump it counts.',
+          'Stop je telefoon in een dichte zak en spring op de plek, of laat hem van zo’n 50 cm op je bed vallen. Een sprongetje van 20 cm is ongeveer 0,4 s in de lucht. De telefoon trilt bij elke sprong die telt.'
         )}
       </div>
 
@@ -84,6 +87,7 @@ export function JumpTest({ onClose }: { onClose: () => void }) {
             <div className="muted small" style={{ marginTop: 8 }}>
               {t('Still: about 9.8. In the air it drops below', 'Stil: ongeveer 9,8. In de lucht zakt het onder')} {num(FREE_FALL, 1)}. {t('Lowest last 2 s', 'Laagste laatste 2 s')}: <b className="num">{num(live.low, 1)}</b>
             </div>
+            {live.rate > 0 && live.rate < 40 && <div className="small" style={{ marginTop: 8, color: 'var(--warn)' }}>{t('Your phone gives few readings a second; short hops may be missed.', 'Je telefoon geeft weinig metingen per seconde; korte sprongetjes kunnen gemist worden.')}</div>}
             {live.rate === 0 && <div className="small" style={{ marginTop: 8, color: 'var(--warn)' }}>{t('No sensor data yet. Move the phone a bit.', 'Nog geen sensordata. Beweeg de telefoon even.')}</div>}
           </div>
 
@@ -101,8 +105,8 @@ export function JumpTest({ onClose }: { onClose: () => void }) {
       )}
       <div className="muted small" style={{ marginTop: 14 }}>
         {t(
-          'On the mountain a jump only counts while you’re skiing (above about 11 km/h) and the app is open: phones pause the motion sensor when the screen is off.',
-          'Op de berg telt een sprong alleen als je aan het skiën bent (boven zo’n 11 km/u) en de app open staat: telefoons zetten de bewegingssensor stil als het scherm uit is.'
+          'Keep the screen on while you test: phones pause the motion sensor when the screen is off. A loose phone in a wide pocket swings and reads less cleanly than one that sits tight.',
+          'Houd het scherm aan tijdens het testen: telefoons zetten de bewegingssensor stil als het scherm uit is. Een losse telefoon in een wijde zak slingert en meet minder strak dan een die vastzit.'
         )}
       </div>
     </Modal>

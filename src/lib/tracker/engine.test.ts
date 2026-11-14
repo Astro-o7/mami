@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { Recorder } from './recorder';
+import { gradeAlong, Recorder, setTerrain } from './recorder';
 import { analyzeDay } from './analyze';
 import { simulateFixes, skier, type SimState } from './sim';
 import { haversine } from '../geo';
-import type { TrackPoint } from './types';
+import type { RawFix, TrackPoint } from './types';
 
 function record(seed: number, seconds: number, skill = 1) {
   const rec = new Recorder();
@@ -121,5 +121,35 @@ describe('race timer', () => {
     const got = day.bestTimeByPiste['mittelhang']?.ms;
     expect(got).toBeDefined();
     expect(Math.abs(got! - expected) / expected).toBeLessThan(0.03);
+  });
+});
+
+describe('speed accuracy', () => {
+  const fix = (i: number, speed: number, lat = 46.87 - i * 0.0001): RawFix => ({ t: 1_700_000_000_000 + i * 1000, lat, lng: 12.79, alt: 2000, acc: 5, speed, heading: 180 });
+
+  it('caps a Doppler spike that gravity cannot explain, and lets real braking through', () => {
+    const rec = new Recorder();
+    const v = [15, 15.5, 16, 34, 16.5, 17, 3, 2.5].map((s, i) => rec.push(fix(i, s))!.v);
+    expect(v[3]).toBeLessThanOrEqual(16 + 7.01); // the 34 m/s glitch is held to +7 m/s² × 1 s
+    expect(v[4]).toBeCloseTo(16.5, 1);
+    expect(v[6]).toBeCloseTo(3, 1); // a hard stop is real
+  });
+
+  it('turns speed over the map into speed along the snow on a slope', () => {
+    // a 25° slope falling to the south: 0.466 m of drop per metre
+    setTerrain((lat) => 2000 - (46.87 - lat) * 111_320 * Math.tan((25 * Math.PI) / 180));
+    try {
+      expect(gradeAlong((lat) => 2000 - (46.87 - lat) * 111_320 * 0.5, 46.87, 12.79, 180)).toBeCloseTo(-0.5, 2); // downhill
+      const rec = new Recorder();
+      let p = rec.push(fix(0, 20))!;
+      p = rec.push(fix(1, 20))!;
+      expect(p.v).toBeCloseTo(20 / Math.cos((25 * Math.PI) / 180), 1); // 22.1 m/s, not 20
+      // across the slope (heading east) there is no correction
+      const across = new Recorder();
+      across.push({ ...fix(0, 20), heading: 90 });
+      expect(across.push({ ...fix(1, 20), lat: 46.87, lng: 12.7903, heading: 90 })!.v).toBeCloseTo(20, 1);
+    } finally {
+      setTerrain(null);
+    }
   });
 });

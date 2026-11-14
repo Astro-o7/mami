@@ -177,6 +177,12 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
                 }}
               />
             </Row>
+            <div className="muted small" style={{ padding: '10px 2px 2px' }}>
+              {t(
+                'How Mami measures: GPS Doppler speed, corrected for the slope under you (GPS only sees speed over the map, so on a steep red most apps read up to 10% low). A reading that jumps faster than gravity allows is thrown out, and a top speed only counts if it held for two fixes in a row with a good signal.',
+                'Zo meet Mami: GPS-dopplersnelheid, gecorrigeerd voor de helling onder je (GPS ziet alleen de snelheid over de kaart, dus op een steile rode meten de meeste apps tot 10% te laag). Een meting die sneller stijgt dan de zwaartekracht toelaat valt af, en een topsnelheid telt alleen als hij twee metingen achter elkaar standhield met goed signaal.'
+              )}
+            </div>
           </Group>
 
           <Group id="privacy" title={t('Privacy', 'Privacy')}>

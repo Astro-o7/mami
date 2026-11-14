@@ -2,7 +2,7 @@
 // time the flight very well. With the shape of the kicker that is enough: there is only one
 // arc that leaves the lip at its angle and touches the landing after exactly that time.
 import { PARK_LINE } from '../data/resort';
-import { FREE_FALL, jumpDetector, requestMotion } from './airtime';
+import { FREE_FALL, jumpDetector, motionTime, requestMotion } from './airtime';
 import { projectOnPath } from './geo';
 import { store } from './store';
 import type { KickerSize } from './backend/types';
@@ -117,7 +117,7 @@ export async function startParkTracker(onJump: (j: Jump) => void, onAir?: (inAir
   const onMotion = (e: DeviceMotionEvent) => {
     const a = e.accelerationIncludingGravity;
     if (!a || a.x == null || a.y == null || a.z == null) return;
-    const now = performance.now();
+    const now = motionTime(e);
     const g = Math.hypot(a.x, a.y, a.z);
     const r = e.rotationRate;
     spins.push([now, r ? Math.hypot(r.alpha ?? 0, r.beta ?? 0, r.gamma ?? 0) : 0]);
@@ -134,9 +134,11 @@ export async function startParkTracker(onJump: (j: Jump) => void, onAir?: (inAir
     }
     const ms = detect(g, now);
     if (ms == null) return;
-    const from = now - ms;
+    const to = detect.landedAt;
+    const from = to - ms;
     let deg = 0;
-    for (let i = 1; i < spins.length; i++) if (spins[i][0] > from) deg += (spins[i][1] * (spins[i][0] - spins[i - 1][0])) / 1000;
+    // the gyroscope only over the flight itself, not the landing shake after it
+    for (let i = 1; i < spins.length; i++) if (spins[i][0] > from && spins[i][0] <= to) deg += (spins[i][1] * (spins[i][0] - spins[i - 1][0])) / 1000;
     // GPS lags about a second: the best speed from the few seconds before take-off
     const v = Math.max(0, ...speeds.filter(([t]) => t > from - 4000 && t <= from + 500).map(([, s]) => s));
     onJump({ airMs: ms, deg: Math.round(deg), v });

@@ -86,8 +86,10 @@ export class Kalman2D {
     }
     if (speed != null && heading != null && !Number.isNaN(heading) && speed >= 0) {
       const h = (heading * Math.PI) / 180;
-      this.ex.updateVel(speed * Math.sin(h), 0.25);
-      this.ny.updateVel(speed * Math.cos(h), 0.25);
+      // Doppler is good to about half a metre a second under open sky, worse when the fix is poor
+      const rv = Math.max(0.5, acc / 20) ** 2;
+      this.ex.updateVel(speed * Math.sin(h), rv);
+      this.ny.updateVel(speed * Math.cos(h), rv);
     }
     this.t = t;
     const [flat, flng] = fromXY(this.ex.x, this.ny.x, this.refLat);

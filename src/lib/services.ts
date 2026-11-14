@@ -10,7 +10,8 @@ import { achievementsFor, progressFor } from './achievements';
 import { challengeFor } from './challenges';
 import { bumpFlag, dateKey, ownSpeedOn, store, toast } from './store';
 import { analyzeDay, currentActivity } from './tracker/analyze';
-import { Recorder } from './tracker/recorder';
+import { Recorder, setTerrain } from './tracker/recorder';
+import { heightAt, loadDem } from './dem';
 import { noisyFix, rng, simulateFixes, skier, type SimState } from './tracker/sim';
 import { startFixSource, STILL_DISTANCE, type FixSource, type GpsMode } from './tracker/source';
 import type { DaySummary, RawFix, TrackPoint } from './tracker/types';
@@ -35,6 +36,9 @@ const STILL_RADIUS = 30;
 const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
 
 let recorder = new Recorder();
+// the terrain under the pistes turns GPS speed (over the map) into speed along the snow
+if (typeof document !== 'undefined' && typeof Image !== 'undefined')
+  void loadDem().then((d) => d && setTerrain((lat, lng) => (lat < d.s || lat > d.n || lng < d.w || lng > d.e ? null : heightAt(d, lat, lng))));
 let source: FixSource | null = null;
 let wakeLock: { release(): Promise<void> } | null = null;
 let lastAnalyze = 0;
