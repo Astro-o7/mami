@@ -84,7 +84,7 @@ export function PocketCheck({ onClose }: { onClose: () => void }) {
         title={t('Location: always, and precise', 'Locatie: altijd, en exact')}
         body={
           android
-            ? t('Allow location for Mami and leave “Precise location” on. Without it speed and pistes are guesses.', 'Sta locatie toe voor Mami en laat “Exacte locatie” aan staan. Zonder dat zijn snelheid en pistes giswerk.')
+            ? t('Open Permissions › Location and choose “Allow all the time”, with “Use precise location” on. Without it Mami stops when the screen goes off.', 'Ga naar Machtigingen › Locatie en kies “Altijd toestaan”, met “Exacte locatie gebruiken” aan. Zonder dat stopt Mami zodra het scherm uitgaat.')
             : native
               ? t('Choose “Always” and leave “Precise Location” on, so it keeps measuring in your pocket.', 'Kies “Altijd” en laat “Exacte locatie” aan, dan blijft hij meten in je zak.')
               : t('Allow location for this site. In a browser Mami only measures while it is open on screen.', 'Sta locatie toe voor deze site. In een browser meet Mami alleen zolang hij open op je scherm staat.')
