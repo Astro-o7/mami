@@ -1,27 +1,34 @@
 // What a phone needs to keep measuring in a pocket: location allowed (precisely), and on
 // Android no battery optimisation for Mami. The checks only report what can really be known.
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import type { RawFix } from './tracker/types';
 
 export const isNative = () => Capacitor.isNativePlatform();
 export const isAndroidApp = () => Capacitor.getPlatform() === 'android';
 
+type NativeFix = [number, number, number, number | null, number | null, number | null, number | null];
 const Power = registerPlugin<{
-  status(): Promise<{ exempt: boolean; saver: boolean }>;
+  status(): Promise<{ exempt: boolean; saver: boolean; notifications: boolean }>;
   request(): Promise<void>;
   saverSettings(): Promise<void>;
+  drain(): Promise<{ fixes: NativeFix[]; stopAt: number }>;
+  track(o: { title: string; text: string; stop: string; since: number }): Promise<void>;
+  untrack(): Promise<void>;
+  requestNotifications(): Promise<{ granted: boolean }>;
+  addListener(event: 'stop', cb: () => void): Promise<{ remove(): Promise<void> }>;
 }>('MamiPower');
 const BG = registerPlugin<{ openSettings(): Promise<void> }>('BackgroundGeolocation');
 
 export type Check = 'ok' | 'todo' | 'unknown';
 
 /** Is Mami exempt from battery optimisation, and is the phone's battery saver on? Android app only. */
-export async function batteryStatus(): Promise<{ exempt: Check; saver: Check }> {
-  if (!isAndroidApp()) return { exempt: 'unknown', saver: 'unknown' };
+export async function batteryStatus(): Promise<{ exempt: Check; saver: Check; notifications: Check }> {
+  if (!isAndroidApp()) return { exempt: 'unknown', saver: 'unknown', notifications: 'unknown' };
   try {
     const s = await Power.status();
-    return { exempt: s.exempt ? 'ok' : 'todo', saver: s.saver ? 'todo' : 'ok' };
+    return { exempt: s.exempt ? 'ok' : 'todo', saver: s.saver ? 'todo' : 'ok', notifications: s.notifications ? 'ok' : 'todo' };
   } catch {
-    return { exempt: 'unknown', saver: 'unknown' };
+    return { exempt: 'unknown', saver: 'unknown', notifications: 'unknown' };
   }
 }
 
@@ -40,4 +47,31 @@ export async function locationStatus(): Promise<Check> {
   } catch {
     return 'unknown';
   }
+}
+
+// ---- the recording journal and notification (Android app) ----
+
+/**
+ * Every fix the phone's GPS gave since the last call, from the journal the native side keeps
+ * even while the web view sleeps with the screen off, and when Stop was pressed in the
+ * notification (0 = not).
+ */
+export async function drainFixes(): Promise<{ fixes: RawFix[]; stopAt: number }> {
+  if (!isAndroidApp()) return { fixes: [], stopAt: 0 };
+  try {
+    const r = await Power.drain();
+    const fixes = (r.fixes ?? []).map(([t, lat, lng, acc, alt, speed, heading]) => ({ t, lat, lng, acc: acc ?? 50, alt, speed, heading }));
+    return { fixes, stopAt: r.stopAt ?? 0 };
+  } catch {
+    return { fixes: [], stopAt: 0 };
+  }
+}
+
+/** The ongoing notification: a running clock, a line of text and a Stop button. */
+export const showOngoing = (o: { title: string; text: string; stop: string; since: number }) => (isAndroidApp() ? Power.track(o).catch(() => {}) : Promise.resolve());
+export const hideOngoing = () => (isAndroidApp() ? Power.untrack().catch(() => {}) : Promise.resolve());
+/** Android 13+ asks before an app may show notifications. */
+export const askNotifications = () => (isAndroidApp() ? Power.requestNotifications().then((r) => r.granted).catch(() => false) : Promise.resolve(false));
+export function onStopTap(cb: () => void) {
+  if (isAndroidApp()) void Power.addListener('stop', cb).catch(() => {});
 }

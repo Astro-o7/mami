@@ -1,14 +1,15 @@
 import { del, get, ls, set } from './safeStorage';
-import { t, locale } from './i18n';
+import { t, locale, kmh } from './i18n';
 import { getBackend } from './backend';
 import { fmtKm, haversine } from './geo';
+import { askNotifications, drainFixes, hideOngoing, isAndroidApp, onStopTap, showOngoing } from './power';
 import { AT_SPOT_M, etaMinutes } from './meetup';
 import { checkLastRides, onLiftStatus, reportMyQueue, watchMyLift } from './liftAlerts';
 import { liftById, resort } from '../data/resort';
 import type { Meetup, MemberStats, Rsvp, SharedTrack, Vote } from './backend/types';
 import { achievementsFor, progressFor } from './achievements';
 import { challengeFor } from './challenges';
-import { bumpFlag, dateKey, ownSpeedOn, store, toast } from './store';
+import { bumpFlag, dateKey, ownSpeedOn, speedOn, store, toast } from './store';
 import { analyzeDay, currentActivity } from './tracker/analyze';
 import { Recorder, setTerrain } from './tracker/recorder';
 import { heightAt, loadDem } from './dem';
@@ -50,6 +51,12 @@ let lastStandbyCheck = 0;
 let lastShared: { lat: number; lng: number; activity: string } | null = null;
 let lastUi = 0;
 let daysDirty = false;
+// Fixes arrive live while the web view runs, and from the native journal when it slept
+let lastFixT = 0;
+let draining = false;
+let held: RawFix[] = [];
+let replaying = false;
+let lastOngoing = 0;
 // GPS still mode: where we stopped, and recent fixes to decide we've stopped
 let gpsMode: GpsMode = 'active';
 let anchor: { lat: number; lng: number; t: number } | null = null;
@@ -103,9 +110,14 @@ export async function boot() {
   });
 
   setInterval(checkSchedule, 30_000);
+  // the native side journals every fix, even when this page was frozen; take them in now and then
+  // (and when the notification's Stop is pressed)
+  setInterval(() => void catchUp(), 45_000);
+  onStopTap(() => void catchUp());
   document.addEventListener('visibilitychange', () => {
     watchScreen();
     if (document.visibilityState !== 'visible') return;
+    void catchUp();
     // catch the screen up on what happened in the pocket
     const s = store.get();
     if (s.tracking && s.todayPoints.length) {
@@ -137,15 +149,101 @@ export async function startTracking(opts: { demo?: boolean; standby?: boolean } 
   const s = store.get();
   if (s.tracking) return;
   rollDay();
+  const resuming = ls.get(TRACKING_KEY) === '1'; // the app was restarted during a recording
   recorder = new Recorder();
   standbyBuf = [];
   gpsMode = 'active';
   anchor = null;
   recent = [];
+  lastFixT = resuming ? (s.todayPoints[s.todayPoints.length - 1]?.t ?? 0) : 0;
   if (!opts.demo) ls.set(TRACKING_KEY, '1');
   store.set({ tracking: true, demo: !!opts.demo, standby: !!opts.standby && !opts.demo, trackingSince: Date.now(), gpsError: undefined });
-  source = opts.demo ? demoSource(onPoint) : await startFixSource(onPoint, (msg) => store.set({ gpsError: msg }));
+  source = opts.demo ? demoSource(onPoint) : await startFixSource(feed, (msg) => store.set({ gpsError: msg }));
   if (s.settings.keepAwake) void requestWakeLock();
+  if (!opts.demo && isAndroidApp()) {
+    void askNotifications().then(() => refreshOngoing(true));
+    setTimeout(() => refreshOngoing(true), 2000); // after the location service has posted its own
+    // an old journal: replay what the app missed while it was closed, or throw it away on a fresh start
+    if (resuming) void catchUp();
+    else void drainFixes();
+  }
+}
+
+// ---------- fixes from the phone ----------
+
+/** A live fix from the GPS. Held back while the journal is being read, so the order stays right. */
+function feed(fix: RawFix) {
+  if (draining) return void held.push(fix);
+  if (fix.t <= lastFixT) return;
+  lastFixT = fix.t;
+  onPoint(fix);
+}
+
+/**
+ * Takes in what the native side journaled while this page slept (screen off, phone in a pocket),
+ * in order and with the original times, so a ride has no hole in it. Also where the Stop button
+ * of the notification arrives.
+ */
+export async function catchUp() {
+  const s0 = store.get();
+  if (!isAndroidApp() || !s0.tracking || s0.demo || draining) return;
+  draining = true;
+  let n = 0;
+  let stopAt = 0;
+  try {
+    const r = await drainFixes();
+    stopAt = r.stopAt;
+    const today = store.get().todayKey;
+    const fixes = r.fixes.filter((f) => f.t > lastFixT && dateKey(f.t) === today).sort((a, b) => a.t - b.t);
+    replaying = fixes.length > 20; // a long catch-up skips the screen work until it is done
+    for (const f of fixes) {
+      lastFixT = f.t;
+      onPoint(f);
+      n++;
+    }
+  } finally {
+    replaying = false;
+    draining = false;
+  }
+  for (const f of held.splice(0)) feed(f);
+  const s = store.get();
+  if (n > 20 && s.tracking && s.todayPoints.length) {
+    const day = analyzeDay(s.todayKey, s.todayPoints);
+    daysDirty = true;
+    store.set((st) => ({ days: { ...st.days, [st.todayKey]: day }, live: s.todayPoints[s.todayPoints.length - 1], todayPoints: s.todayPoints }));
+    void checkAchievements();
+    void persist(false);
+    refreshOngoing(true);
+  }
+  // Stop pressed in the notification, after this recording began
+  if (stopAt && stopAt >= (s.trackingSince ?? 0) - 1000 && s.tracking) {
+    await stopTracking(t('Stopped from the notification.', 'Gestopt via de melding.'), { manual: true });
+  }
+}
+
+/** The ongoing notification: what the day looks like so far. Not more than every 30 s. */
+function refreshOngoing(force = false) {
+  const s = store.get();
+  if (!isAndroidApp() || !s.tracking || s.demo) return;
+  const now = Date.now();
+  if (!force && now - lastOngoing < 30_000) return;
+  lastOngoing = now;
+  const day = s.days[s.todayKey];
+  const text = s.standby
+    ? t('Waiting for your first lift', 'Wacht op je eerste lift')
+    : [
+        `${day?.runs.length ?? 0} ${t('runs', 'afdalingen')}`,
+        `${fmtKm(day?.skiDistance ?? 0)} km`,
+        speedOn(s) && day?.maxSpeed ? `${t('top', 'top')} ${Math.round(day.maxSpeed * 3.6)} ${kmh()}` : ''
+      ]
+        .filter(Boolean)
+        .join(' · ');
+  void showOngoing({
+    title: s.standby ? t('Mami is ready', 'Mami staat klaar') : t('Recording your ski day', 'Je skidag wordt opgenomen'),
+    text,
+    stop: s.standby ? t('Not today', 'Vandaag niet') : t('End day', 'Stop'),
+    since: s.trackingSince ?? now
+  });
 }
 
 
@@ -155,6 +253,7 @@ export async function stopTracking(reason?: string, opts: { manual?: boolean } =
   source?.stop();
   source = null;
   ls.remove(TRACKING_KEY);
+  void hideOngoing();
   await wakeLock?.release().catch(() => {});
   wakeLock = null;
   const wasDemo = store.get().demo;
@@ -186,6 +285,7 @@ function trackStillness(fix: RawFix) {
     if (anchor && haversine(anchor.lat, anchor.lng, fix.lat, fix.lng) > STILL_DISTANCE) {
       gpsMode = 'active';
       source.setMode('active');
+      setTimeout(() => refreshOngoing(true), 2000);
       // close the stop with a point at the spot, so a lunch counts for its whole length
       const back = recorder.push({ t: fix.t - 1000, lat: anchor.lat, lng: anchor.lng, alt: null, acc: 10, speed: 0, heading: null });
       if (back) keepPoint(back);
@@ -204,6 +304,7 @@ function trackStillness(fix: RawFix) {
     gpsMode = 'still';
     anchor = { lat, lng, t: fix.t };
     source.setMode('still');
+    setTimeout(() => refreshOngoing(true), 2000);
   }
 }
 
@@ -225,7 +326,7 @@ function onPoint(fix: RawFix) {
   if (!p || !keepPoint(p)) return;
   const s = store.get();
   const now = Date.now();
-  const hidden = isHidden();
+  const hidden = isHidden() || replaying;
   const todayPoints = s.todayPoints;
   const patch: Partial<typeof s> = {};
   if (now - lastActivity > 4000) {
@@ -257,6 +358,7 @@ function onPoint(fix: RawFix) {
       lastRideStart = newest.start;
     }
     void checkAchievements();
+    refreshOngoing();
   }
   if (now - lastPersist > (hidden ? PERSIST_MS.hidden : PERSIST_MS.visible)) {
     lastPersist = now;
@@ -267,7 +369,7 @@ function onPoint(fix: RawFix) {
   const { me, backend, settings } = store.get();
   const activity = patch.activity ?? s.activity;
   const moved = lastShared ? haversine(lastShared.lat, lastShared.lng, p.lat, p.lng) : Infinity;
-  if ((now - lastPublish > SHARE_MIN_MS && (moved > SHARE_MOVE_M || activity !== lastShared?.activity)) || now - lastPublish > SHARE_MAX_MS) {
+  if (!replaying && ((now - lastPublish > SHARE_MIN_MS && (moved > SHARE_MOVE_M || activity !== lastShared?.activity)) || now - lastPublish > SHARE_MAX_MS)) {
     lastPublish = now;
     if (me && backend && settings.shareLocation) {
       lastShared = { lat: p.lat, lng: p.lng, activity };

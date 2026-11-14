@@ -3,7 +3,8 @@ import { pisteLines, resort } from '../../data/resort';
 import { Kalman2D } from './kalman';
 import type { RawFix, TrackPoint } from './types';
 
-const MAX_ACC = 40; // ignore fixes worse than this (m)
+const MAX_ACC = 40; // ignore fixes worse than this (m)...
+const MAX_ACC_DOPPLER = 120; // ...unless they are moving and carry a speed
 /** Compass direction from one point to the next, degrees. */
 function bearing(lat0: number, lng0: number, lat1: number, lng1: number) {
   const y = (lng1 - lng0) * Math.cos((lat0 * Math.PI) / 180);
@@ -87,7 +88,10 @@ export class Recorder {
   }
 
   push(f: RawFix): TrackPoint | null {
-    if (!Number.isFinite(f.lat) || !Number.isFinite(f.lng) || f.acc > MAX_ACC) return null;
+    // In a train or under trees the position gets vague (50–100 m) while the Doppler speed stays
+    // good, so a moving fix with a speed is kept; the Kalman filter weighs its position by its accuracy
+    const vague = f.acc > MAX_ACC && f.acc <= MAX_ACC_DOPPLER && f.speed != null && f.speed >= 1;
+    if (!Number.isFinite(f.lat) || !Number.isFinite(f.lng) || (f.acc > MAX_ACC && !vague)) return null;
     const prev = this.last;
     const raw = this.lastRaw;
     if (prev && raw) {

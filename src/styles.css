@@ -749,3 +749,15 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .pocket-mark i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: 0.5; }
 .pocket-step.ok .pocket-mark { background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); }
 .pocket-step.todo .pocket-mark { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); }
+
+/* the recording bar: on every page while a ski day is recorded */
+.rec-bar { flex: none; overflow: hidden; background: color-mix(in srgb, var(--bad) 12%, var(--bg-2)); border-bottom: 1px solid color-mix(in srgb, var(--bad) 28%, transparent); }
+.rec-bar.wait { background: var(--bg-2); border-bottom-color: var(--line); }
+.rec-in { display: flex; align-items: center; gap: 10px; padding: calc(7px + var(--safe-t)) 14px 7px; font-size: 13px; font-weight: 600; }
+.rec-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rec-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--bad); animation: pulse 1.6s ease-in-out infinite; }
+.rec-bar.wait .rec-dot { background: var(--muted); animation: none; }
+.rec-stop { flex: none; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface, transparent); color: var(--text); font: 650 12.5px/1 var(--font-ui); transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out); }
+.rec-stop:active { transform: scale(0.96); }
+.rec-stop.armed { background: var(--bad); border-color: var(--bad); color: #fff; }
+.app.rec .screen:not(.full) { padding-top: 14px; }

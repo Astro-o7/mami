@@ -1,24 +1,200 @@
 package app.mami.ski;
 
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.location.Location;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
 
+import androidx.localbroadcastmanager.content.LocalBroadcastManager;
+
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileReader;
+import java.io.FileWriter;
 
 /**
- * Battery optimisation stops the GPS after a few minutes in a pocket. This tells the app
- * whether Mami is exempt and opens the system's own "allow in background" question.
+ * What the web layer cannot do for itself on Android:
+ *  - a journal of every GPS fix, written here, so nothing is lost when the phone throttles the
+ *    web view with the screen off (the app replays it when it wakes up);
+ *  - the "recording" notification with a Stop button (it replaces the location service's own);
+ *  - the battery optimisation checks and the notification permission.
  */
-@CapacitorPlugin(name = "MamiPower")
+@CapacitorPlugin(
+        name = "MamiPower",
+        permissions = {
+                @Permission(strings = {"android.permission.POST_NOTIFICATIONS"}, alias = "notifications")
+        }
+)
 public class MamiPowerPlugin extends Plugin {
+    // the location service's notification channel and id: same id means we replace its notification
+    static final String CHANNEL = "com.equimaps.capacitor_background_geolocation";
+    static final int NOTIFICATION_ID = 28351;
+    static final String ACTION_STOP = "app.mami.ski.STOP";
+    private static final String FIXES = "com.equimaps.capacitor_background_geolocation.broadcast";
+    private static final Object LOCK = new Object();
+    private static boolean receiving = false;
+
+    static volatile MamiPowerPlugin instance;
+    /** when the Stop button was pressed, 0 when it was not (epoch ms) */
+    static volatile long stopAt = 0;
+
+    private static File journal(Context ctx) {
+        return new File(ctx.getApplicationContext().getFilesDir(), "fixes.jsonl");
+    }
+
+    @Override
+    public void load() {
+        instance = this;
+        final Context app = getContext().getApplicationContext();
+        if (receiving) return;
+        receiving = true;
+        LocalBroadcastManager.getInstance(app).registerReceiver(new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                Location l = intent.getParcelableExtra("location");
+                if (l != null) append(app, l);
+            }
+        }, new IntentFilter(FIXES));
+    }
+
+    private static void append(Context app, Location l) {
+        try {
+            JSONArray a = new JSONArray();
+            a.put(l.getTime());
+            a.put(l.getLatitude());
+            a.put(l.getLongitude());
+            a.put(l.hasAccuracy() ? (Object) Double.valueOf(l.getAccuracy()) : JSONObject.NULL);
+            a.put(l.hasAltitude() ? (Object) Double.valueOf(l.getAltitude()) : JSONObject.NULL);
+            a.put(l.hasSpeed() ? (Object) Double.valueOf(l.getSpeed()) : JSONObject.NULL);
+            a.put(l.hasBearing() ? (Object) Double.valueOf(l.getBearing()) : JSONObject.NULL);
+            File f = journal(app);
+            synchronized (LOCK) {
+                if (f.length() > 8_000_000) f.delete(); // about two days of fixes: something is wrong, start over
+                try (FileWriter w = new FileWriter(f, true)) {
+                    w.write(a.toString());
+                    w.write('\n');
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Every fix since the last call (oldest first) and when Stop was pressed. Empties the journal. */
+    @PluginMethod
+    public void drain(PluginCall call) {
+        JSArray out = new JSArray();
+        File f = journal(getContext());
+        synchronized (LOCK) {
+            if (f.exists()) {
+                try (BufferedReader r = new BufferedReader(new FileReader(f))) {
+                    String line;
+                    while ((line = r.readLine()) != null) {
+                        try {
+                            out.put(new JSONArray(line));
+                        } catch (Exception ignored) {
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+                f.delete();
+            }
+        }
+        JSObject res = new JSObject();
+        res.put("fixes", out);
+        res.put("stopAt", stopAt);
+        stopAt = 0;
+        call.resolve(res);
+    }
+
+    void fireStop() {
+        notifyListeners("stop", new JSObject());
+    }
+
+    /** Shows (or updates) the recording notification: a running clock, a line of text and Stop. */
+    @PluginMethod
+    public void track(PluginCall call) {
+        Context ctx = getContext();
+        String title = call.getString("title", "Mami");
+        String text = call.getString("text", "");
+        String stop = call.getString("stop", "Stop");
+        long since = call.getLong("since", System.currentTimeMillis());
+
+        Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+        PendingIntent open = launch == null ? null
+                : PendingIntent.getActivity(ctx, 0, launch, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Intent stopIntent = new Intent(ctx, StopReceiver.class).setAction(ACTION_STOP);
+        PendingIntent stopPending = PendingIntent.getBroadcast(ctx, 1, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(ctx, CHANNEL)
+                : new Notification.Builder(ctx);
+        b.setSmallIcon(R.drawable.ic_stat_mami)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setWhen(since)
+                .setUsesChronometer(true)
+                .setColor(0xFF2F7DF6)
+                .setCategory(Notification.CATEGORY_SERVICE)
+                .addAction(0, stop, stopPending);
+        if (open != null) b.setContentIntent(open);
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.notify(NOTIFICATION_ID, b.build());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void untrack(PluginCall call) {
+        NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(NOTIFICATION_ID);
+        call.resolve();
+    }
+
+    private boolean notificationsOn() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return true;
+        NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+        return nm == null || nm.areNotificationsEnabled();
+    }
+
+    @PluginMethod
+    public void requestNotifications(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.GRANTED) {
+            JSObject res = new JSObject();
+            res.put("granted", notificationsOn());
+            call.resolve(res);
+            return;
+        }
+        requestPermissionForAlias("notifications", call, "notificationsResult");
+    }
+
+    @PermissionCallback
+    private void notificationsResult(PluginCall call) {
+        JSObject res = new JSObject();
+        res.put("granted", getPermissionState("notifications") == PermissionState.GRANTED && notificationsOn());
+        call.resolve(res);
+    }
 
     @PluginMethod
     public void status(PluginCall call) {
@@ -28,6 +204,7 @@ public class MamiPowerPlugin extends Plugin {
                 || (pm != null && pm.isIgnoringBatteryOptimizations(getContext().getPackageName()));
         out.put("exempt", exempt);
         out.put("saver", pm != null && pm.isPowerSaveMode());
+        out.put("notifications", notificationsOn());
         call.resolve(out);
     }
 

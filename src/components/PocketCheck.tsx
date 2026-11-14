@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t } from '../lib/i18n';
-import { askBatteryExemption, batteryStatus, isAndroidApp, isNative, locationStatus, openAppSettings, openBatterySaver, type Check } from '../lib/power';
+import { askBatteryExemption, askNotifications, batteryStatus, isAndroidApp, isNative, locationStatus, openAppSettings, openBatterySaver, type Check } from '../lib/power';
 import { ls } from '../lib/safeStorage';
 import { store, useStore } from '../lib/store';
 import { Icon } from './icons';
@@ -36,7 +36,7 @@ function Step({ state, title, body, action, onAction }: { state: Check; title: s
 export function PocketCheck({ onClose }: { onClose: () => void }) {
   const keepAwake = useStore((s) => s.settings.keepAwake);
   const [loc, setLoc] = useState<Check>('unknown');
-  const [bat, setBat] = useState<{ exempt: Check; saver: Check }>({ exempt: 'unknown', saver: 'unknown' });
+  const [bat, setBat] = useState<{ exempt: Check; saver: Check; notifications: Check }>({ exempt: 'unknown', saver: 'unknown', notifications: 'unknown' });
   useEffect(() => {
     const check = () => {
       void locationStatus().then(setLoc);
@@ -66,7 +66,7 @@ export function PocketCheck({ onClose }: { onClose: () => void }) {
       { enableHighAccuracy: true, timeout: 15_000 }
     );
   };
-  const all = loc === 'ok' && (!android || (bat.exempt === 'ok' && bat.saver === 'ok')) && (native || keepAwake);
+  const all = loc === 'ok' && (!android || (bat.exempt === 'ok' && bat.saver === 'ok' && bat.notifications !== 'todo')) && (native || keepAwake);
 
   return (
     <Modal onClose={done}>
@@ -100,6 +100,13 @@ export function PocketCheck({ onClose }: { onClose: () => void }) {
 
       {android && (
         <>
+          <Step
+            state={bat.notifications}
+            title={t('Notifications on', 'Meldingen aan')}
+            body={t('The recording notification shows that Mami is measuring and has a Stop button. Android also needs it to keep the GPS running with the screen off.', 'De opnamemelding laat zien dat Mami meet en heeft een Stop-knop. Android heeft hem ook nodig om de GPS aan te houden met het scherm uit.')}
+            action={t('Allow notifications', 'Sta meldingen toe')}
+            onAction={() => void askNotifications().then((granted) => { if (!granted) void openAppSettings(); })}
+          />
           <Step
             state={bat.exempt}
             title={t('No battery optimisation for Mami', 'Geen batterijoptimalisatie voor Mami')}

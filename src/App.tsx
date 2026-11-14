@@ -20,6 +20,7 @@ import { Park } from './screens/Park';
 import { Evening } from './screens/Evening';
 import { Tour, tourSeen } from './components/Tour';
 import { PocketCheck, pocketSeen } from './components/PocketCheck';
+import { RecordingBar } from './components/RecordingBar';
 import { PhotoViewer } from './components/Games';
 
 type Tab = 'ski' | 'map' | 'crew' | 'me';
@@ -82,8 +83,9 @@ export function App() {
   const unread = meetups.some((m) => m.createdAt > seen && m.by !== me.uid && m.at > Date.now() - 20 * 60_000);
 
   return (
-    <div className="app">
+    <div className={`app ${tracking ? 'rec' : ''}`}>
       <div className="bg-glow" />
+      <RecordingBar />
       {tab === 'ski' && <Track openDay={setDay} openCrew={() => setTab('crew')} />}
       {tab === 'map' && <MapScreen />}
       {tab === 'crew' && <Group onShowMap={() => setTab('map')} />}
