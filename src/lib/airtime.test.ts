@@ -3,7 +3,7 @@ import { jumpDetector, jumpHeight } from './airtime';
 import { rng } from './tracker/sim';
 
 /** Sensor readings: [m/s², how many ms] pieces after each other, at `hz` with optional noise. */
-function run(pieces: [number, number][], hz = 60, noise = 0, seed = 1) {
+function run(pieces: [number, number][], hz = 60, noise = 0, seed = 1, jitter = 0) {
   const detect = jumpDetector();
   const r = rng(seed);
   const jumps: number[] = [];
@@ -11,7 +11,7 @@ function run(pieces: [number, number][], hz = 60, noise = 0, seed = 1) {
   let end = 0;
   for (const [g, ms] of pieces) {
     end += ms;
-    for (; t < end; t += 1000 / hz) {
+    for (; t < end; t += (1000 / hz) * (1 + (r() - 0.5) * 2 * jitter)) {
       const j = detect(Math.max(0, g + (r() - 0.5) * 2 * noise), t);
       if (j != null) jumps.push(j);
     }
@@ -75,5 +75,68 @@ describe('jump meter', () => {
   it('does not count the weightless moment between two carved turns', () => {
     // unweighting: 4–6 m/s² for a quarter second, never real free fall
     expect(run([[14, 600], [4.8, 260], [15, 600], [5, 240], [14, 600]], 60, 0.8)).toEqual([]);
+  });
+
+  it('measures real-world jumps with uneven sensor timing, 25–200 Hz, in a swinging pocket', () => {
+    let worst = 0;
+    let n = 0;
+    for (const hz of [25, 30, 50, 60, 100, 200]) {
+      for (const air of [180, 250, 320, 450, 700, 1000, 1600]) {
+        for (let seed = 1; seed <= 8; seed++) {
+          // push-off, free fall (0.3–3 m/s² in a pocket), a landing of any hardness, then carrying on
+          const impact = [11, 14, 22, 35][seed % 4];
+          const got = run([[9.8, 700], [13 + (seed % 3) * 4, 90], [0.3 + (seed % 5) * 0.7, air], [impact, 45], [9.8, 70], [12, 60], [9.8, 600]], hz, 1.0, seed, 0.35);
+          expect(got.length, `${hz} Hz, ${air} ms, seed ${seed}`).toBe(1);
+          const err = Math.abs(got[0] - air);
+          worst = Math.max(worst, err / (1000 / hz));
+          n++;
+          expect(err, `${hz} Hz, ${air} ms, seed ${seed}`).toBeLessThanOrEqual(Math.max(30, 2.2 * (1000 / hz)));
+        }
+      }
+    }
+    console.log(`jump timing: ${n} jumps, worst error ${worst.toFixed(2)} readings`);
+  });
+
+  it('times a phone dropped on a bed and a standing hop', () => {
+    const drop = run([[9.8, 600], [0.2, 319], [30, 40], [11, 60], [9.8, 600]], 60, 0.4, 3)[0];
+    expect(Math.abs(drop - 319)).toBeLessThan(25);
+    const hop = run([[9.8, 600], [16, 80], [1.5, 400], [28, 50], [9.8, 600]], 60, 0.8, 4)[0];
+    expect(Math.abs(hop - 400)).toBeLessThan(25);
+  });
+
+  it('is not fooled by walking, running, a bumpy bus, a phone picked up or put in a pocket', () => {
+    const r = rng(9);
+    const cycle = (lo: number, hi: number, ms: number, dip: number) => {
+      const out: [number, number][] = [];
+      for (let t = 0; t < 20_000; t += ms) out.push([hi, ms * 0.6], [lo, dip]);
+      return out;
+    };
+    expect(run(cycle(7, 15, 520, 90), 60, 1.2, 1)).toEqual([]); // walking
+    expect(run(cycle(3.0, 28, 330, 110), 60, 1.5, 2)).toEqual([]); // running: flight phases are ~110 ms
+    expect(run(cycle(4.2, 17, 260, 150), 60, 1.2, 3)).toEqual([]); // a bus on a bad road
+    const sensor: [number, number][] = [[9.8, 1000], [14, 150], [6, 120], [11, 200], [9.8, 400]]; // picked up
+    expect(run(sensor, 60, 0.6, 4)).toEqual([]);
+    // phone put down on a table: it brakes softly, never weightless
+    expect(run([[9.8, 500], [7.5, 200], [11, 80], [9.8, 800]], 60, 0.3, 5)).toEqual([]);
+    expect(r()).toBeGreaterThan(0);
+  });
+
+  it('never calls skiing a jump: 300 s of carving, bumps and unweighting', () => {
+    const r = rng(77);
+    for (let trial = 0; trial < 30; trial++) {
+      const pieces: [number, number][] = [];
+      for (let t = 0; t < 10_000; ) {
+        // loaded in the turn, then unweighted at the change of edge: dips towards 4.8–6.5, not free fall
+        const load = 11 + r() * 8;
+        const ms1 = 250 + r() * 400;
+        const dip = 4.8 + r() * 1.7;
+        const ms2 = 100 + r() * 250;
+        pieces.push([load, ms1], [dip, ms2]);
+        if (r() < 0.3) pieces.push([22 + r() * 18, 30 + r() * 40]); // a bump
+        t += ms1 + ms2;
+      }
+      const hz = [30, 50, 60, 100][trial % 4];
+      expect(run(pieces, hz, 1.5, trial + 1, 0.3), `trial ${trial}, ${hz} Hz`).toEqual([]);
+    }
   });
 });

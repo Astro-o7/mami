@@ -56,6 +56,7 @@ let lastFixT = 0;
 let draining = false;
 let held: RawFix[] = [];
 let replaying = false;
+let catchAgain = false;
 let lastOngoing = 0;
 // GPS still mode: where we stopped, and recent fixes to decide we've stopped
 let gpsMode: GpsMode = 'active';
@@ -186,7 +187,11 @@ function feed(fix: RawFix) {
  */
 export async function catchUp() {
   const s0 = store.get();
-  if (!isAndroidApp() || !s0.tracking || s0.demo || draining) return;
+  if (!isAndroidApp() || !s0.tracking || s0.demo) return;
+  if (draining) {
+    catchAgain = true; // a Stop press can land while a read is under way: read again when it is done
+    return;
+  }
   draining = true;
   let n = 0;
   let stopAt = 0;
@@ -206,6 +211,10 @@ export async function catchUp() {
     draining = false;
   }
   for (const f of held.splice(0)) feed(f);
+  if (catchAgain) {
+    catchAgain = false;
+    void catchUp();
+  }
   const s = store.get();
   if (n > 20 && s.tracking && s.todayPoints.length) {
     const day = analyzeDay(s.todayKey, s.todayPoints);
@@ -394,6 +403,8 @@ function checkChallenge(day: DaySummary) {
 
 /** Standby: keep the last 20 minutes and start the day once a lift ride shows up in them. */
 function onStandbyPoint(p: TrackPoint, now: number) {
+  // a vague fix (a train, a car park under a roof) is good enough for a speed, not to decide you rode a lift
+  if (p.acc > 40) return;
   standbyBuf.push(p);
   while (standbyBuf.length && p.t - standbyBuf[0].t > 20 * 60_000) standbyBuf.shift();
   if (!isHidden() || now - lastUi > UI_MS) {

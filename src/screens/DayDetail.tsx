@@ -8,6 +8,7 @@ import { liftById } from '../data/resort';
 import { fmtDuration, fmtKm, fmtRace, fmtTime } from '../lib/geo';
 import { loadPoints } from '../lib/services';
 import { speedOn, store, useStore } from '../lib/store';
+import { signalOf } from '../lib/signal';
 import type { DaySummary, TrackPoint } from '../lib/tracker/types';
 
 export function DayDetail({ date: initial, onBack }: { date: string; onBack: () => void }) {
@@ -30,6 +31,7 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
 
   const run = runIdx != null ? day?.runs[runIdx] : null;
   const range: [number, number] | undefined = run ? [run.i0, Math.min(run.i1, points.length - 1)] : undefined;
+  const signal = useMemo(() => signalOf(points), [points]);
   const shown = useMemo(() => (range ? points.slice(range[0], range[1] + 1) : points), [points, range?.[0], range?.[1]]);
   const segs = useMemo(() => (range ? [] : day?.segments ?? []), [day, range?.[0]]);
   const dayList = Object.keys(days)
@@ -99,6 +101,12 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
           )}
         </div>
         <SpeedChart points={shown} segments={segs} onScrub={setScrub} />
+        {!run && signal.n > 50 && (
+          <div className="muted small" style={{ marginTop: 8 }}>
+            {t('Recording', 'Meting')}: {signal.n.toLocaleString(locale())} {t('fixes', 'metingen')} · {t('every', 'om de')} {signal.every.toLocaleString(locale(), { maximumFractionDigits: 1 })} s ·{' '}
+            {signal.gaps ? `${signal.gaps} ${signal.gaps === 1 ? t('gap', 'gat') : t('gaps', 'gaten')} (${t('longest', 'langste')} ${signal.longest} s)` : t('no gaps', 'geen gaten')}
+          </div>
+        )}
       </div>
       )}
 

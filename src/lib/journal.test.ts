@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   feed: null as null | ((f: RawFix) => void),
   journal: [] as RawFix[],
   stopAt: 0,
+  gate: null as null | Promise<void>,
   notes: [] as { title: string; text: string; stop: string }[]
 }));
 
@@ -20,6 +21,7 @@ vi.mock('./tracker/source', () => ({
 vi.mock('./power', () => ({
   isAndroidApp: () => true,
   drainFixes: async () => {
+    if (h.gate) await h.gate;
     const r = { fixes: h.journal, stopAt: h.stopAt };
     h.journal = [];
     h.stopAt = 0;
@@ -95,6 +97,87 @@ describe('recording while the screen is off', () => {
     await services.catchUp();
     expect(store.get().tracking).toBe(true);
     await services.stopTracking();
+    vi.useRealTimers();
+  });
+
+  it('holds live fixes that arrive while the journal is read, and keeps the order', async () => {
+    const t0 = new Date(2027, 0, 15, 9, 0).getTime();
+    vi.useFakeTimers({ now: t0, toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'Date'] });
+    const { store, services, simulateFixes } = await setup();
+    const fixes = simulateFixes(21, t0 + 1000, 10 * 60);
+    await services.startTracking();
+    let open!: () => void;
+    h.gate = new Promise<void>((r) => (open = r));
+    h.journal = fixes.slice(0, 400);
+    const done = services.catchUp();
+    fixes.slice(400, 430).forEach((f) => h.feed!(f)); // the page wakes up and live fixes come in mid-read
+    open();
+    h.gate = null;
+    await done;
+    const pts = store.get().todayPoints;
+    const ts = pts.map((p) => p.t);
+    expect(ts).toEqual([...ts].sort((a, b) => a - b));
+    expect(new Set(ts).size).toBe(ts.length);
+    expect(ts[ts.length - 1]).toBe(fixes[429].t); // nothing lost at the end either
+    expect(Math.max(...ts.slice(1).map((t, i) => t - ts[i]))).toBeLessThan(5000);
+    await services.stopTracking();
+    vi.useRealTimers();
+  });
+
+  it('leaves out fixes from another day', async () => {
+    const t0 = new Date(2027, 0, 16, 9, 0).getTime();
+    vi.useFakeTimers({ now: t0, toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'Date'] });
+    const { store, services, simulateFixes } = await setup();
+    await services.startTracking();
+    const yesterday = simulateFixes(31, t0 - 26 * 3600_000, 60);
+    const now = simulateFixes(32, t0 + 1000, 120);
+    h.journal = [...yesterday, ...now];
+    await services.catchUp();
+    const pts = store.get().todayPoints;
+    expect(pts.length).toBeGreaterThan(100);
+    expect(pts.every((p) => p.t >= t0)).toBe(true);
+    await services.stopTracking();
+    vi.useRealTimers();
+  });
+
+  it('after a restart mid-recording, only adds what the saved day does not have', async () => {
+    const t0 = new Date(2027, 0, 17, 9, 0).getTime();
+    vi.useFakeTimers({ now: t0, toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'Date'] });
+    const { store, services, simulateFixes } = await setup();
+    const { ls } = await import('./safeStorage');
+    const { Recorder } = await import('./tracker/recorder');
+    const fixes = simulateFixes(41, t0 + 1000, 5 * 60);
+    // the saved day has the first 100 s
+    const rec = new Recorder();
+    const saved = fixes.slice(0, 100).map((f) => rec.push(f)!).filter(Boolean);
+    store.set({ todayKey: new Date(t0).toISOString().slice(0, 10), todayPoints: saved });
+    ls.set('mami.tracking', '1');
+    h.journal = fixes; // the journal reaches back further than what was saved
+    await services.startTracking(); // resumes, and catches up by itself
+    await vi.advanceTimersByTimeAsync(50);
+    const ts = store.get().todayPoints.map((p) => p.t);
+    expect(new Set(ts).size).toBe(ts.length);
+    expect(ts).toEqual([...ts].sort((a, b) => a - b));
+    expect(ts.length).toBeGreaterThan(fixes.length * 0.9);
+    await services.stopTracking();
+    vi.useRealTimers();
+  });
+
+  it('still stops when Stop is pressed while a read is under way', async () => {
+    const t0 = new Date(2027, 0, 18, 9, 0).getTime();
+    vi.useFakeTimers({ now: t0, toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'Date'] });
+    const { store, services } = await setup();
+    await services.startTracking();
+    let open!: () => void;
+    h.gate = new Promise<void>((r) => (open = r));
+    const first = services.catchUp(); // reading...
+    h.stopAt = Date.now() + 1; // ...Stop pressed meanwhile: the notification's own catch-up call finds a read going
+    await services.catchUp();
+    open();
+    h.gate = null;
+    await first;
+    await vi.advanceTimersByTimeAsync(10);
+    expect(store.get().tracking).toBe(false);
     vi.useRealTimers();
   });
 });
