@@ -12,7 +12,8 @@
     "fetch-osm": "node scripts/fetch-osm.mjs",
     "icons": "node scripts/make-icons.mjs",
     "native:sync": "npm run build && npx cap sync",
-    "build:embed": "VITE_EMBED=1 vite build --outDir dist-embed"
+    "build:embed": "VITE_EMBED=1 vite build --outDir dist-embed",
+    "test:firebase": "firebase emulators:exec --only firestore,auth --project demo-mami \"vitest run src/lib/backend/firebase.emulator.test.ts\""
   },
   "dependencies": {
     "@capacitor-community/background-geolocation": "^1.2.25",

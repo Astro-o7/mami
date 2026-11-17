@@ -156,7 +156,7 @@ export function MapView(props: MapViewProps) {
           ? `<div class="home-pin">${iconHtml('home', 13)}<span>${poi.name}</span></div>`
           : `<div class="poi-pin">${iconHtml(POI_ICON[poi.kind], 14)}</div>`;
       L.marker(poi.pos, { pane: 'labels', zIndexOffset: poi.kind === 'home' ? 500 : 0, icon: L.divIcon({ className: '', html, iconSize: [24, 24], iconAnchor: [12, 12] }) })
-        .bindPopup(`<b>${poi.name}</b>`)
+        .bindPopup(`<b>${esc(poi.name)}</b>`)
         .addTo(pistes);
     }
     const syncLabels = () => (m.getZoom() >= LABEL_ZOOM ? labels.addTo(m) : labels.remove());
@@ -267,10 +267,10 @@ export function MapView(props: MapViewProps) {
       const me = mbr.uid === props.meUid;
       const size = me ? 18 : 14;
       const key = `${mbr.activity}|${me}|${mbr.color}|${photoOf(store.get(), mbr.uid)?.length ?? 0}`;
-      const popup = `<b>${me ? t('You', 'Jij') : mbr.name}</b><br>${mbr.activity === 'lift' ? t('On a lift', 'In de lift') : mbr.activity === 'ski' ? (speedOn() ? `${t('Skiing', 'Skiën')} · ${Math.round(mbr.speed * 3.6)} ${kmh()}` : t('Skiing', 'Skiën')) : t('Taking a break', 'Even pauze')}<br><span class="sub">${t('Updated', 'Bijgewerkt')} ${Math.max(0, Math.round((Date.now() - mbr.t) / 60000))} ${t('min ago', 'min geleden')}</span>`;
-      const photo = photoOf(store.get(), mbr.uid);
+      const popup = `<b>${esc(me ? t('You', 'Jij') : mbr.name)}</b><br>${mbr.activity === 'lift' ? t('On a lift', 'In de lift') : mbr.activity === 'ski' ? (speedOn() ? `${t('Skiing', 'Skiën')} · ${Math.round(mbr.speed * 3.6)} ${kmh()}` : t('Skiing', 'Skiën')) : t('Taking a break', 'Even pauze')}<br><span class="sub">${t('Updated', 'Bijgewerkt')} ${Math.max(0, Math.round((Date.now() - mbr.t) / 60000))} ${t('min ago', 'min geleden')}</span>`;
+      const photo = safeImage(photoOf(store.get(), mbr.uid));
       const px = photo ? size + 8 : size; // a face needs a little more room than a dot
-      const icon = () => L.divIcon({ className: '', html: `<div class="member-dot ${mbr.activity} ${me ? 'me' : ''} ${photo ? 'photo' : ''}" style="background:${photo ? `url(${photo})` : me ? 'var(--accent)' : mbr.color}"></div>`, iconSize: [px, px], iconAnchor: [px / 2, px / 2] });
+      const icon = () => L.divIcon({ className: '', html: `<div class="member-dot ${esc(mbr.activity)} ${me ? 'me' : ''} ${photo ? 'photo' : ''}" style="background:${photo ? `url(${photo})` : me ? 'var(--accent)' : safeColor(mbr.color)}"></div>`, iconSize: [px, px], iconAnchor: [px / 2, px / 2] });
       seen.add(mbr.uid);
       const have = memberMarks.current.get(mbr.uid);
       if (have) {
@@ -284,7 +284,7 @@ export function MapView(props: MapViewProps) {
         continue;
       }
       const m = L.marker([mbr.lat, mbr.lng], { icon: icon(), zIndexOffset: me ? 800 : 500 })
-        .bindTooltip(me ? t('You', 'Jij') : mbr.name.split(' ')[0], { className: 'name-tag', direction: 'top', offset: [0, -8], permanent: false })
+        .bindTooltip(esc(me ? t('You', 'Jij') : mbr.name.split(' ')[0]), { className: 'name-tag', direction: 'top', offset: [0, -8], permanent: false })
         .bindPopup(popup)
         .addTo(g);
       memberMarks.current.set(mbr.uid, { m, key });
@@ -303,7 +303,7 @@ export function MapView(props: MapViewProps) {
     g.clearLayers();
     for (const m of props.meetups ?? []) {
       L.marker([m.lat, m.lng], { icon: L.divIcon({ className: '', html: `<div class="meet-pin ${m.kind === 'sos' ? 'sos' : ''}">${iconHtml(m.kind === 'sos' ? 'alert' : 'users', 14, m.kind === 'sos' ? '#fff' : '#06162f')}</div>`, iconSize: [30, 30], iconAnchor: [15, 34] }), zIndexOffset: 700 })
-        .bindPopup(`<b>${m.title}</b><br>${m.place} · ${new Date(m.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}<br><span class="sub">${t('by', 'door')} ${m.byName}</span>`)
+        .bindPopup(`<b>${esc(m.title)}</b><br>${esc(m.place)} · ${new Date(m.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}<br><span class="sub">${t('by', 'door')} ${esc(m.byName)}</span>`)
         .addTo(g);
     }
   }, [props.meetups]);
@@ -315,8 +315,9 @@ export function MapView(props: MapViewProps) {
     const g = layers.current.photos as L.LayerGroup;
     g.clearLayers();
     for (const p of props.photos ?? []) {
-      if (p.lat == null || p.lng == null) continue;
-      L.marker([p.lat, p.lng], { pane: 'labels', icon: L.divIcon({ className: '', html: `<div class="photo-pin" style="border-color:${p.color}"><img src="${p.data}" alt=""></div>`, iconSize: [0, 0] }) })
+      const img = safeImage(p.data);
+      if (p.lat == null || p.lng == null || !img) continue;
+      L.marker([p.lat, p.lng], { pane: 'labels', icon: L.divIcon({ className: '', html: `<div class="photo-pin" style="border-color:${safeColor(p.color)}"><img src="${img}" alt=""></div>`, iconSize: [0, 0] }) })
         .on('click', () => onPhoto.current?.(p.id))
         .addTo(g);
     }
@@ -324,6 +325,12 @@ export function MapView(props: MapViewProps) {
 
   return <div ref={el} className="map" />;
 }
+
+/** Text and attribute values from other people (names, meetup titles) go into Leaflet's HTML. */
+export const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+/** Only a plain colour or an image data URL ever reaches a style attribute. */
+const safeColor = (c: string) => (/^#[0-9a-fA-F]{3,8}$/.test(c) ? c : '#94a3b8');
+const safeImage = (u?: string) => (u && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : undefined);
 
 const REDUCE = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 

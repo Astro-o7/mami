@@ -193,6 +193,12 @@ export interface Backend {
   publishTrack(tr: SharedTrack): Promise<void>;
   getTracks(date: string): Promise<SharedTrack[]>;
 
+  /**
+   * Removes everything you put into the group (position, stats, tracks, jumps, photos, votes,
+   * your meetups, your profile) and signs you out. Lift reports stay: they are about the lift.
+   */
+  deleteMyData(): Promise<void>;
+
   /** Registers this device for background push. Returns false when unsupported. */
   enablePush(): Promise<boolean>;
 }

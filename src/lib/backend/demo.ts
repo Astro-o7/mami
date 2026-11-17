@@ -408,6 +408,24 @@ export function createDemoBackend(): Backend {
       const mine = myTracks.get(date);
       return [...friends.map((f, i) => ({ uid: f.uid, name: f.name, color: f.color, date, flat: friendDay(i, date).flat })), ...(mine ? [mine] : [])];
     },
+    async deleteMyData() {
+      myLoc = null;
+      myTracks.clear();
+      jumps = jumps.filter((j) => j.by !== 'me');
+      photos = photos.filter((p) => p.by !== 'me');
+      votes = votes.filter((v) => v.voter !== 'me');
+      saved.meetups = saved.meetups.filter((m) => m.by !== 'me');
+      saved.stats = null;
+      saved.me = null;
+      save(saved);
+      savePhotos();
+      emitStats();
+      emitMeetups();
+      emitPhotos();
+      emitVotes();
+      emitJumps();
+      authCbs.forEach((cb) => cb(null));
+    },
     async enablePush() {
       if (!('Notification' in window)) return false;
       return (await Notification.requestPermission()) === 'granted';

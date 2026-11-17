@@ -1,21 +1,26 @@
 import { initializeApp } from 'firebase/app';
 import {
+  connectAuthEmulator,
   createUserWithEmailAndPassword,
   getAuth,
+  inMemoryPersistence,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signOut as fbSignOut,
   updateProfile as fbUpdateProfile,
   browserLocalPersistence,
-  setPersistence
+  setPersistence,
+  type User
 } from 'firebase/auth';
 import {
   arrayUnion,
   collection,
+  connectFirestoreEmulator,
   deleteDoc,
   doc,
   getDoc,
   initializeFirestore,
+  memoryLocalCache,
   onSnapshot,
   persistentLocalCache,
   addDoc,
@@ -25,7 +30,8 @@ import {
   query,
   where
 } from 'firebase/firestore';
-import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type LiftStatus, type Member, type MemberStats, type ParkJump, type Photo, type SharedTrack, type Vote } from './types';
+import { WRONG_CODE } from './codes';
+import { AVATAR_COLORS, type Backend, type LiveLocation, type Meetup, type LiftStatus, type Member, type MemberStats, type ParkJump, type Photo, type SharedTrack, type Vote } from './types';
 
 // Firestore layout (see firestore.rules):
 //   members/{uid}   profile + FCM tokens
@@ -38,9 +44,21 @@ import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup
 //   jumps/{id}      fun park jumps (airtime, speed, rotation)
 //   lifts/{liftId}  today's lift status from the crew (closed, stopped, long queue)
 
-export function createFirebaseBackend(): Backend {
-  const env = import.meta.env;
-  const config = {
+export interface FirebaseOptions {
+  /** the web app config; from the VITE_FIREBASE_* variables when left out */
+  config?: Record<string, string | undefined>;
+  /** talk to the local emulators instead of the real project (development and the tests) */
+  emulator?: { host: string; firestore: number; auth: number };
+  /** no browser storage (tests under Node): keep the session and the cache in memory */
+  memory?: boolean;
+  /** a second, third… app in one process, each with its own signed-in user (the tests) */
+  name?: string;
+}
+
+
+export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
+  const env = import.meta.env ?? {};
+  const config = opts.config ?? {
     apiKey: env.VITE_FIREBASE_API_KEY,
     authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
     projectId: env.VITE_FIREBASE_PROJECT_ID,
@@ -48,11 +66,16 @@ export function createFirebaseBackend(): Backend {
     messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
     appId: env.VITE_FIREBASE_APP_ID
   };
-  const app = initializeApp(config);
+  const app = initializeApp(config, opts.name ?? '[DEFAULT]');
   const auth = getAuth(app);
-  void setPersistence(auth, browserLocalPersistence);
+  void setPersistence(auth, opts.memory ? inMemoryPersistence : browserLocalPersistence).catch(() => {});
   // offline cache: the mountain has dead spots, writes queue up and sync later
-  const db = initializeFirestore(app, { localCache: persistentLocalCache(), ignoreUndefinedProperties: true });
+  const db = initializeFirestore(app, { localCache: opts.memory ? memoryLocalCache() : persistentLocalCache(), ignoreUndefinedProperties: true });
+  const emu = opts.emulator ?? (env.VITE_FIREBASE_EMULATOR ? { host: String(env.VITE_FIREBASE_EMULATOR) === '1' ? '127.0.0.1' : String(env.VITE_FIREBASE_EMULATOR), firestore: 8080, auth: 9099 } : null);
+  if (emu) {
+    connectFirestoreEmulator(db, emu.host, emu.firestore);
+    connectAuthEmulator(auth, `http://${emu.host}:${emu.auth}`, { disableWarnings: true });
+  }
   let me: Member | null = null;
   let authCb: ((m: Member | null) => void) | null = null;
   let signingUp = false;
@@ -61,6 +84,21 @@ export function createFirebaseBackend(): Backend {
   const requireMe = () => {
     if (!me) throw new Error('Not signed in');
     return me;
+  };
+
+  const memberRef = (uid: string) => doc(db, 'members', uid);
+  const toMember = (u: User, d: Partial<Member> | undefined): Member => ({
+    uid: u.uid,
+    name: d?.name ?? u.displayName ?? 'Skier',
+    color: d?.color ?? AVATAR_COLORS[0],
+    birthYear: d?.birthYear,
+    admin: d?.admin === true,
+    photo: d?.photo ?? undefined
+  });
+  /** Your own profile, or null when you have an account but never got into the group. */
+  const loadMember = async (u: User): Promise<Member | null> => {
+    const snap = await getDoc(memberRef(u.uid));
+    return snap.exists() ? toMember(u, snap.data() as Partial<Member>) : null;
   };
 
   return {
@@ -75,42 +113,73 @@ export function createFirebaseBackend(): Backend {
         }
         // during sign-up the profile doc doesn't exist yet; signUp() emits once it does
         if (signingUp) return;
-        const snap = await getDoc(doc(db, 'members', u.uid));
-        if (!snap.exists()) {
+        try {
+          me = await loadMember(u);
+        } catch (e) {
+          // no reception at start-up: Firestore's cache usually answers; if not, stay signed out
+          // on screen rather than half signed in (the next start tries again)
+          console.warn('Mami: could not load your profile', e);
           me = null;
-          cb(null);
-          return;
         }
-        const data = snap.data() as Partial<Member> | undefined;
-        me = { uid: u.uid, name: data?.name ?? u.displayName ?? 'Skier', color: data?.color ?? AVATAR_COLORS[0], birthYear: data?.birthYear, admin: data?.admin === true, photo: data?.photo };
         cb(me);
       });
     },
     async signIn(email, password) {
       await signInWithEmailAndPassword(auth, email.trim(), password);
     },
+    /**
+     * Makes the account and then the profile. The group code is checked by the server when the
+     * profile is written (see firestore.rules), so it isn't in the app. A wrong code leaves an
+     * account without a profile; trying again with the right code picks that account up.
+     */
     async signUp(email, password, name, code, birthYear) {
-      if (code.trim().toUpperCase() !== GROUP_CODE.toUpperCase()) throw new Error("That group code isn't right — ask the organiser.");
       signingUp = true;
       try {
-        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        let user: User;
+        try {
+          user = (await createUserWithEmailAndPassword(auth, email.trim(), password)).user;
+        } catch (e) {
+          if ((e as { code?: string }).code !== 'auth/email-already-in-use') throw e;
+          // an earlier try got as far as the account (wrong code, or the connection dropped)
+          user = (await signInWithEmailAndPassword(auth, email.trim(), password)).user;
+          const existing = await loadMember(user).catch(() => null);
+          if (existing) {
+            me = existing; // already in the group: this is just signing in
+            authCb?.(me);
+            return;
+          }
+        }
         const color = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
-        await fbUpdateProfile(cred.user, { displayName: name.trim() });
-        await setDoc(doc(db, 'members', cred.user.uid), { uid: cred.user.uid, name: name.trim(), color, code: code.trim().toUpperCase(), joinedAt: Date.now(), ...(birthYear ? { birthYear } : {}) });
-        me = { uid: cred.user.uid, name: name.trim(), color, birthYear };
+        const clean = name.trim().slice(0, 40);
+        try {
+          await setDoc(memberRef(user.uid), { uid: user.uid, name: clean, color, code: code.trim().toUpperCase(), joinedAt: Date.now(), ...(birthYear ? { birthYear } : {}) });
+        } catch (e) {
+          await fbSignOut(auth).catch(() => {});
+          if ((e as { code?: string }).code === 'permission-denied') throw new Error(WRONG_CODE);
+          throw e;
+        }
+        await fbUpdateProfile(user, { displayName: clean }).catch(() => {});
+        me = { uid: user.uid, name: clean, color, birthYear };
       } finally {
         signingUp = false;
       }
       authCb?.(me);
     },
     async signOut() {
+      // nobody should stay on the map after signing out
+      if (me) await deleteDoc(doc(db, 'live', me.uid)).catch(() => {});
       await fbSignOut(auth);
     },
     async updateProfile(p) {
       const u = requireMe();
       // a removed photo is stored as null so the field really goes away
-      await updateDoc(doc(db, 'members', u.uid), { ...p, ...('photo' in p && !p.photo ? { photo: null } : {}) });
-      me = { ...u, ...p };
+      const patch: Record<string, string | number | null> = {};
+      if (p.name != null) patch.name = p.name.trim().slice(0, 40) || u.name;
+      if (p.color != null) patch.color = p.color;
+      if (p.birthYear != null) patch.birthYear = p.birthYear;
+      if ('photo' in p) patch.photo = p.photo || null;
+      await updateDoc(memberRef(u.uid), patch);
+      me = { ...u, ...p, ...(patch.name ? { name: patch.name as string } : {}) };
     },
     async publishLocation(loc) {
       const u = requireMe();
@@ -121,14 +190,15 @@ export function createFirebaseBackend(): Backend {
       return onSnapshot(collection(db, 'live'), (s) => {
         // hide anyone whose last update is older than 30 min — they've gone home
         const cutoff = Date.now() - 30 * 60_000;
-        cb(s.docs.map((d) => d.data() as LiveLocation).filter((l) => l.t > cutoff));
+        // who it is comes from the document's id, never from what's written inside
+        cb(s.docs.map((d) => ({ ...(d.data() as LiveLocation), uid: d.id })).filter((l) => l.t > cutoff));
       }, logErr('locations'));
     },
     async publishStats(s: MemberStats) {
       await setDoc(doc(db, 'stats', requireMe().uid), s);
     },
     onStats(cb) {
-      return onSnapshot(collection(db, 'stats'), (s) => cb(s.docs.map((d) => d.data() as MemberStats)), logErr('stats'));
+      return onSnapshot(collection(db, 'stats'), (s) => cb(s.docs.map((d) => ({ ...(d.data() as MemberStats), uid: d.id }))), logErr('stats'));
     },
     async createMeetup(m) {
       const u = requireMe();
@@ -183,6 +253,15 @@ export function createFirebaseBackend(): Backend {
     async getTracks(date) {
       const s = await getDocs(query(collection(db, 'tracks'), where('date', '==', date)));
       return s.docs.map((d) => d.data() as SharedTrack);
+    },
+    async deleteMyData() {
+      const u = requireMe();
+      const mine = async (col: string, field: string) => (await getDocs(query(collection(db, col), where(field, '==', u.uid)))).docs.map((d) => d.ref);
+      const refs = [doc(db, 'live', u.uid), doc(db, 'stats', u.uid), ...(await mine('tracks', 'uid')), ...(await mine('jumps', 'by')), ...(await mine('photos', 'by')), ...(await mine('votes', 'voter')), ...(await mine('meetups', 'by'))];
+      for (const r of refs) await deleteDoc(r);
+      await deleteDoc(memberRef(u.uid));
+      me = null;
+      await fbSignOut(auth);
     },
     async enablePush() {
       if (!('Notification' in window) || !('serviceWorker' in navigator)) return false;

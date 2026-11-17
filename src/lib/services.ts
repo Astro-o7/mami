@@ -107,7 +107,11 @@ export async function boot() {
     void publishStats();
     // resume tracking after a reload or the OS killing the tab
     if (ls.get(TRACKING_KEY) === '1' && !store.get().tracking) void startTracking();
-    else maybeAutoStart();
+    else {
+      // not recording: a dot left behind when the phone died mid-day shouldn't linger on the crew's map
+      if (!store.get().tracking) void backend.publishLocation(null).catch(() => {});
+      maybeAutoStart();
+    }
   });
 
   setInterval(checkSchedule, 30_000);
@@ -762,6 +766,20 @@ function checkSchedule() {
       navigator.vibrate?.([200, 100, 200]);
     }
   }
+}
+
+// ---------- privacy ----------
+
+/** Removes your data from the group and from this phone, then signs you out. */
+export async function deleteMyData() {
+  const { backend, tracking } = store.get();
+  if (tracking) await stopTracking();
+  await backend?.deleteMyData();
+  const days = Object.keys(store.get().days);
+  for (const d of days) await deletePoints(d);
+  await del('days');
+  for (const k of [TRACKING_KEY, STOPPED_KEY, 'mami.flags', 'mami.unlocked', 'mami.air']) ls.remove(k);
+  store.set({ days: {}, todayPoints: [], flags: {}, unlocked: {}, air: {}, live: undefined, overlay: undefined });
 }
 
 // ---------- crew games ----------

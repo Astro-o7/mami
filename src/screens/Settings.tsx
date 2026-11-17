@@ -11,7 +11,7 @@ import { downloadStyle, offlineSince, tileList, TILE_STYLES } from '../lib/offli
 import { MAP_STYLES } from '../components/MapView';
 import { resetTour } from '../components/Tour';
 import { PocketCheck } from '../components/PocketCheck';
-import { clearSimulated, publishStats, simulateDay, stopTracking } from '../lib/services';
+import { clearSimulated, publishStats, simulateDay, stopTracking, deleteMyData } from '../lib/services';
 import { dateKey, isAdmin, SPEED_AGE, speedOn, store, toast, useStore, type MapStyle, type Settings as SettingsT } from '../lib/store';
 
 type GroupId = 'look' | 'profile' | 'day' | 'offline' | 'speed' | 'privacy' | 'alerts' | 'try' | 'admin' | 'about';
@@ -207,6 +207,13 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
                 }}
               />
             </Row>
+            <div className="muted small" style={{ padding: '10px 2px 4px' }}>
+              {t(
+                'Only people who joined with the group code see anything. Your position is taken off the map when you stop, sign out or switch this off, and the crew hides anyone not seen for 30 minutes. Your birth year stays private.',
+                'Alleen wie met de groepscode lid is ziet iets. Je positie gaat van de kaart als je stopt, uitlogt of dit uitzet, en de crew verbergt iedereen die 30 minuten niet gezien is. Je geboortejaar blijft privé.'
+              )}
+            </div>
+            <DeleteMine />
           </Group>
 
           <Group id="alerts" title={t('Alerts', 'Meldingen')}>
@@ -410,6 +417,39 @@ function Row({ title, sub, children }: { title: string; sub?: string; children: 
         {sub && <div className="sub">{sub}</div>}
       </div>
       {children}
+    </div>
+  );
+}
+
+/** Everything you put into the group, gone: two taps, the second one red. */
+function DeleteMine() {
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div style={{ marginTop: 8 }}>
+      <button
+        className={`btn sm block ${sure ? 'danger' : 'ghost'}`}
+        disabled={busy}
+        onClick={async () => {
+          if (!sure) return setSure(true);
+          setBusy(true);
+          try {
+            await deleteMyData();
+          } catch {
+            setBusy(false);
+            setSure(false);
+            toast('alert', t('Couldn’t delete everything', 'Niet alles kon verwijderd worden'), t('Check your connection and try again.', 'Controleer je verbinding en probeer het opnieuw.'), 6000, 'bad');
+          }
+        }}
+        style={sure ? undefined : { color: 'var(--bad)' }}
+      >
+        {busy ? t('Deleting…', 'Bezig met verwijderen…') : sure ? t('Yes, delete my data and sign me out', 'Ja, verwijder mijn gegevens en log me uit') : t('Delete my data from the group', 'Verwijder mijn gegevens uit de groep')}
+      </button>
+      {sure && !busy && (
+        <div className="muted small" style={{ marginTop: 6 }}>
+          {t('Removes your position, stats, tracks, jumps, photos, votes and meetups, and your days on this phone. This can’t be undone.', 'Verwijdert je positie, statistieken, routes, sprongen, foto’s, stemmen en afspraken, en je dagen op deze telefoon. Dit kan niet ongedaan worden.')}
+        </div>
+      )}
     </div>
   );
 }

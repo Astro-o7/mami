@@ -46,7 +46,7 @@ async function setup() {
       mode: 'demo', onAuth: unsub, signIn: noop, signUp: noop, signOut: noop, updateProfile: noop,
       publishLocation: noop, onLocations: unsub, publishStats: noop, onStats: unsub, createMeetup: noop, rsvp: noop,
       deleteMeetup: noop, onMeetups: unsub, vote: noop, onVotes: unsub, addPhoto: noop, deletePhoto: noop, onPhotos: unsub,
-      addJump: noop, onJumps: unsub, setLiftStatus: noop, onLiftStatus: unsub, publishTrack: noop, getTracks: async () => [], enablePush: async () => false
+      addJump: noop, onJumps: unsub, setLiftStatus: noop, onLiftStatus: unsub, publishTrack: noop, getTracks: async () => [], enablePush: async () => false, deleteMyData: noop
     }
   });
   return { store, services, simulateFixes };

@@ -5,6 +5,7 @@ import { t } from '../lib/i18n';
 import { LogoMark, MOTTO, Wordmark } from '../brand/Logo';
 import { useStore } from '../lib/store';
 import { GROUP_CODE } from '../lib/backend/types';
+import { WRONG_CODE } from '../lib/backend/codes';
 
 export function Snowfall({ count = 36 }: { count?: number }) {
   const flakes = useMemo(
@@ -50,7 +51,7 @@ export function Login() {
       } else await backend.signIn(email, password);
     } catch (x) {
       const msg = (x as Error).message.replace('Firebase: ', '');
-      setErr(/invalid-credential|wrong-password|user-not-found/.test(msg) ? t('Email or password is incorrect.', 'E-mail of wachtwoord klopt niet.') : /email-already/.test(msg) ? t('That email already has an account — sign in instead.', 'Dit e-mailadres heeft al een account — log in.') : msg);
+      setErr(msg === WRONG_CODE ? t('That group code isn’t right. Ask the organiser.', 'Die groepscode klopt niet. Vraag het aan de organisator.') : /invalid-credential|wrong-password|user-not-found/.test(msg) ? t('Email or password is incorrect.', 'E-mail of wachtwoord klopt niet.') : /email-already/.test(msg) ? t('That email already has an account — sign in instead.', 'Dit e-mailadres heeft al een account — log in.') : msg);
     } finally {
       setBusy(false);
     }
