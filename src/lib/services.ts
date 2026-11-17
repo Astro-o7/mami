@@ -105,8 +105,9 @@ export async function boot() {
     subs.push(backend.onLiftStatus(onLiftStatus));
     watchScreen();
     void publishStats();
-    // resume tracking after a reload or the OS killing the tab
-    if (ls.get(TRACKING_KEY) === '1' && !store.get().tracking) void startTracking();
+    // resume tracking after a reload or the OS killing the app, the way it was
+    const resume = resumeMode();
+    if (resume && !store.get().tracking) void startTracking({ standby: resume === 'standby', resume: true });
     else {
       // not recording: a dot left behind when the phone died mid-day shouldn't linger on the crew's map
       if (!store.get().tracking) void backend.publishLocation(null).catch(() => {});
@@ -150,19 +151,41 @@ function maybeAutoStart() {
   if (now.getHours() >= 7 && now < end) void startTracking({ standby: true });
 }
 
-export async function startTracking(opts: { demo?: boolean; standby?: boolean } = {}) {
+/**
+ * What to pick up after the app was closed mid-recording: the same mode, but only on the same
+ * day and before the day's stop time. A phone that died at three and is opened at seven, or the
+ * next morning, starts fresh instead of recording a night.
+ */
+export function resumeMode(now = new Date()): 'record' | 'standby' | null {
+  const k = ls.get(TRACKING_KEY);
+  if (!k) return null;
+  const [mode, day] = k.includes(':') ? k.split(':') : ['record', dateKey(now.getTime())]; // '1' from older versions
+  const stop = store.get().settings.autoStop;
+  const end = new Date(now);
+  if (stop) {
+    const [h, m] = stop.split(':').map(Number);
+    end.setHours(h, m, 0, 0);
+  }
+  if (day !== dateKey(now.getTime()) || (stop && now >= end)) {
+    ls.remove(TRACKING_KEY);
+    return null;
+  }
+  return mode === 'standby' ? 'standby' : 'record';
+}
+
+export async function startTracking(opts: { demo?: boolean; standby?: boolean; resume?: boolean } = {}) {
   const s = store.get();
   if (s.tracking) return;
   rollDay();
-  const resuming = ls.get(TRACKING_KEY) === '1'; // the app was restarted during a recording
+  const resuming = !!opts.resume && !!ls.get(TRACKING_KEY); // the app was restarted during a recording
   recorder = new Recorder();
   standbyBuf = [];
   gpsMode = 'active';
   anchor = null;
   recent = [];
   lastFixT = resuming ? (s.todayPoints[s.todayPoints.length - 1]?.t ?? 0) : 0;
-  if (!opts.demo) ls.set(TRACKING_KEY, '1');
-  store.set({ tracking: true, demo: !!opts.demo, standby: !!opts.standby && !opts.demo, trackingSince: Date.now(), gpsError: undefined });
+  if (!opts.demo) ls.set(TRACKING_KEY, `${opts.standby ? 'standby' : 'record'}:${dateKey()}`);
+  store.set({ gpsStill: false, tracking: true, demo: !!opts.demo, standby: !!opts.standby && !opts.demo, trackingSince: Date.now(), gpsError: undefined });
   source = opts.demo ? demoSource(onPoint) : await startFixSource(feed, (msg) => store.set({ gpsError: msg }));
   if (s.settings.keepAwake) void requestWakeLock();
   if (!opts.demo && isAndroidApp()) {
@@ -286,6 +309,7 @@ export function keepGpsActive(on: boolean) {
   if (on && source && gpsMode === 'still') {
     gpsMode = 'active';
     source.setMode('active');
+    store.set({ gpsStill: false });
     anchor = null;
     recent = [];
   }
@@ -298,6 +322,7 @@ function trackStillness(fix: RawFix) {
     if (anchor && haversine(anchor.lat, anchor.lng, fix.lat, fix.lng) > STILL_DISTANCE) {
       gpsMode = 'active';
       source.setMode('active');
+      store.set({ gpsStill: false });
       setTimeout(() => refreshOngoing(true), 2000);
       // close the stop with a point at the spot, so a lunch counts for its whole length
       const back = recorder.push({ t: fix.t - 1000, lat: anchor.lat, lng: anchor.lng, alt: null, acc: 10, speed: 0, heading: null });
@@ -317,6 +342,7 @@ function trackStillness(fix: RawFix) {
     gpsMode = 'still';
     anchor = { lat, lng, t: fix.t };
     source.setMode('still');
+    store.set({ gpsStill: true });
     setTimeout(() => refreshOngoing(true), 2000);
   }
 }
@@ -422,6 +448,7 @@ function onStandbyPoint(p: TrackPoint, now: number) {
   const s = store.get();
   s.todayPoints.push(...standbyBuf.slice(Math.max(0, ride.i0 - 5)));
   standbyBuf = [];
+  ls.set(TRACKING_KEY, `record:${dateKey()}`);
   store.set({ standby: false, trackingSince: ride.start, todayPoints: s.todayPoints });
   toast('lift', t('Ski day started', 'Skidag gestart'), t(`First lift: ${liftById.get(ride.liftId)?.name ?? 'a lift'}. Have fun!`, `Eerste lift: ${liftById.get(ride.liftId)?.name ?? 'een lift'}. Veel plezier!`));
 }
@@ -617,6 +644,7 @@ export function lifetime(): MemberStats {
     if (d.maxSpeed > out.maxSpeed) {
       out.maxSpeed = d.maxSpeed;
       out.maxAt = d.maxAt;
+      out.maxVerified = !!d.maxVerified;
     }
     for (const [k, v] of Object.entries(d.pisteCounts)) out.pisteCounts[k] = (out.pisteCounts[k] ?? 0) + v;
     for (const [k, v] of Object.entries(d.liftCounts)) out.liftCounts[k] = (out.liftCounts[k] ?? 0) + v;
@@ -812,6 +840,7 @@ function withoutSpeed(s: MemberStats): MemberStats {
     ...s,
     maxSpeed: 0,
     maxAt: undefined,
+    maxVerified: undefined,
     skiTime: 0,
     bestByPiste: {},
     bestTimeByPiste: {},

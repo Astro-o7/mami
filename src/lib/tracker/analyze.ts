@@ -29,19 +29,39 @@ export function pisteLength(id: string) {
 const MAX_GAP = 90_000; // don't bridge distance over gaps longer than this
 const MAX_SPEED_ACC = 20; // only trust max speed from good fixes
 
-/** Max speed that held for two consecutive fixes — kills single-sample spikes. */
+/** A Doppler speed the raw positions back up (within 25% + 2 m/s), or one we can't check. */
+const backedUp = (p: TrackPoint) => p.vp == null || p.v <= p.vp * 1.25 + 2;
+
+/**
+ * Max speed that held for two consecutive good fixes, and that the positions agree with. Kills
+ * single-sample spikes and Doppler reflections (a phone near a lift pylon can read 30 km/h too
+ * fast for a few seconds while its position says otherwise).
+ */
 export function sustainedSpeed(pts: TrackPoint[], i: number): number {
   const p = pts[i];
   const q = pts[i - 1];
   if (!q || p.acc > MAX_SPEED_ACC || q.acc > MAX_SPEED_ACC || p.t - q.t > 4000) return 0;
+  if (!backedUp(p) || !backedUp(q)) return 0;
   return Math.min(p.v, q.v);
+}
+
+/**
+ * Distance from one fix to the next along the snow. The positions are trusted only as far as
+ * the speed says you could have moved: standing in a queue, GPS jitter would otherwise add up
+ * to kilometres, and a jump of the position (a reflection off a rock face) isn't a trip.
+ */
+export function stepDist(q: TrackPoint, p: TrackPoint): number {
+  const flat = haversine(q.lat, q.lng, p.lat, p.lng);
+  const d = Math.hypot(flat, p.alt - q.alt);
+  const dt = (p.t - q.t) / 1000;
+  return Math.min(d, ((p.v + q.v) / 2) * dt * 1.3 + 1.5);
 }
 
 function dist(pts: TrackPoint[], i0: number, i1: number) {
   let d = 0;
   for (let i = i0 + 1; i <= i1; i++) {
     if (pts[i].t - pts[i - 1].t > MAX_GAP || pts[i].v < MOVING) continue;
-    d += haversine(pts[i - 1].lat, pts[i - 1].lng, pts[i].lat, pts[i].lng);
+    d += stepDist(pts[i - 1], pts[i]);
   }
   return d;
 }
@@ -265,7 +285,7 @@ export function analyzeDay(date: string, pts: TrackPoint[]): DaySummary {
       }
       // standing still only adds GPS jitter, so distance counts moving fixes only
       if (i > i0 && p.t - pts[i - 1].t < MAX_GAP && p.v >= MOVING) {
-        d += haversine(pts[i - 1].lat, pts[i - 1].lng, p.lat, p.lng);
+        d += stepDist(pts[i - 1], p);
         moving += p.t - pts[i - 1].t;
       }
       const s = sustainedSpeed(pts, i);
@@ -314,6 +334,9 @@ export function analyzeDay(date: string, pts: TrackPoint[]): DaySummary {
     if (maxSpeed > sum.maxSpeed) {
       sum.maxSpeed = maxSpeed;
       sum.maxAt = run.maxAt;
+      // the evidence: the fixes around the top speed, and whether the positions back it up
+      sum.maxEvidence = pts.slice(Math.max(i0, maxI - 3), Math.min(i1, maxI + 3) + 1).map((x) => ({ t: x.t, v: x.v, vp: x.vp, acc: x.acc }));
+      sum.maxVerified = pts[maxI].vp != null && pts[maxI - 1]?.vp != null;
     }
     for (const id of run.pistes) sum.pisteCounts[id] = (sum.pisteCounts[id] ?? 0) + 1;
     for (const [id, ms] of Object.entries(timeByPiste)) {

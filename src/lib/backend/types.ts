@@ -24,6 +24,8 @@ export interface MemberStats {
   vertical: number;
   maxSpeed: number;
   maxAt?: { t: number; lat: number; lng: number };
+  /** the top speed was checked against the raw positions (see sustainedSpeed) */
+  maxVerified?: boolean;
   runs: number;
   skiTime: number;
   pisteCounts: Record<string, number>;

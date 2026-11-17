@@ -225,7 +225,6 @@ function Hero() {
   const stale = !live || Date.now() - live.t > 20_000;
   const speed = tracking && !standby && !stale ? Math.round(live!.v * 3.6) : 0;
   const top = Math.round((day?.maxSpeed ?? 0) * 3.6);
-  const acc = live?.acc;
   const nearest =
     live &&
     resort.lifts
@@ -247,12 +246,7 @@ function Hero() {
             t('Not recording', 'Niet aan het opnemen')
           )}
         </span>
-        {tracking && !demo && (
-          <span className={`chip ${!acc ? '' : acc <= 10 ? 'good' : acc <= 25 ? 'warn' : 'bad'}`} style={{ padding: '3px 9px', fontSize: 11.5 }}>
-            <i className="dot" />
-            <span style={{ color: 'var(--text)' }}>GPS {acc ? `±${acc} m` : t('searching', 'zoeken')}</span>
-          </span>
-        )}
+        {tracking && !demo && <GpsChip />}
       </div>
 
       <div className="hero-number" style={tracking ? undefined : { color: 'var(--faint)' }}>
@@ -300,6 +294,36 @@ function Hero() {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * How the GPS is doing, in a word: its accuracy, resting while you stand still, or how long
+ * it has been without a fix (a gully, a building) so you know the numbers have a gap.
+ */
+function GpsChip() {
+  const live = useStore((s) => s.live);
+  const still = useStore((s) => s.gpsStill);
+  const standby = useStore((s) => s.standby);
+  const since = useStore((s) => s.trackingSince);
+  const quiet = (Date.now() - (live?.t ?? since ?? Date.now())) / 1000;
+  const acc = live?.acc;
+  let tone = '';
+  let text: string;
+  if (still) text = t('GPS resting', 'GPS rust');
+  else if (!live) text = t('GPS searching', 'GPS zoeken');
+  else if (quiet > 30 && !standby) {
+    tone = 'bad';
+    text = quiet < 90 ? t(`No signal · ${Math.round(quiet)} s`, `Geen signaal · ${Math.round(quiet)} s`) : t(`No signal · ${Math.round(quiet / 60)} min`, `Geen signaal · ${Math.round(quiet / 60)} min`);
+  } else {
+    tone = !acc ? '' : acc <= 10 ? 'good' : acc <= 25 ? 'warn' : 'bad';
+    text = `GPS ±${acc} m`;
+  }
+  return (
+    <span className={`chip ${tone}`} style={{ padding: '3px 9px', fontSize: 11.5 }} title={still ? t('Standing still: the GPS wakes up when you move', 'Stilstand: de GPS wordt wakker als je beweegt') : undefined}>
+      <i className="dot" />
+      <span style={{ color: 'var(--text)' }}>{text}</span>
+    </span>
   );
 }
 

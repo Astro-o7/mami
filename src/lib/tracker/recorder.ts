@@ -69,7 +69,8 @@ export function tagPoint(p: TrackPoint): TrackPoint {
 
 /**
  * Turns noisy raw fixes into clean track points:
- * accuracy gate → teleport rejection → Kalman smoothing → Doppler speed → altitude smoothing.
+ * accuracy gate → teleport rejection → Kalman smoothing → Doppler speed (slope-corrected, with
+ * a position-only speed alongside to check it) → height from the terrain.
  */
 export class Recorder {
   private kf = new Kalman2D();
@@ -78,6 +79,8 @@ export class Recorder {
   private altEma: number | null = null;
   /** last speed over the map, before the slope correction */
   private flat: number | null = null;
+  /** the last few good raw fixes, for a speed worked out from positions alone (see `vp`) */
+  private ring: RawFix[] = [];
 
   reset() {
     this.kf.reset();
@@ -85,6 +88,25 @@ export class Recorder {
     this.lastRaw = undefined;
     this.altEma = null;
     this.flat = null;
+    this.ring = [];
+  }
+
+  /**
+   * Speed from raw positions only, over the last 3–8 seconds: independent of the Doppler speed,
+   * so a record can be checked against it. Null when the fixes are too poor or too far apart.
+   */
+  private positionSpeed(f: RawFix): number | null {
+    if (f.acc > 20) return null;
+    this.ring.push(f);
+    while (this.ring.length && f.t - this.ring[0].t > 8000) this.ring.shift();
+    // the newest fix that is at least 3 s old: a short window, so a real peak isn't averaged away
+    let a: RawFix | undefined;
+    for (let i = this.ring.length - 1; i >= 0; i--) if (f.t - this.ring[i].t >= 3000) {
+      a = this.ring[i];
+      break;
+    }
+    if (!a) return null;
+    return haversine(a.lat, a.lng, f.lat, f.lng) / ((f.t - a.t) / 1000);
   }
 
   push(f: RawFix): TrackPoint | null {
@@ -117,22 +139,32 @@ export class Recorder {
       if (dt > 0 && dt < 5) v = Math.min(v, this.flat + MAX_GAIN * dt);
     }
     this.flat = v;
+    let vp = this.positionSpeed(f);
+    if (vp != null && vp > MAX_SPEED) vp = null;
     // from speed over the map to speed along the snow
+    let along = 1;
     if (terrain && v > 2) {
       const heading = f.heading != null && !Number.isNaN(f.heading) ? f.heading : prev ? bearing(prev.lat, prev.lng, k.lat, k.lng) : null;
-      if (heading != null) v *= Math.hypot(1, gradeAlong(terrain, k.lat, k.lng, heading));
+      if (heading != null) along = Math.hypot(1, gradeAlong(terrain, k.lat, k.lng, heading));
     }
+    v *= along;
+    if (vp != null) vp *= along;
 
+    // Height: GPS altitude wanders 10–20 m, so on the mountain the ground under the (filtered)
+    // position is far better. A skier is on the snow, and on a chair the ground below still
+    // gives the right height difference. Off the elevation grid: smoothed GPS altitude.
     if (f.alt != null) this.altEma = this.altEma == null ? f.alt : this.altEma * 0.8 + f.alt * 0.2;
+    const ground = terrain ? terrain(k.lat, k.lng) : null;
 
     const p: TrackPoint = {
       t: f.t,
       lat: +k.lat.toFixed(6),
       lng: +k.lng.toFixed(6),
-      alt: Math.round((this.altEma ?? prev?.alt ?? 0) * 10) / 10,
+      alt: Math.round((ground ?? this.altEma ?? prev?.alt ?? 0) * 10) / 10,
       v: Math.round(v * 100) / 100,
       acc: Math.round(f.acc)
     };
+    if (vp != null) p.vp = Math.round(vp * 100) / 100;
     tagPoint(p);
     this.last = p;
     return p;

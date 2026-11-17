@@ -17,6 +17,8 @@ export interface TrackPoint {
   alt: number; // smoothed altitude, m
   v: number; // speed, m/s
   acc: number;
+  /** speed from raw positions alone over the last few seconds, m/s: checks the Doppler speed */
+  vp?: number;
   lf?: string; // nearest lift within range
   la?: number; // distance along that lift, m
   pi?: string; // nearest piste within range
@@ -69,6 +71,12 @@ export interface DaySummary {
   vertical: number;
   maxSpeed: number;
   maxAt?: { t: number; lat: number; lng: number };
+  /**
+   * The fixes around the top speed, kept as proof: Doppler speed, position-only speed and
+   * accuracy. `maxVerified` when the position-only speed backs the Doppler one up.
+   */
+  maxEvidence?: { t: number; v: number; vp?: number; acc: number }[];
+  maxVerified?: boolean;
   avgSpeed: number;
   skiTime: number;
   liftTime: number;

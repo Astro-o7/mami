@@ -153,7 +153,7 @@ describe('recording while the screen is off', () => {
     store.set({ todayKey: new Date(t0).toISOString().slice(0, 10), todayPoints: saved });
     ls.set('mami.tracking', '1');
     h.journal = fixes; // the journal reaches back further than what was saved
-    await services.startTracking(); // resumes, and catches up by itself
+    await services.startTracking({ resume: true }); // what boot() does after a restart: resumes and catches up
     await vi.advanceTimersByTimeAsync(50);
     const ts = store.get().todayPoints.map((p) => p.t);
     expect(new Set(ts).size).toBe(ts.length);
@@ -179,5 +179,21 @@ describe('recording while the screen is off', () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(store.get().tracking).toBe(false);
     vi.useRealTimers();
+  });
+
+  it('after a restart picks up the same mode on the same day, and nothing after the stop time or the next day', async () => {
+    const { services } = await setup();
+    const { ls } = await import('./safeStorage');
+    const at = (h: number, m = 0, d = 20) => new Date(2027, 0, d, h, m);
+    ls.set('mami.tracking', 'standby:2027-01-20');
+    expect(services.resumeMode(at(9))).toBe('standby');
+    ls.set('mami.tracking', 'record:2027-01-20');
+    expect(services.resumeMode(at(14))).toBe('record');
+    expect(services.resumeMode(at(19))).toBeNull(); // after 16:15: the day is over
+    expect(ls.get('mami.tracking')).toBeNull();
+    ls.set('mami.tracking', 'record:2027-01-20');
+    expect(services.resumeMode(at(9, 0, 21))).toBeNull(); // the next morning
+    ls.set('mami.tracking', '1'); // written by an older version
+    expect(services.resumeMode(at(11))).toBe('record');
   });
 });

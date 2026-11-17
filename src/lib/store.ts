@@ -57,6 +57,8 @@ export interface State {
   trackingSince?: number;
   live?: TrackPoint;
   gpsError?: string;
+  /** standing still for a while: the GPS only wakes up after you move (saves the battery) */
+  gpsStill?: boolean;
   activity: Activity;
   todayKey: string;
   todayPoints: TrackPoint[];
