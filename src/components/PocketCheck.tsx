@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t } from '../lib/i18n';
-import { askBatteryExemption, askNotifications, batteryStatus, isAndroidApp, isNative, locationStatus, openAppSettings, openBatterySaver, type Check } from '../lib/power';
+import { askBatteryExemption, askNotifications, batteryStatus, isAndroidApp, isNative, locationStatus, openAppSettings, openBatterySaver, type Check, type LocationGap } from '../lib/power';
 import { ls } from '../lib/safeStorage';
 import { store, useStore } from '../lib/store';
 import { Icon } from './icons';
@@ -36,10 +36,14 @@ function Step({ state, title, body, action, onAction }: { state: Check; title: s
 export function PocketCheck({ onClose }: { onClose: () => void }) {
   const keepAwake = useStore((s) => s.settings.keepAwake);
   const [loc, setLoc] = useState<Check>('unknown');
+  const [gap, setGap] = useState<LocationGap | undefined>();
   const [bat, setBat] = useState<{ exempt: Check; saver: Check; notifications: Check }>({ exempt: 'unknown', saver: 'unknown', notifications: 'unknown' });
   useEffect(() => {
     const check = () => {
-      void locationStatus().then(setLoc);
+      void locationStatus().then((r) => {
+        setLoc(r.state);
+        setGap(r.gap);
+      });
       void batteryStatus().then(setBat);
     };
     check();
@@ -92,6 +96,15 @@ export function PocketCheck({ onClose }: { onClose: () => void }) {
         action={native ? t('Open phone settings', 'Open telefooninstellingen') : loc === 'todo' ? undefined : t('Allow location', 'Sta locatie toe')}
         onAction={askLocation}
       />
+      {android && loc === 'todo' && gap && gap !== 'none' && (
+        <div className="pocket-gap small" style={{ margin: '-4px 0 10px 38px' }}>
+          {gap === 'always'
+            ? t('Still missing: “Allow all the time”. “Only while using the app” stops Mami when the screen goes off.', 'Nog niet goed: kies “Altijd toestaan”. Met “Alleen tijdens gebruik van de app” stopt Mami zodra het scherm uitgaat.')
+            : gap === 'precise'
+              ? t('Still missing: “Use precise location” is off, so speeds and pistes would be guesses.', 'Nog niet goed: “Exacte locatie gebruiken” staat uit, dan worden snelheden en pistes gokwerk.')
+              : t('Location is not allowed yet.', 'Locatie is nog niet toegestaan.')}
+        </div>
+      )}
       {!native && loc === 'todo' && (
         <div className="muted small" style={{ margin: '-4px 0 10px 38px' }}>
           {t('Blocked: tap the lock next to the address bar, choose Permissions and allow Location.', 'Geblokkeerd: tik op het slotje naast de adresbalk, kies Machtigingen en sta Locatie toe.')}

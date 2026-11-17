@@ -8,7 +8,7 @@ export const isAndroidApp = () => Capacitor.getPlatform() === 'android';
 
 type NativeFix = [number, number, number, number | null, number | null, number | null, number | null];
 const Power = registerPlugin<{
-  status(): Promise<{ exempt: boolean; saver: boolean; notifications: boolean }>;
+  status(): Promise<{ exempt: boolean; saver: boolean; notifications: boolean; location?: boolean; precise?: boolean; always?: boolean }>;
   request(): Promise<void>;
   saverSettings(): Promise<void>;
   drain(): Promise<{ fixes: NativeFix[]; stopAt: number }>;
@@ -41,14 +41,32 @@ export const openBatterySaver = () => Power.saverSettings().catch(() => {});
 /** The app's page in the phone settings (location: always, precise). */
 export const openAppSettings = () => BG.openSettings().catch(() => {});
 
-/** Location permission as far as the browser will say. */
-export async function locationStatus(): Promise<Check> {
+/** What is still missing for location in a pocket ('always' or 'precise'), when Android says so. */
+export type LocationGap = 'none' | 'always' | 'precise' | 'both';
+
+/**
+ * Location permission. In the Android app the WebView's own permission query knows nothing about
+ * the app's Android permission (it says "prompt" forever), so ask Android: allowed all the time,
+ * and precise. Elsewhere, as far as the browser will say.
+ */
+export async function locationStatus(): Promise<{ state: Check; gap?: LocationGap }> {
+  if (isAndroidApp()) {
+    try {
+      const s = await Power.status();
+      if (s.always !== undefined) {
+        const gap: LocationGap = !s.always && !s.precise ? 'both' : !s.always ? 'always' : !s.precise ? 'precise' : 'none';
+        return { state: gap === 'none' ? 'ok' : 'todo', gap };
+      }
+    } catch {
+      /* an older app without the check: fall through */
+    }
+  }
   try {
     const p = await navigator.permissions?.query({ name: 'geolocation' as PermissionName });
-    if (!p) return 'unknown';
-    return p.state === 'granted' ? 'ok' : p.state === 'denied' ? 'todo' : 'unknown';
+    if (!p) return { state: 'unknown' };
+    return { state: p.state === 'granted' ? 'ok' : p.state === 'denied' ? 'todo' : 'unknown' };
   } catch {
-    return 'unknown';
+    return { state: 'unknown' };
   }
 }
 

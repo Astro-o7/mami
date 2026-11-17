@@ -7,12 +7,15 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.Manifest;
 import android.location.Location;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
 
+import androidx.core.content.ContextCompat;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 import com.getcapacitor.JSArray;
@@ -228,6 +231,15 @@ public class MamiPowerPlugin extends Plugin {
         out.put("exempt", exempt);
         out.put("saver", pm != null && pm.isPowerSaveMode());
         out.put("notifications", notificationsOn());
+        // what the WebView can't tell: the app's own location permission, precise and in the background
+        Context ctx = getContext();
+        boolean precise = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        boolean any = precise || ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        boolean always = any && (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                || ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED);
+        out.put("location", any);
+        out.put("precise", precise);
+        out.put("always", always);
         call.resolve(out);
     }
 

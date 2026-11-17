@@ -863,3 +863,5 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 /* a long name wraps instead of running under the buttons next to it */
 .topbar > .brand { min-width: 0; flex: 1 1 auto; }
 .topbar h1 { overflow-wrap: anywhere; }
+
+.pocket-gap { color: var(--bad); font-weight: 550; }
