@@ -13,27 +13,22 @@
 
 | | |
 |---|---|
-| **⛷️ Speedometer & day tracking** | Turn it on in the morning, off in the evening (or let it auto-stop at 17:30). Live km/h, GPS-accuracy badge, ski vs. lift detection. |
-| **🎯 Accurate tracking** | Doppler speed from the GPS chip fused with a Kalman filter, accuracy gating, teleport/spike rejection. Top speed only counts if it was held across two consecutive fixes, so a GPS glitch can't give you 140 km/h. Tested against simulated noisy GPS: distances within ~1%, top speed within 2 km/h. |
-| **📈 Speed graph ↔ map** | Drag along the speed graph and a marker follows your exact position on the map. The track is coloured by speed, with a ⚡ flag where you were fastest. Tap any run to zoom in on it. |
-| **🚡 Ski vs. lift distance** | Separate totals for km skied, km on lifts, vertical metres, runs, ski time and average speed. Lift rides are matched to the actual lift. |
-| **🗺️ Live group map** | See all 50 of you on the Zettersfeld piste map: skiing (with speed), on a lift, or taking a break. Filter by status and see who's nearest. Ghost mode if you want privacy. |
-| **📣 Meetups** | Pick a spot (hut, lift, your location or anywhere on the map) and a time. Everyone gets a notification and can answer 👍 Coming / ⏳ Late / 🙅 Can't. You get a reminder 10 minutes before. |
-| **🆘 SOS** | One tap to call Bergrettung (140) or 112, see your coordinates, and alert the whole group with your location. |
-| **🏁 Fastest on the slope** | Leaderboard per piste: who was fastest on the Osthang? Also boards for top speed, distance, vertical, runs and lift km, for the whole trip or today only. |
-| **📊 Stats** | Your stats: totals, piste collection (x/15), most skied pistes, lifts ridden, per-day chart, personal records. Group stats: combined km ("x% of the drive home"), hall of fame, most popular and least explored pistes. |
-| **🏆 Achievements** | 22 badges with progress rings: ski every piste, all blues/reds, the Osthang, the Rottmann ski route, 50/70/90 km/h, Early Bird, Everest (8,849 m vertical), Ski Marathon, Lift Collector… |
-| **🌤️ Weather** | Current conditions and a 5-day forecast at 2,000 m, with fresh snow totals (Open-Meteo). |
-| **⏱️ Race timer** | Top-to-bottom times per piste, your best times, and a crew ranking per slope by time or top speed. |
-| **🏆 Recap, challenge & Wrapped** | One daily challenge for the whole crew, an end-of-day recap with crew awards (fastest, first up, last down, Pannenkoeken champion…) and a Spotify-style Holiday Wrapped story. |
-| **🤖 Auto-tracking** | During ski hours Mami waits in the background and starts recording on your first lift ride; the day ends automatically at 16:15. |
-| **🎬 3D replay** | Play a day back on the 3D mountain at ×60–×900, with every crew member who shared their track moving along, and a camera that follows whoever you tap. |
-| **📸 Photo wall** | Snap a photo and it's shared with the crew, pinned on the map where you took it, and shows up in the recap and Wrapped. Photos are shrunk to ~50 kB in the browser and stored in Firestore, so no extra storage setup. |
-| **🎲 Crew games** | Holiday bingo (4×4, most squares tick themselves from tracking), the evening vote (crash / style / MVP of the day), automatic lunch-stop detection, lift buddies (who rode the same chair) and optional airtime from the motion sensor. |
-| **🧓 Speed optional** | Everyone enters a birth year when joining. Over 25, km/h, top speeds, race times and speed rankings are off by default (the Ski screen shows km and vertical instead), and none of their speed data is shared. Anyone can flip it under Me → Show speed. |
-| **🔋 Battery friendly** | Standing still for 5 minutes (breakfast, lunch) puts the GPS in still mode until you move 40 m. In a pocket the app analyses every 2 min, saves only new points, shares your position every 20 s while moving, and stops streaming the crew's data; the 3D map only draws when something changes. `battery.test.ts` runs a full simulated day and enforces the budget. |
-| **🇳🇱 Dutch & English** | Dutch by default, with an English switch under Me. |
-| **📱 Installable** | A PWA that works offline: map tiles are cached for patchy mountain reception and writes sync later. It can also be wrapped as a native iOS/Android app for background GPS. |
+| **⛷️ Day tracking** | Waits in the background during ski hours, starts on your first lift ride and stops at 16:15 (adjustable). A Stop button in the Android notification works even when the app was killed. Live km/h, GPS state chip (resting / searching / no signal / ±accuracy), ski vs. lift detection. |
+| **🎯 Honest GPS** | Doppler speed through a Kalman filter, accuracy gating, spike rejection. Height comes from the terrain model, not GPS altitude (which wanders ±15 m). A top speed only counts if the raw positions back it up; the ones that do get a ✓. Poor fixes (under trees) give no top speed rather than a wrong one. |
+| **🗺️ Live crew map (2D + 3D)** | Everyone moves smoothly between updates; markers fade when someone hasn't updated for 3 min and grey out after 10. Tap someone for distance, ETA, speed and last seen, follow them, favourite them, or compare with them. Measured smooth with 50 simulated skiers (`?crew=50`). |
+| **🪂 Jumps** | On Android the motion sensor measures airtime all day, even with the screen off; a jump only counts when the GPS says you were skiing (not on a lift, not standing). Airtime is measured; height and distance are labelled as estimates. Personal best, history per day, crew board. |
+| **🏁 Rankings** | Podium for top speed, distance, vertical, runs, longest run, airtime and more, for today or the whole trip; tap a category for the full list and tap a person to compare. Server-side limits reject impossible numbers. |
+| **🆚 Head to head** | You vs. one friend: every category side by side, a score, race times on the pistes you both raced and lift rides together. |
+| **📰 Today in the crew** | A feed of what really happened today: first lifts, best jumps, photos, meetups and lift reports. |
+| **🏆 Achievements** | 37 badges in five collections (exploring, speed, jumps, endurance, social) with bronze/silver/gold tiers, progress bars, rarity within the crew and an unlock celebration. No badge rewards reckless skiing; speed and jump badges are hidden when speed is off. |
+| **📊 Your trip** | Totals, a per-day chart (km, vertical, runs), personal records with the date, best times per piste, piste collection. |
+| **📣 Meetups & SOS** | Pick a spot and time; everyone can answer coming / late / can't. SOS calls Bergrettung (140) or 112 and alerts the crew with your position. |
+| **⏱️ Race timer, recap, Wrapped** | Top-to-bottom times per piste, a daily challenge, the 17:00 evening recap with crew awards and votes, and a holiday Wrapped story. |
+| **🎬 3D replay & photos** | Replay a day on the 3D mountain with the crew; photos pinned on the map where you took them. |
+| **🔒 Privacy** | Stop sharing your location at any time (ghost mode); signing out removes your dot at once. Settings → Delete my data removes everything you shared. Profiles are private to their owner. |
+| **🧓 Speed optional** | Over 25, km/h and speed rankings are off by default and no speed data is shared. Anyone can switch it on. |
+| **🔋 Battery** | Still mode after 5 min standing, batched saves, no crew streaming in your pocket, a 3D map that only draws on change. `battery.test.ts` enforces the budget over a simulated day. |
+| **🇳🇱 Dutch & English**, light/dark theme (light on the slopes, dark in the evening), installable PWA with cached map tiles. | |
 
 ## Try it right now (demo mode)
 
@@ -43,7 +38,7 @@ npm install
 npm run dev        # open the printed URL on your phone (same Wi-Fi) or desktop
 ```
 
-With no Firebase config, Mami runs in **demo mode**. Your data stays on the device, 5 simulated friends ski around Zettersfeld, and any email works (group code `SNOWHAPPY`).
+With no Firebase config, Mami runs in **demo mode**. Your data stays on the device, simulated friends ski around Zettersfeld (add `?crew=50` to the URL for a bigger crew), and any email works (group code `SNOWHAPPY`).
 Go to **Me → Simulate a ski day** to fill in a realistic day, then explore the speed graph, map replay, stats and achievements. Remove simulated days before the trip with **Me → Remove simulated days**.
 
 ## Going live for the group (about 20 minutes)
@@ -51,8 +46,9 @@ Go to **Me → Simulate a ski day** to fill in a realistic day, then explore the
 1. Create a project at <https://console.firebase.google.com> and add a **Web app**.
 2. Under **Authentication**, enable **Email/Password**.
 3. Create a **Firestore** database (region `europe-west`).
-4. Copy `.env.example` to `.env` and fill in the web-app config. Pick your own `VITE_GROUP_CODE`, which is what friends need to join.
-5. For push notifications when the app is closed:
+4. Copy `.env.example` to `.env` and fill in the web-app config.
+5. **Set the group code** (without it nobody can join): in the Firestore console create collection `config`, document `group`, with a string field `code`, e.g. `ZETTERSFELD27`. The app never contains the code; the security rules compare it on the server. Nobody can read `config` from the app.
+6. For push notifications when the app is closed:
    - Go to **Project settings → Cloud Messaging → Web Push certificates**, generate a key and put it in `VITE_FIREBASE_VAPID_KEY`.
    - Deploy the function that sends the pushes. It needs the pay-as-you-go Blaze plan. With 50 people sharing live locations all day, expect around 80k Firestore writes a day, which comes to a few cents per day (set a €5 budget alert to be safe). The free Spark plan works for logins, stats and meetups, but caps writes at 20k/day, which live location for 50 people would exceed by mid-morning:
      ```bash
@@ -62,32 +58,24 @@ Go to **Me → Simulate a ski day** to fill in a realistic day, then explore the
      firebase deploy --only firestore:rules,functions
      ```
    Without the function, meetup alerts still show up whenever someone has Mami open.
-6. Build and host:
+7. Build and host:
    ```bash
    npm run build
    firebase deploy --only hosting
    ```
-7. Share the URL and the group code in the group chat. On iPhone: Safari → Share → **Add to Home Screen**. On Android: Chrome → **Install app**.
+8. Share the URL and the group code in the group chat. On iPhone: Safari → Share → **Add to Home Screen**. On Android: Chrome → **Install app**.
 
-`firestore.rules` makes sure only people who joined with the group code can see locations and stats.
+`firestore.rules` makes sure only people who joined with the right code can see anything, that you can only write your own position, stats and photos, and that numbers stay physically possible (top speed ≤ 180 km/h, airtime ≤ 4 s). `npm run test:firebase` checks all of this against the Firebase emulator.
 
-## All-day tracking in your pocket (native app)
+## All-day tracking in your pocket (Android app)
 
-Browsers pause GPS when the screen locks, especially iOS Safari. The PWA works fine with the screen on ("Keep screen awake" in settings). For the real "turn it on in the morning and forget it" experience, build the native shell. The same code automatically switches to background GPS:
+Browsers pause GPS when the screen locks. The Android app in `android/` keeps tracking in a foreground service, journals every fix to disk (so nothing is lost if Android kills the app) and measures jumps with the motion sensor.
 
-```bash
-npm i -D @capacitor/ios @capacitor/android
-npx cap add ios && npx cap add android
-npm run native:sync
-npx cap open ios        # or: npx cap open android
-```
+The **Mami Android** GitHub workflow builds the APK on every push and runs the Java unit tests. It publishes a release only when started by hand or when the commit message contains `[release]`. Firebase config comes from the repository variables `VITE_FIREBASE_*`.
 
-Then add the location permissions:
+On iPhone, Mami runs as a web app (Safari → Share → Add to Home Screen); it tracks with the screen on ("Keep screen awake" in settings).
 
-- **iOS `Info.plist`**: `NSLocationWhenInUseUsageDescription`, `NSLocationAlwaysAndWhenInUseUsageDescription` (e.g. "Mami tracks your ski day and shares your position with your group"), and `UIBackgroundModes` → `location`.
-- **Android `AndroidManifest.xml`**: `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`.
-
-Battery: a full day of high-accuracy GPS uses roughly 25–40% on a modern phone. The 17:30 auto-stop keeps it from draining overnight.
+Battery: a full day of GPS uses roughly 25–40% on a modern phone.
 
 ## The Zettersfeld piste map
 
@@ -114,10 +102,31 @@ Day analysis:
   run       = everything between lift rides, split on breaks > 5 min; drop ≥ 25 m or ≥ 250 m long
   piste     = piste covered for ≥ 50% of its length (counts toward "every piste")
   distance  = moving fixes only (standing in a queue adds no GPS jitter)
-  vertical  = descent with 3 m hysteresis (altitude noise doesn't add up)
+  vertical  = from the terrain model under each fix (GPS altitude only as fallback), 3 m hysteresis
+  top speed = Doppler speed, only if the raw positions over ~3 s back it up (✓ verified)
 ```
 
 Run `npm test` to see the engine checked against simulated ski days with realistic GPS noise.
+
+## Tests
+
+```bash
+npm test               # 75 unit and simulation tests: GPS faults, jumps, journals, battery, achievements, live map
+npm run test:firebase  # 9 security-rule tests against the Firestore + Auth emulators (needs firebase-tools and Java)
+npm run build          # type check + production build
+```
+
+CI (`.github/workflows/mami-checks.yml`) runs all three on every push; the Android workflow adds the Java tests for the jump detector.
+
+## Known limitations
+
+- **Not yet tested on real phones on a real mountain.** Everything is checked against simulated GPS and sensor data; the first ski day is the real test.
+- **Background tracking and all-day jumps need the Android app.** On iPhone the web app only measures with the screen on, and jumps only in the Speeltuin.
+- **Jump height and distance are estimates** (height as if landing on flat ground, distance ±25%). Airtime itself is measured to about 0.02 s.
+- **Top speed** is honest but conservative: under trees or with a poor signal you may get no top speed for that run.
+- **Map geometry** comes from OpenStreetMap (`npm run fetch-osm`); check piste numbers against the official piste map.
+- **Firebase must be configured** (see above), otherwise the app stays in demo mode with simulated friends.
+- **Android release signing**: CI signs with a fresh debug key per build, so installing a new APK over an old one can fail; uninstall first (your days are then lost unless synced), or add a fixed signing key to the workflow.
 
 ## Brand
 
@@ -134,9 +143,13 @@ src/
   lib/tracker/            recorder (filtering), kalman, analyze (runs/lifts/pistes), sim, GPS source
   lib/backend/            Firebase + demo backends behind one interface
   lib/services.ts         tracking lifecycle, stats aggregation, achievements, meetup alerts
-  lib/achievements.ts     badge definitions
-  screens/                Track, DayDetail, MapScreen, Group, Stats, Me, Login
+  lib/achievements.ts     badge definitions (collections, tiers, rarity)
+  lib/jumps.ts            jump checks and estimates
+  lib/live.ts             live/stale/old and glide timing for the crew map
+  lib/feed.ts, compare.ts crew feed and head-to-head
+  screens/                Track, DayDetail, MapScreen, Group, Compare, Jumps, MyTrip, Me, Settings, Login
+android/                  Capacitor shell, background GPS journal, jump sensor (JumpDetector.java)
   components/             MapView (Leaflet), SpeedChart, Speedometer, MeetupForm/SOS, UI kit
 functions/                push notifications for meetups & SOS
-firestore.rules           group-only access
+firestore.rules           group-only access, identity and sanity checks
 ```

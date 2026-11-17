@@ -673,8 +673,8 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .seg-js > button.on { background: transparent !important; box-shadow: none !important; animation: none; }
 .seg-pill { position: absolute; z-index: 0; left: 0; border-radius: 9px; background: var(--seg-on); box-shadow: var(--seg-shadow); pointer-events: none; }
 .view-toggle .seg-pill { background: var(--accent); }
-.word-mask { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.12em; margin-bottom: -0.12em; }
-.word { display: inline-block; white-space: pre; }
+.word-mask { display: inline-block; max-width: 100%; overflow: hidden; vertical-align: top; padding-bottom: 0.12em; margin-bottom: -0.12em; }
+.word { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 .roll { display: inline-flex; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .roll-d { display: inline-block; position: relative; width: 1ch; letter-spacing: 0; height: 1em; overflow: hidden; line-height: 1; vertical-align: baseline; }
 .roll-n { position: absolute; inset: 0; height: 1em; display: flex; align-items: center; justify-content: center; }
@@ -859,3 +859,7 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .dc-col.best .dc-val { color: var(--text); font-weight: 650; }
 .dc-day { font-size: 12px; color: var(--muted); text-transform: uppercase; }
 @media (prefers-reduced-motion: reduce) { .dc-bar, .vs-bar i { transition: none; } }
+
+/* a long name wraps instead of running under the buttons next to it */
+.topbar > .brand { min-width: 0; flex: 1 1 auto; }
+.topbar h1 { overflow-wrap: anywhere; }

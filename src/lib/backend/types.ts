@@ -214,6 +214,7 @@ export interface Backend {
   enablePush(): Promise<boolean>;
 }
 
-export const GROUP_CODE = (import.meta.env.VITE_GROUP_CODE as string | undefined) || 'SNOWHAPPY';
+/** The demo group code. The real code is never in the app: it lives in Firestore at config/group and the security rules check it. */
+export const GROUP_CODE = 'SNOWHAPPY';
 
 export const AVATAR_COLORS = ['#7CC4FF', '#FF8FA3', '#FFC857', '#7EE0B5', '#B79CFF', '#FF9F68', '#5ED3F3', '#F78FD8', '#A3E635', '#FDA4AF'];

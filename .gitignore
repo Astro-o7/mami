@@ -6,3 +6,5 @@ dev-dist
 *.local
 *.tsbuildinfo
 dist-embed
+firestore-debug.log
+*-debug.log

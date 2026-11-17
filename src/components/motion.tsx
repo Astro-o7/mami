@@ -32,7 +32,7 @@
  * SOFTWARE.
  */
 import { AnimatePresence, m, type MotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react';
-import { type CSSProperties, type HTMLAttributes, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, type CSSProperties, type HTMLAttributes, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 // ---------- sliding selection ----------
 
@@ -84,11 +84,14 @@ export function Words({ text, as: Tag = 'span', className, style, stagger = 0.07
   return (
     <MTag key={text} className={className} style={style} aria-label={text} initial="hidden" animate="visible" variants={{ hidden: {}, visible: { transition: { staggerChildren: stagger } } }}>
       {text.split(' ').map((word, i) => (
-        <span key={i} aria-hidden="true" className="word-mask">
-          <m.span className="word" variants={{ hidden: { opacity: 0, y: '100%' }, visible: { opacity: 1, y: 0 } }} transition={{ duration: 0.52, ease: [0.22, 1, 0.36, 1] }}>
-            {i > 0 ? ` ${word}` : word}
-          </m.span>
-        </span>
+        <Fragment key={i}>
+          {i > 0 && ' '}
+          <span aria-hidden="true" className="word-mask">
+            <m.span className="word" variants={{ hidden: { opacity: 0, y: '100%' }, visible: { opacity: 1, y: 0 } }} transition={{ duration: 0.52, ease: [0.22, 1, 0.36, 1] }}>
+              {word}
+            </m.span>
+          </span>
+        </Fragment>
       ))}
     </MTag>
   );
