@@ -18,6 +18,7 @@ import { Replay } from './screens/Replay';
 import { Settings } from './screens/Settings';
 import { Park } from './screens/Park';
 import { Jumps } from './screens/Jumps';
+import { Compare } from './screens/Compare';
 import { Evening } from './screens/Evening';
 import { Tour, tourSeen } from './components/Tour';
 import { PocketCheck, pocketSeen } from './components/PocketCheck';
@@ -112,6 +113,7 @@ export function App() {
       {overlay?.kind === 'evening' && <Evening date={overlay.date} onBack={() => store.set({ overlay: undefined })} />}
       {overlay?.kind === 'park' && <Park onBack={() => store.set({ overlay: undefined })} />}
       {overlay?.kind === 'jumps' && <Jumps onBack={() => store.set({ overlay: undefined })} />}
+      {overlay?.kind === 'compare' && <Compare uid={overlay.uid} onBack={() => store.set({ overlay: undefined })} />}
       {overlay?.kind === 'replay' && <Replay date={overlay.date} onClose={() => store.set({ overlay: undefined })} />}
       {/* a day opens over whatever page asked for it (settings, recap, my trip) */}
       {day && <DayDetail date={day} onBack={() => setDay(null)} />}

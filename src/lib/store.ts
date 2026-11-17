@@ -82,7 +82,7 @@ export interface State {
   /** jumps per day */
   air: Record<string, DayJump[]>;
   /** full-screen story pages */
-  overlay?: { kind: 'recap'; date: string } | { kind: 'wrapped' } | { kind: 'replay'; date: string } | { kind: 'settings' } | { kind: 'park' } | { kind: 'evening'; date: string } | { kind: 'jumps' };
+  overlay?: { kind: 'recap'; date: string } | { kind: 'wrapped' } | { kind: 'replay'; date: string } | { kind: 'settings' } | { kind: 'park' } | { kind: 'evening'; date: string } | { kind: 'jumps' } | { kind: 'compare'; uid: string };
   /** photo open in the full-screen viewer (on top of any page) */
   viewPhoto?: string;
 }

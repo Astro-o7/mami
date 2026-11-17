@@ -5,14 +5,15 @@ import { MeetupForm } from '../components/MeetupForm';
 import { Icon, type IconName } from '../components/icons';
 import { Avatar, EmptyState, Rank, Section } from '../components/ui';
 import { difficultyColor, resort, pisteTitle } from '../data/resort';
-import type { Meetup, MemberStats, Rsvp } from '../lib/backend/types';
+import type { Meetup, MemberStats, ParkJump, Rsvp } from '../lib/backend/types';
 import { fmtKm, fmtRace, fmtTime, haversine } from '../lib/geo';
 import { AT_SPOT_M, etaMinutes } from '../lib/meetup';
 import { rsvp } from '../lib/services';
 import { ls } from '../lib/safeStorage';
 import { liftBuddies } from '../lib/fun';
 import { PhotoWall, VoteCard } from '../components/Games';
-import { dateKey, speedOn, useStore } from '../lib/store';
+import { crewFeed } from '../lib/feed';
+import { dateKey, speedOn, store, useStore } from '../lib/store';
 
 type Today = NonNullable<MemberStats['today']>;
 interface MetricDef {
@@ -129,6 +130,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
         {tab === 'together' && (
           <>
             <OnMountain onMap={onShowMap} />
+            <CrewFeed />
             <Section title={t('Meetups', 'Afspraken')}>
               {upcoming.length === 0 && (
                 <div className="card">
@@ -188,7 +190,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                       {isOpen && (
                         <div className="metric-board">
                           {ranked.map((s, i) => (
-                            <div key={s.uid} className={`board-row ${s.uid === me.uid ? 'me' : ''}`}>
+                            <div key={s.uid} className={`board-row ${s.uid === me.uid ? 'me' : ''}`} role={s.uid === me.uid ? undefined : 'button'} tabIndex={s.uid === me.uid ? undefined : 0} onClick={() => s.uid !== me.uid && store.set({ overlay: { kind: 'compare', uid: s.uid } })} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && s.uid !== me.uid && store.set({ overlay: { kind: 'compare', uid: s.uid } })}>
                               <Rank i={i} />
                               <Avatar uid={s.uid} name={s.name} color={s.color} />
                               <span className="grow">{s.uid === me.uid ? t('You', 'Jij') : s.name}</span>
@@ -429,5 +431,47 @@ function MeetupCard({ m, me, people, onMap, onDelete }: { m: Meetup; me: string;
         )}
       </div>
     </div>
+  );
+}
+
+/** Today in the crew: the latest real events, newest first. */
+function CrewFeed() {
+  const me = useStore((s) => s.me)!;
+  const stats = useStore((s) => s.stats);
+  const photos = useStore((s) => s.photos);
+  const meetups = useStore((s) => s.meetups);
+  const lifts = useStore((s) => s.liftStatus);
+  const backend = useStore((s) => s.backend)!;
+  const fast = useStore(speedOn);
+  const today = dateKey();
+  const [jumps, setJumps] = useState<ParkJump[]>([]);
+  const [more, setMore] = useState(false);
+  useEffect(() => backend.onJumps(today, setJumps), [backend, today]);
+  const items = useMemo(
+    () => crewFeed({ date: today, me: me.uid, stats, jumps, photos, meetups, lifts, sporty: fast, dayStart: new Date().setHours(0, 0, 0, 0) }),
+    [today, me.uid, stats, jumps, photos, meetups, lifts, fast]
+  );
+  if (!items.length) return null;
+  return (
+    <Section title={t('Today in the crew', 'Vandaag in de crew')}>
+      <div className="card tight feed">
+        {(more ? items : items.slice(0, 5)).map((x, i) => (
+          <div key={`${x.t}-${i}`} className="list-item">
+            <Avatar uid={x.uid} name={x.name} color={x.color} />
+            <span className="grow" style={{ minWidth: 0 }}>
+              <span style={{ display: 'block' }}>{x.text}</span>
+              <span className="muted small">
+                <Icon name={x.icon} size={12} /> {fmtTime(x.t)}
+              </span>
+            </span>
+          </div>
+        ))}
+        {items.length > 5 && (
+          <button className="btn sm ghost block" onClick={() => setMore((v) => !v)}>
+            {more ? t('Less', 'Minder') : t(`All ${items.length}`, `Alle ${items.length}`)}
+          </button>
+        )}
+      </div>
+    </Section>
   );
 }

@@ -1,4 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { Seg } from '../components/motion';
+import type { DaySummary } from '../lib/tracker/types';
 import { t, kmh, locale } from '../lib/i18n';
 import { MapView } from '../components/MapView';
 import { Icon, type IconName } from '../components/icons';
@@ -78,6 +80,8 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
           </div>
         )}
       </Section>
+
+      {list.length > 1 && <DayChart list={list} openDay={openDay} />}
 
       <Records />
 
@@ -188,6 +192,52 @@ function Records() {
               {r.value}
             </span>
           </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+type ChartMetric = 'km' | 'vert' | 'runs';
+const chartValue = (d: DaySummary, m: ChartMetric) => (m === 'km' ? d.skiDistance / 1000 : m === 'vert' ? d.vertical : d.runs.length);
+
+/** One bar per day; tap a bar to open that day. */
+function DayChart({ list, openDay }: { list: DaySummary[]; openDay: (d: string) => void }) {
+  const [m, setM] = useState<ChartMetric>('km');
+  const asc = list.slice().reverse().slice(-14);
+  const vals = asc.map((d) => chartValue(d, m));
+  const top = Math.max(...vals, 1e-9);
+  const best = vals.indexOf(Math.max(...vals));
+  const label = (v: number) => (m === 'km' ? fmtKm(v * 1000) : Math.round(v).toLocaleString(locale()));
+  const opt = (k: ChartMetric, txt: string) => (
+    <button className={m === k ? 'on' : ''} onClick={() => setM(k)} style={{ padding: '5px 10px', fontSize: 12 }}>
+      {txt}
+    </button>
+  );
+  return (
+    <Section
+      title={t('Per day', 'Per dag')}
+      action={
+        <Seg style={{ padding: 2 }}>
+          {opt('km', 'km')}
+          {opt('vert', t('vert', 'hoogte'))}
+          {opt('runs', t('runs', 'afd.'))}
+        </Seg>
+      }
+    >
+      <div className="card day-chart" role="list">
+        {asc.map((d, i) => (
+          <button
+            key={d.date}
+            role="listitem"
+            className={`dc-col ${i === best ? 'best' : ''}`}
+            onClick={() => openDay(d.date)}
+            aria-label={`${new Date(d.date).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'short' })}: ${label(vals[i])}${m === 'km' ? ' km' : m === 'vert' ? ' m' : ''}`}
+          >
+            <span className="dc-val num">{label(vals[i])}</span>
+            <span className="dc-bar" style={{ height: `${Math.max(4, (vals[i] / top) * 100)}%` }} />
+            <span className="dc-day">{new Date(d.date).toLocaleDateString(locale(), { weekday: 'narrow' })}</span>
+          </button>
         ))}
       </div>
     </Section>

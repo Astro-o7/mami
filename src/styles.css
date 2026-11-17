@@ -828,3 +828,34 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .board-row .avatar { width: 28px; height: 28px; font-size: 11px; }
 .board-row.me { font-weight: 700; }
 .verified { color: var(--good); margin-right: 4px; vertical-align: -1px; }
+
+/* ---------- head to head ---------- */
+.vs-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; }
+.vs-side { display: grid; justify-items: center; gap: 6px; min-width: 80px; }
+.vs-score { font: 650 40px/1 var(--font-num); display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.vs-score .win { color: var(--text); }
+.vs-row { padding: 10px 2px; border-top: 1px solid var(--line); }
+.vs-row:first-child { border-top: 0; }
+.vs-row b { min-width: 76px; }
+.vs-row b:last-child { text-align: right; }
+.vs-row b.win { color: var(--good); }
+.vs-bar { display: flex; height: 6px; border-radius: 6px; overflow: hidden; margin-top: 6px; gap: 2px; }
+.vs-bar i.mine { background: var(--accent); }
+.vs-bar i.theirs { background: var(--muted); opacity: .45; }
+.vs-bar i { display: block; height: 100%; transition: width var(--dur-3) var(--ease-out); }
+.win { color: var(--good); }
+.lose { color: var(--bad); }
+.board-row[role='button'] { cursor: pointer; border-radius: 10px; }
+.board-row[role='button']:active { background: var(--bg-2); }
+.feed .list-item { align-items: flex-start; }
+.feed .muted svg { vertical-align: -2px; }
+
+/* ---------- per-day chart ---------- */
+.day-chart { display: flex; align-items: stretch; gap: 6px; height: 170px; padding: 14px 12px 10px; }
+.dc-col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+.dc-bar { width: 100%; max-width: 34px; border-radius: 6px 6px 2px 2px; background: var(--accent); opacity: .55; transition: height var(--dur-3) var(--ease-out); }
+.dc-col.best .dc-bar { opacity: 1; }
+.dc-val { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.dc-col.best .dc-val { color: var(--text); font-weight: 650; }
+.dc-day { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+@media (prefers-reduced-motion: reduce) { .dc-bar, .vs-bar i { transition: none; } }

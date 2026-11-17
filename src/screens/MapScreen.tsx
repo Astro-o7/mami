@@ -396,6 +396,9 @@ function FriendCard({ f, fav, following, onFollow, onFav, onClose }: { f: Friend
           <Icon name="heart" size={16} /> {fav ? t('Favourite', 'Favoriet') : t('Add favourite', 'Favoriet maken')}
         </button>
       </div>
+      <button className="btn sm ghost block" style={{ marginTop: 6 }} onClick={() => store.set({ overlay: { kind: 'compare', uid: f.uid } })}>
+        <Icon name="chart" size={15} /> {t(`Compare with ${f.name.split(' ')[0]}`, `Vergelijk met ${f.name.split(' ')[0]}`)}
+      </button>
     </m.div>
   );
 }
