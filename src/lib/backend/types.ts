@@ -141,7 +141,10 @@ export interface ParkJump {
   v: number;
   /** how far the body turned in the air, degrees (gyroscope) */
   deg: number;
-  kicker: KickerSize;
+  /** the Speeltuin kicker it was on, or '-' for a jump found anywhere on the mountain */
+  kicker: KickerSize | '-';
+  lat?: number;
+  lng?: number;
 }
 
 export type LiftState = 'open' | 'closed' | 'stopped';

@@ -4,7 +4,7 @@ import { Icon, type IconName } from '../components/icons';
 import { Avatar, CountUp, Page, Section } from '../components/ui';
 import { VoteCard } from '../components/Games';
 import { AWARDS } from './Recap';
-import type { MemberStats, ParkJump } from '../lib/backend/types';
+import type { KickerSize, MemberStats, ParkJump } from '../lib/backend/types';
 import { fmtKm } from '../lib/geo';
 import { flight, KICKERS, spin } from '../lib/park';
 import { speedOn, toast, useStore } from '../lib/store';
@@ -67,12 +67,14 @@ export function Evening({ date, onBack }: { date: string; onBack: () => void }) 
   }, [today, fast, me.uid]);
 
   const park = useMemo(() => {
-    if (!jumps.length) return null;
-    const withF = jumps.map((j) => ({ j, f: flight(KICKERS[j.kicker], j.airMs) }));
+    // the Speeltuin kickers (jumps elsewhere on the mountain have no kicker to draw an arc over)
+    const onKickers = jumps.filter((j) => j.kicker !== '-');
+    if (!onKickers.length) return null;
+    const withF = onKickers.map((j) => ({ j, f: flight(KICKERS[j.kicker as KickerSize], j.airMs) }));
     const high = withF.slice().sort((a, b) => b.f.height - a.f.height)[0];
     const far = withF.slice().sort((a, b) => b.f.distance - a.f.distance)[0];
     const twist = withF.filter((x) => spin(x.j.deg) > 0).sort((a, b) => b.j.deg - a.j.deg)[0];
-    return { n: jumps.length, high, far, twist };
+    return { n: onKickers.length, high, far, twist };
   }, [jumps]);
 
   const tomorrow = wx?.days[1];

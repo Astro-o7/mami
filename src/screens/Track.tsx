@@ -449,6 +449,8 @@ function ParkCard() {
   const [count, setCount] = useState(0);
   useEffect(() => backend?.onJumps(todayKey, (j) => setCount(j.length)), [backend, todayKey]);
   const atPark = !!live && activity !== 'lift' && live.v < 1.5 && nearPark(live.lat, live.lng);
+  const mine = useStore((s) => s.air[s.todayKey]) ?? [];
+  const jumpsLive = useStore((s) => s.jumpsLive);
   const open = () => store.set({ overlay: { kind: 'park' } });
   if (!fast) return null; // jumps are part of the sporty bits parents switched off
   if (atPark)
@@ -464,14 +466,23 @@ function ParkCard() {
         <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
       </button>
     );
-  if (!count) return null;
+  if (!count && !mine.length && !jumpsLive) return null;
+  const best = Math.max(0, ...mine.map((j) => j.ms));
   return (
-    <button className="card row" style={{ marginTop: 12, width: '100%', textAlign: 'left', padding: '12px 16px', borderBottom: 0 }} onClick={open}>
+    <button className="card row" style={{ marginTop: 12, width: '100%', textAlign: 'left', padding: '12px 16px', borderBottom: 0 }} onClick={() => store.set({ overlay: { kind: 'jumps' } })}>
       <span className="ico-tile">
         <Icon name="park" size={18} />
       </span>
-      <span className="grow">
-        <b>{'Speeltuin'}</b> <span className="muted small">· {count} {t('jumps today', 'sprongen vandaag')}</span>
+      <span className="grow" style={{ minWidth: 0 }}>
+        <b>{t('Jumps', 'Sprongen')}</b>{' '}
+        <span className="muted small">
+          ·{' '}
+          {mine.length
+            ? `${mine.length} ${t('today', 'vandaag')} · ${t('best', 'beste')} ${(best / 1000).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s`
+            : count
+              ? `${count} ${t('in the crew today', 'in de crew vandaag')}`
+              : t('measuring, go and jump', 'meten aan, ga springen')}
+        </span>
       </span>
       <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
     </button>

@@ -761,3 +761,13 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .rec-stop:active { transform: scale(0.96); }
 .rec-stop.armed { background: var(--bad); border-color: var(--bad); color: #fff; }
 .app.rec .screen:not(.full) { padding-top: 14px; }
+
+/* ---------- jumps ---------- */
+.jump-hero { text-align: center; padding: 20px 16px 16px; }
+.jump-big { font: 650 56px/1 var(--font-num); letter-spacing: -0.04em; margin: 8px 0 6px; display: flex; align-items: baseline; justify-content: center; gap: 8px; }
+.jump-big > span:last-child { font: 600 15px/1 var(--font-ui); letter-spacing: 0; color: var(--muted); }
+.jump-est { display: flex; justify-content: center; align-items: baseline; gap: 14px; margin-top: 12px; font-weight: 700; flex-wrap: wrap; }
+.jump-est small { font-weight: 500; color: var(--muted); }
+.jump-status { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; font-size: 12.5px; color: var(--muted); text-align: left; }
+.jump-status i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.jump-status.on i { background: var(--good); animation: pulse 1.6s ease-in-out infinite; }

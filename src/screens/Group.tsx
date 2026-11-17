@@ -30,10 +30,11 @@ const METRICS: MetricDef[] = [
   { id: 'runs', title: ['Most runs', 'Meeste afdalingen'], icon: 'repeat', all: (s) => s.runs, today: (t) => t.runs, fmt: (v) => [String(v), ''] },
   { id: 'lifts', title: ['Most lift rides', 'Meeste liftritten'], icon: 'lift', all: (s) => Object.values(s.liftCounts).reduce((a, b) => a + b, 0), today: (t) => t.lifts ?? 0, fmt: (v) => [String(v), ''] },
   { id: 'avg', title: ['Best average speed', 'Hoogste gemiddelde'], icon: 'gauge', all: (s) => (s.skiTime ? s.skiDistance / (s.skiTime / 1000) : 0), today: (t) => t.avgSpeed ?? 0, fmt: (v) => [`${Math.round(v * 3.6)}`, kmh()] },
-  { id: 'day', title: ['Biggest day', 'Grootste dag'], icon: 'calendar', all: (s) => s.bestDay ?? 0, fmt: (v) => [fmtKm(v), 'km'] }
+  { id: 'day', title: ['Biggest day', 'Grootste dag'], icon: 'calendar', all: (s) => s.bestDay ?? 0, fmt: (v) => [fmtKm(v), 'km'] },
+  { id: 'air', title: ['Longest airtime', 'Langste sprong'], icon: 'park', all: (s) => s.air?.best ?? 0, today: (t) => t.air?.best ?? 0, fmt: (v) => [(v / 1000).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }), 's'] }
 ];
 
-const SPEED_METRICS = new Set(['speed', 'avg']);
+const SPEED_METRICS = new Set(['speed', 'avg', 'air']);
 
 type Tab = 'together' | 'ranks';
 const TAB_ORDER: Tab[] = ['together', 'ranks'];

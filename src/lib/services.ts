@@ -2,7 +2,8 @@ import { del, get, ls, set } from './safeStorage';
 import { t, locale, kmh } from './i18n';
 import { getBackend } from './backend';
 import { fmtKm, haversine } from './geo';
-import { askNotifications, drainFixes, hideOngoing, isAndroidApp, onStopTap, showOngoing } from './power';
+import { askNotifications, drainFixes, drainJumps, hideOngoing, isAndroidApp, onStopTap, showOngoing, startJumps, stopJumps } from './power';
+import { judgeJump, jumpEstimate, type DayJump } from './jumps';
 import { AT_SPOT_M, etaMinutes } from './meetup';
 import { checkLastRides, onLiftStatus, reportMyQueue, watchMyLift } from './liftAlerts';
 import { liftById, resort } from '../data/resort';
@@ -188,6 +189,7 @@ export async function startTracking(opts: { demo?: boolean; standby?: boolean; r
   store.set({ gpsStill: false, tracking: true, demo: !!opts.demo, standby: !!opts.standby && !opts.demo, trackingSince: Date.now(), gpsError: undefined });
   source = opts.demo ? demoSource(onPoint) : await startFixSource(feed, (msg) => store.set({ gpsError: msg }));
   if (s.settings.keepAwake) void requestWakeLock();
+  void syncJumps();
   if (!opts.demo && isAndroidApp()) {
     void askNotifications().then(() => refreshOngoing(true));
     setTimeout(() => refreshOngoing(true), 2000); // after the location service has posted its own
@@ -251,10 +253,66 @@ export async function catchUp() {
     void persist(false);
     refreshOngoing(true);
   }
+  await ingestJumps();
   // Stop pressed in the notification, after this recording began
   if (stopAt && stopAt >= (s.trackingSince ?? 0) - 1000 && s.tracking) {
     await stopTracking(t('Stopped from the notification.', 'Gestopt via de melding.'), { manual: true });
   }
+}
+
+// ---------- jumps through the day ----------
+
+let jumpsOn = false;
+/**
+ * The background jump detector runs while a day is recorded (not while waiting for the first
+ * lift), on the Android app, for people with the sporty bits on who didn't switch it off.
+ */
+async function syncJumps(want?: boolean) {
+  const s = store.get();
+  const on = want ?? (s.tracking && !s.standby && !s.demo && isAndroidApp() && ownSpeedOn() && s.settings.jumps !== false);
+  if (on === jumpsOn) return;
+  jumpsOn = on;
+  if (on) store.set({ jumpsLive: await startJumps() });
+  else {
+    await stopJumps();
+    store.set({ jumpsLive: false });
+  }
+}
+
+/** After the setting changes: start or stop the detector to match. */
+export const refreshJumps = () => syncJumps();
+
+/**
+ * Takes in what the background detector found: each jump is checked against the GPS track
+ * (were you skiing?), kept with your days, and shared with the crew.
+ */
+export async function ingestJumps(found?: { t: number; airMs: number }[]) {
+  const list = found ?? (await drainJumps());
+  if (!list.length) return;
+  const s = store.get();
+  for (const j of list) {
+    const v = judgeJump(j, s.todayPoints, s.days[s.todayKey]);
+    if (v.ok) await recordJump(v.jump);
+  }
+}
+
+/** Keeps a jump (from the background detector or the Speeltuin tracker) and shares it. */
+export async function recordJump(j: DayJump, opts: { share?: boolean } = {}) {
+  const s = store.get();
+  const date = dateKey(j.t);
+  const before = Math.max(0, ...Object.values(s.air).flat().map((x) => x.ms));
+  const day = s.air[date] ?? [];
+  if (day.some((x) => Math.abs(x.t - j.t) < 500)) return; // already have it
+  store.set((st) => ({ air: { ...st.air, [date]: [...(st.air[date] ?? []), j].sort((a, b) => a.t - b.t) } }));
+  if (opts.share !== false && j.src === 'auto' && s.me && s.backend)
+    void s.backend.addJump({ t: j.t, date, airMs: j.ms, v: j.v ?? 0, deg: 0, kicker: '-', ...(j.lat != null ? { lat: j.lat, lng: j.lng } : {}) }).catch(() => {});
+  if (!isHidden()) {
+    const est = jumpEstimate(j.ms, j.v);
+    const pb = before > 0 && j.ms > before;
+    toast(pb ? 'trophy' : 'sparkle', pb ? t('Personal best jump!', 'Persoonlijk record sprong!') : t('Jump', 'Sprong'), `${(j.ms / 1000).toLocaleString(locale(), { maximumFractionDigits: 2, minimumFractionDigits: 2 })} s ${t('in the air', 'in de lucht')}${est.distance ? ` · ≈ ${Math.round(est.distance)} m` : ''}`, 5000, pb ? 'gold' : undefined);
+  }
+  navigator.vibrate?.(40);
+  await checkAchievements();
 }
 
 /** The ongoing notification: what the day looks like so far. Not more than every 30 s. */
@@ -290,6 +348,8 @@ export async function stopTracking(reason?: string, opts: { manual?: boolean } =
   source = null;
   ls.remove(TRACKING_KEY);
   void hideOngoing();
+  await ingestJumps(); // the last ones, before the detector stops
+  void syncJumps(false);
   await wakeLock?.release().catch(() => {});
   wakeLock = null;
   const wasDemo = store.get().demo;
@@ -450,6 +510,7 @@ function onStandbyPoint(p: TrackPoint, now: number) {
   standbyBuf = [];
   ls.set(TRACKING_KEY, `record:${dateKey()}`);
   store.set({ standby: false, trackingSince: ride.start, todayPoints: s.todayPoints });
+  void syncJumps();
   toast('lift', t('Ski day started', 'Skidag gestart'), t(`First lift: ${liftById.get(ride.liftId)?.name ?? 'a lift'}. Have fun!`, `Eerste lift: ${liftById.get(ride.liftId)?.name ?? 'een lift'}. Veel plezier!`));
 }
 

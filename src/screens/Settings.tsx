@@ -11,7 +11,7 @@ import { downloadStyle, offlineSince, tileList, TILE_STYLES } from '../lib/offli
 import { MAP_STYLES } from '../components/MapView';
 import { resetTour } from '../components/Tour';
 import { PocketCheck } from '../components/PocketCheck';
-import { clearSimulated, publishStats, simulateDay, stopTracking, deleteMyData } from '../lib/services';
+import { clearSimulated, publishStats, simulateDay, stopTracking, deleteMyData, refreshJumps } from '../lib/services';
 import { dateKey, isAdmin, SPEED_AGE, speedOn, store, toast, useStore, type MapStyle, type Settings as SettingsT } from '../lib/store';
 
 type GroupId = 'look' | 'profile' | 'day' | 'offline' | 'speed' | 'privacy' | 'alerts' | 'try' | 'admin' | 'about';
@@ -189,6 +189,17 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
                 }}
               />
             </Row>
+            {fast && (
+              <Row title={t('Measure jumps all day', 'Sprongen de hele dag meten')} sub={t('Android app: the motion sensor finds jumps while you ski, also with the screen off. Light on the battery.', 'Android-app: de bewegingssensor vindt sprongen terwijl je skiet, ook met het scherm uit. Zuinig met de batterij.')}>
+                <Switch
+                  checked={settings.jumps !== false}
+                  onChange={(v) => {
+                    set({ jumps: v });
+                    void refreshJumps();
+                  }}
+                />
+              </Row>
+            )}
             <div className="muted small" style={{ padding: '10px 2px 2px' }}>
               {t(
                 'How Mami measures: GPS Doppler speed, corrected for the slope under you (GPS only sees speed over the map, so on a steep red most apps read up to 10% low). A reading that jumps faster than gravity allows is thrown out, and a top speed only counts if it held for two fixes in a row with a good signal.',

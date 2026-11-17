@@ -6,8 +6,8 @@ import { Avatar, Page } from '../components/ui';
 import { JumpTest } from '../components/JumpTest';
 import { Icon } from '../components/icons';
 import { flight, KICKERS, spin, startParkTracker } from '../lib/park';
-import { keepGpsActive } from '../lib/services';
-import { dateKey, toast, useStore } from '../lib/store';
+import { keepGpsActive, recordJump } from '../lib/services';
+import { dateKey, store, toast, useStore } from '../lib/store';
 import type { KickerSize, ParkJump } from '../lib/backend/types';
 
 const ParkScene = lazy(() => import('../components/ParkScene').then((m) => ({ default: m.ParkScene })));
@@ -58,7 +58,7 @@ export function Park({ onBack }: { onBack: () => void }) {
     () =>
       onKicker
         .filter((j) => !hidden.has(j.by))
-        .map((j) => ({ ...j, f: flight(KICKERS[j.kicker], j.airMs) }))
+        .map((j) => ({ ...j, f: flight(KICKERS[j.kicker as KickerSize], j.airMs) }))
         .sort((a, b) => b.t - a.t),
     [onKicker, hidden]
   );
@@ -93,6 +93,9 @@ export function Park({ onBack }: { onBack: () => void }) {
       (j) => {
         navigator.vibrate?.(60);
         void backend.addJump({ t: Date.now(), date: dateKey(), airMs: j.airMs, v: j.v, deg: j.deg, kicker: kickerRef.current });
+        // and in your own jump history (shared above already, with its kicker)
+        const live = store.get().live;
+        void recordJump({ t: Date.now(), ms: j.airMs, v: j.v || undefined, lat: live?.lat, lng: live?.lng, pi: live?.pi, src: 'park' }, { share: false });
       },
       setInAir
     );

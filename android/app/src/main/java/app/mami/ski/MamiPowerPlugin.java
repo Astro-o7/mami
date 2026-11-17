@@ -127,6 +127,29 @@ public class MamiPowerPlugin extends Plugin {
         call.resolve(res);
     }
 
+    /** All-day jump detection, while a ski day is recorded. */
+    @PluginMethod
+    public void startJumps(PluginCall call) {
+        JSObject res = new JSObject();
+        res.put("ok", JumpSensor.start(getContext()));
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void stopJumps(PluginCall call) {
+        JumpSensor.stop();
+        call.resolve();
+    }
+
+    /** Every jump since the last call: [[landing time (epoch ms), airtime (ms)], …]. */
+    @PluginMethod
+    public void drainJumps(PluginCall call) {
+        JSObject res = new JSObject();
+        res.put("jumps", JumpSensor.drain(getContext()));
+        res.put("running", JumpSensor.isRunning());
+        call.resolve(res);
+    }
+
     void fireStop() {
         notifyListeners("stop", new JSObject());
     }

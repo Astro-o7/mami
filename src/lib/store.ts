@@ -26,16 +26,14 @@ export interface Settings {
   lastRides?: Record<string, string>;
   /** minutes before the last ride to warn; 0 = off */
   lastRideWarn?: number;
+  /** jumps measured all day by the background detector (Android app); unset = on */
+  jumps?: boolean;
   /** 3D map detail: eco (battery), balanced, high (riding chairs, snowy trees) */
   graphics?: 'eco' | 'balanced' | 'high';
 }
 
-export interface Jump {
-  t: number;
-  ms: number;
-  lat?: number;
-  lng?: number;
-}
+export type { DayJump as Jump } from './jumps';
+import type { DayJump } from './jumps';
 
 
 export interface Toast {
@@ -59,6 +57,8 @@ export interface State {
   gpsError?: string;
   /** standing still for a while: the GPS only wakes up after you move (saves the battery) */
   gpsStill?: boolean;
+  /** the background jump detector is running */
+  jumpsLive?: boolean;
   activity: Activity;
   todayKey: string;
   todayPoints: TrackPoint[];
@@ -76,9 +76,9 @@ export interface State {
   votes: Vote[];
   photos: Photo[];
   /** jumps per day */
-  air: Record<string, Jump[]>;
+  air: Record<string, DayJump[]>;
   /** full-screen story pages */
-  overlay?: { kind: 'recap'; date: string } | { kind: 'wrapped' } | { kind: 'replay'; date: string } | { kind: 'settings' } | { kind: 'park' } | { kind: 'evening'; date: string };
+  overlay?: { kind: 'recap'; date: string } | { kind: 'wrapped' } | { kind: 'replay'; date: string } | { kind: 'settings' } | { kind: 'park' } | { kind: 'evening'; date: string } | { kind: 'jumps' };
   /** photo open in the full-screen viewer (on top of any page) */
   viewPhoto?: string;
 }
@@ -117,7 +117,7 @@ let state: State = {
   toasts: [],
   votes: [],
   photos: [],
-  air: loadJSON<Record<string, Jump[]>>('mami.air', {})
+  air: loadJSON<Record<string, DayJump[]>>('mami.air', {})
 };
 
 const listeners = new Set<() => void>();

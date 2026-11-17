@@ -16,6 +16,9 @@ const Power = registerPlugin<{
   untrack(): Promise<void>;
   requestNotifications(): Promise<{ granted: boolean }>;
   addListener(event: 'stop', cb: () => void): Promise<{ remove(): Promise<void> }>;
+  startJumps(): Promise<{ ok: boolean }>;
+  stopJumps(): Promise<void>;
+  drainJumps(): Promise<{ jumps: [number, number][]; running: boolean }>;
 }>('MamiPower');
 const BG = registerPlugin<{ openSettings(): Promise<void> }>('BackgroundGeolocation');
 
@@ -74,4 +77,19 @@ export const hideOngoing = () => (isAndroidApp() ? Power.untrack().catch(() => {
 export const askNotifications = () => (isAndroidApp() ? Power.requestNotifications().then((r) => r.granted).catch(() => false) : Promise.resolve(false));
 export function onStopTap(cb: () => void) {
   if (isAndroidApp()) void Power.addListener('stop', cb).catch(() => {});
+}
+
+// ---- all-day jumps (Android app): the accelerometer in the background, see JumpSensor.java ----
+
+/** Starts the background jump detector; false where there is none (browser, iPhone, no sensor). */
+export const startJumps = () => (isAndroidApp() ? Power.startJumps().then((r) => r.ok).catch(() => false) : Promise.resolve(false));
+export const stopJumps = () => (isAndroidApp() ? Power.stopJumps().catch(() => {}) : Promise.resolve());
+/** Jumps the background detector found since the last call: landing time and airtime. */
+export async function drainJumps(): Promise<{ t: number; airMs: number }[]> {
+  if (!isAndroidApp()) return [];
+  try {
+    return ((await Power.drainJumps()).jumps ?? []).map(([t, airMs]) => ({ t, airMs }));
+  } catch {
+    return [];
+  }
 }

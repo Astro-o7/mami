@@ -8,6 +8,9 @@ const h = vi.hoisted(() => ({
   journal: [] as RawFix[],
   stopAt: 0,
   gate: null as null | Promise<void>,
+  jumps: [] as { t: number; airMs: number }[],
+  jumpsOn: false,
+  shared: [] as { airMs: number; kicker: string; v: number }[],
   notes: [] as { title: string; text: string; stop: string }[]
 }));
 
@@ -30,7 +33,14 @@ vi.mock('./power', () => ({
   showOngoing: async (o: { title: string; text: string; stop: string }) => void h.notes.push(o),
   hideOngoing: async () => {},
   askNotifications: async () => true,
-  onStopTap() {}
+  onStopTap() {},
+  startJumps: async () => ((h.jumpsOn = true), true),
+  stopJumps: async () => void (h.jumpsOn = false),
+  drainJumps: async () => {
+    const j = h.jumps;
+    h.jumps = [];
+    return j;
+  }
 }));
 (globalThis as unknown as { document: object }).document = { visibilityState: 'hidden', addEventListener() {}, removeEventListener() {} };
 
@@ -46,7 +56,7 @@ async function setup() {
       mode: 'demo', onAuth: unsub, signIn: noop, signUp: noop, signOut: noop, updateProfile: noop,
       publishLocation: noop, onLocations: unsub, publishStats: noop, onStats: unsub, createMeetup: noop, rsvp: noop,
       deleteMeetup: noop, onMeetups: unsub, vote: noop, onVotes: unsub, addPhoto: noop, deletePhoto: noop, onPhotos: unsub,
-      addJump: noop, onJumps: unsub, setLiftStatus: noop, onLiftStatus: unsub, publishTrack: noop, getTracks: async () => [], enablePush: async () => false, deleteMyData: noop
+      addJump: async (j: { airMs: number; kicker: string; v: number }) => void h.shared.push(j), onJumps: unsub, setLiftStatus: noop, onLiftStatus: unsub, publishTrack: noop, getTracks: async () => [], enablePush: async () => false, deleteMyData: noop
     }
   });
   return { store, services, simulateFixes };
@@ -195,5 +205,40 @@ describe('recording while the screen is off', () => {
     expect(services.resumeMode(at(9, 0, 21))).toBeNull(); // the next morning
     ls.set('mami.tracking', '1'); // written by an older version
     expect(services.resumeMode(at(11))).toBe('record');
+  });
+
+  it('takes jumps from the background detector: kept while skiing, not on a lift or standing still', async () => {
+    const t0 = new Date(2027, 0, 19, 9, 0).getTime();
+    vi.useFakeTimers({ now: t0, toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'Date'] });
+    const { store, services, simulateFixes } = await setup();
+    const { analyzeDay } = await import('./tracker/analyze');
+    h.shared = [];
+    await services.startTracking();
+    expect(h.jumpsOn).toBe(true); // the detector runs while recording
+    const fixes = simulateFixes(11, t0 + 1000, 40 * 60);
+    h.journal = fixes;
+    await services.catchUp();
+    const pts = store.get().todayPoints;
+    const day = analyzeDay(store.get().todayKey, pts);
+    store.set((st) => ({ days: { ...st.days, [st.todayKey]: day } }));
+    const ski = pts.find((p, i) => i > 30 && p.v > 8 && !day.lifts.some((l) => p.t >= l.start - 5000 && p.t <= l.end + 10_000))!;
+    const lift = day.lifts[0];
+    const still = pts.find((p) => p.v < 0.5)!;
+    h.jumps = [
+      { t: ski.t + 400, airMs: 640 }, // skiing: counts
+      { t: lift.start + 30_000, airMs: 500 }, // on the chair: a jolt, not a jump
+      { t: still.t + 300, airMs: 450 } // standing: a dropped phone
+    ];
+    await services.catchUp();
+    const kept = store.get().air[store.get().todayKey] ?? [];
+    expect(kept.map((j) => j.ms)).toEqual([640]);
+    expect(kept[0].v).toBeGreaterThan(8);
+    expect(h.shared.map((j) => [j.airMs, j.kicker])).toEqual([[640, '-']]);
+    // the same jump read twice is not counted twice
+    await services.ingestJumps([{ t: ski.t + 400, airMs: 640 }]);
+    expect((store.get().air[store.get().todayKey] ?? []).length).toBe(1);
+    await services.stopTracking();
+    expect(h.jumpsOn).toBe(false);
+    vi.useRealTimers();
   });
 });

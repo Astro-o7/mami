@@ -21,6 +21,9 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
   const fast = useStore(speedOn);
   const achs = useMemo(() => achievementsFor(fast), [fast]);
   const count = achs.filter((a) => unlocked[a.id]).length;
+  const air = useStore((s) => s.air);
+  const jumpCount = Object.values(air).flat().length;
+  const jumpBest = Math.max(0, ...Object.values(air).flat().map((j) => j.ms));
 
   return (
     <div className="screen">
@@ -47,6 +50,21 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
             <span>{t('Your trip as a story, so far', 'Je reis als verhaal, tot nu toe')}</span>
           </span>
           <Icon name="chevron" size={18} />
+        </button>
+      )}
+
+      {fast && jumpCount > 0 && (
+        <button className="card list-item" style={{ marginTop: 12, padding: '12px 14px' }} onClick={() => store.set({ overlay: { kind: 'jumps' } })}>
+          <div className="ico-tile">
+            <Icon name="park" size={18} />
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 600 }}>{t('Your jumps', 'Jouw sprongen')}</div>
+            <div className="muted small">
+              {jumpCount} · {t('best', 'beste')} {(jumpBest / 1000).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s {t('in the air', 'in de lucht')}
+            </div>
+          </div>
+          <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
         </button>
       )}
 
