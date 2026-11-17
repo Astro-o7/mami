@@ -789,3 +789,42 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .btn.fav-on { color: var(--bad); }
 .btn.fav-on svg { fill: currentColor; }
 .chip.fav-filter.on { color: var(--bad); border-color: currentColor; }
+
+/* ---------- achievements: collections, tiers, rarity ---------- */
+:root { --tier-bronze: #c9834a; --tier-silver: #9aa7b8; --tier-gold: var(--gold); }
+.ach-collection { margin-bottom: 16px; }
+.ach-head { display: flex; align-items: center; gap: 8px; margin: 2px 2px 8px; }
+.ach-head svg { color: var(--accent); }
+.ach-bar { flex: 1; height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; margin-left: 4px; }
+.ach-bar i { display: block; height: 100%; background: var(--gold); border-radius: 4px; transition: width var(--dur-3) var(--ease-out); }
+.ach.unlocked.tier-bronze .medal { color: var(--tier-bronze); background: color-mix(in srgb, var(--tier-bronze) 14%, transparent); }
+.ach.unlocked.tier-silver .medal { color: var(--tier-silver); background: color-mix(in srgb, var(--tier-silver) 16%, transparent); }
+.ach.unlocked.tier-bronze { border-color: color-mix(in srgb, var(--tier-bronze) 40%, transparent); }
+.ach.unlocked.tier-silver { border-color: color-mix(in srgb, var(--tier-silver) 45%, transparent); }
+.tier-pill, .rarity-pill { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+.tier-pill.bronze { background: color-mix(in srgb, var(--tier-bronze) 18%, transparent); color: var(--tier-bronze); }
+.tier-pill.silver { background: color-mix(in srgb, var(--tier-silver) 20%, transparent); color: var(--text); }
+.tier-pill.gold { background: color-mix(in srgb, var(--gold) 20%, transparent); color: color-mix(in srgb, var(--gold) 70%, var(--text)); }
+.rarity-pill { background: var(--bg-2); color: var(--muted); }
+.rarity-pill.epic { color: #8e4ec6; background: color-mix(in srgb, #8e4ec6 14%, transparent); }
+.rarity-pill.legendary { color: #e54666; background: color-mix(in srgb, #e54666 14%, transparent); }
+
+/* ---------- unlock celebration ---------- */
+.celebrate { position: fixed; inset: 0; z-index: 2800; display: grid; place-items: center; padding: 24px; background: rgba(6, 12, 28, 0.62); backdrop-filter: blur(6px); }
+.celebrate-card { width: 100%; max-width: 360px; text-align: center; background: var(--surface); border-radius: 24px; padding: 22px 20px 18px; box-shadow: var(--shadow); }
+.celebrate-card h2 { margin: 14px 0 4px; font-size: 22px; }
+.celebrate-medal { position: relative; width: 104px; height: 104px; margin: 14px auto 0; border-radius: 50%; display: grid; place-items: center; color: var(--gold); background: radial-gradient(circle, color-mix(in srgb, var(--gold) 30%, transparent), color-mix(in srgb, var(--gold) 8%, transparent)); box-shadow: 0 0 0 6px color-mix(in srgb, var(--gold) 20%, transparent); }
+.celebrate-medal.tier-bronze { color: var(--tier-bronze); background: radial-gradient(circle, color-mix(in srgb, var(--tier-bronze) 30%, transparent), color-mix(in srgb, var(--tier-bronze) 8%, transparent)); box-shadow: 0 0 0 6px color-mix(in srgb, var(--tier-bronze) 20%, transparent); }
+.celebrate-medal.tier-silver { color: var(--tier-silver); background: radial-gradient(circle, color-mix(in srgb, var(--tier-silver) 32%, transparent), color-mix(in srgb, var(--tier-silver) 10%, transparent)); box-shadow: 0 0 0 6px color-mix(in srgb, var(--tier-silver) 22%, transparent); }
+.celebrate-medal i { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: currentColor; }
+
+/* ---------- rankings: a category opens to the whole crew ---------- */
+.metric > .list-item { width: 100%; text-align: left; }
+.metric > .list-item:disabled { opacity: 1; cursor: default; }
+.metric-chev { color: var(--faint); transform: rotate(90deg); transition: transform var(--dur-2) var(--ease-out); margin-left: 4px; }
+.metric.open .metric-chev { transform: rotate(-90deg); }
+.metric-board { padding: 2px 0 10px 50px; animation: rise var(--dur-2) var(--ease-out) backwards; }
+.board-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
+.board-row .avatar { width: 28px; height: 28px; font-size: 11px; }
+.board-row.me { font-weight: 700; }
+.verified { color: var(--good); margin-right: 4px; vertical-align: -1px; }

@@ -714,6 +714,8 @@ export function lifetime(): MemberStats {
     for (const l of d.lifts) if (l.liftId !== 'unknown') out.rides!.push({ l: l.liftId, s: l.start });
     for (const h of d.huts ?? []) out.huts![h.id] = (out.huts![h.id] ?? 0) + 1;
     out.bestDay = Math.max(out.bestDay!, d.skiDistance);
+    out.bestVertDay = Math.max(out.bestVertDay ?? 0, d.vertical);
+    for (const r of d.runs) out.longestRun = Math.max(out.longestRun ?? 0, r.distance);
   }
   for (const jumps of Object.values(s.air)) for (const j of jumps) (out.air!.count++, (out.air!.best = Math.max(out.air!.best, j.ms)));
   const today = s.days[s.todayKey];
@@ -729,6 +731,8 @@ export function lifetime(): MemberStats {
       liftCounts: today.liftCounts,
       challengeDone: challengeFor(today.date).progress(today).p >= 1,
       avgSpeed: today.avgSpeed,
+      maxVerified: !!today.maxVerified,
+      longestRun: Math.max(0, ...today.runs.map((r) => r.distance)),
       lifts: today.lifts.length,
       huts: (today.huts ?? []).map((h) => h.id),
       air: { count: (s.air[today.date] ?? []).length, best: Math.max(0, ...(s.air[today.date] ?? []).map((j) => j.ms)) },
@@ -739,7 +743,8 @@ export function lifetime(): MemberStats {
 
 export function achievementProgress() {
   const s = store.get();
-  return progressFor(lifetime(), Object.values(s.days), s.flags);
+  const mine = lifetime();
+  return progressFor({ stats: mine, days: Object.values(s.days), flags: s.flags, air: s.air, crew: [...s.stats.filter((x) => x.uid !== mine.uid), mine] });
 }
 
 async function checkAchievements() {
@@ -749,9 +754,13 @@ async function checkAchievements() {
   if (!fresh.length) return;
   const unlocked = { ...s.unlocked };
   for (const a of fresh) unlocked[a.id] = Date.now();
-  if (fresh.length <= 2) for (const a of fresh) toast(a.icon, `${t('Achievement unlocked', 'Prestatie behaald')}: ${a.title}`, a.desc, 6000, 'gold');
-  else toast('trophy', t(`${fresh.length} achievements unlocked`, `${fresh.length} prestaties behaald`), fresh.map((a) => a.title).join(' · '), 7000, 'gold');
-  store.set({ unlocked });
+  // looking at the screen: a proper moment, one badge at a time; in a pocket: a toast for later
+  if (!isHidden()) store.set((st) => ({ unlocked, celebrate: [...(st.celebrate ?? []), ...fresh.map((a) => a.id)].slice(0, 4) }));
+  else {
+    if (fresh.length <= 2) for (const a of fresh) toast(a.icon, `${t('Achievement unlocked', 'Prestatie behaald')}: ${a.title}`, a.desc, 6000, 'gold');
+    else toast('trophy', t(`${fresh.length} achievements unlocked`, `${fresh.length} prestaties behaald`), fresh.map((a) => a.title).join(' · '), 7000, 'gold');
+    store.set({ unlocked });
+  }
   navigator.vibrate?.([60, 40, 60]);
 }
 

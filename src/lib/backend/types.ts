@@ -41,6 +41,10 @@ export interface MemberStats {
   air?: { count: number; best: number };
   /** most kilometres skied in a single day */
   bestDay?: number;
+  /** the longest single run, metres */
+  longestRun?: number;
+  /** most vertical metres in one day */
+  bestVertDay?: number;
   today?: {
     date: string;
     skiDistance: number;
@@ -52,6 +56,8 @@ export interface MemberStats {
     liftCounts?: Record<string, number>;
     challengeDone?: boolean;
     avgSpeed?: number;
+    maxVerified?: boolean;
+    longestRun?: number;
     lifts?: number;
     huts?: string[];
     air?: { count: number; best: number };

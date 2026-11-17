@@ -6,7 +6,7 @@ import { EditProfile } from '../components/EditProfile';
 import { Avatar, Modal, Section } from '../components/ui';
 import { Icon } from '../components/icons';
 import { MyTrip } from './MyTrip';
-import { achievementsFor, type Achievement } from '../lib/achievements';
+import { achievementsFor, COLLECTIONS, rarity, type Achievement } from '../lib/achievements';
 import { achievementProgress } from '../lib/services';
 import { speedOn, store, useStore } from '../lib/store';
 
@@ -15,13 +15,15 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
   const unlocked = useStore((s) => s.unlocked);
   const days = useStore((s) => s.days);
   const flags = useStore((s) => s.flags);
-  const progress = useMemo(() => achievementProgress(), [days, flags, unlocked]);
+  const air = useStore((s) => s.air);
+  const crew = useStore((s) => s.stats);
+  const progress = useMemo(() => achievementProgress(), [days, flags, unlocked, air, crew]);
   const [edit, setEdit] = useState(false);
   const [detail, setDetail] = useState<Achievement | null>(null);
   const fast = useStore(speedOn);
   const achs = useMemo(() => achievementsFor(fast), [fast]);
   const count = achs.filter((a) => unlocked[a.id]).length;
-  const air = useStore((s) => s.air);
+
   const jumpCount = Object.values(air).flat().length;
   const jumpBest = Math.max(0, ...Object.values(air).flat().map((j) => j.ms));
 
@@ -71,13 +73,33 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
       <MyTrip openDay={openDay} />
 
       <Section title={t('Achievements', 'Prestaties')} action={<span className="muted small num">{count} / {achs.length}</span>}>
-        <div className="ach-grid">
-          {achs.slice()
-            .sort((x, y) => Number(!!unlocked[y.id]) - Number(!!unlocked[x.id]) || (progress[y.id] ?? 0) - (progress[x.id] ?? 0))
-            .map((a) => (
-              <Medal key={a.id} a={a} p={unlocked[a.id] ? 1 : progress[a.id] ?? 0} onClick={() => setDetail(a)} />
-            ))}
-        </div>
+        {COLLECTIONS.map((c) => {
+          const list = achs.filter((a) => a.group === c.id);
+          if (!list.length) return null;
+          const got = list.filter((a) => unlocked[a.id]).length;
+          return (
+            <div key={c.id} className="ach-collection">
+              <div className="ach-head">
+                <Icon name={c.icon} size={16} />
+                <b>{t(...c.title)}</b>
+                <span className="muted small num">
+                  {got} / {list.length}
+                </span>
+                <span className="ach-bar" aria-hidden="true">
+                  <i style={{ width: `${(got / list.length) * 100}%` }} />
+                </span>
+              </div>
+              <div className="ach-grid">
+                {list
+                  .slice()
+                  .sort((x, y) => Number(!!unlocked[y.id]) - Number(!!unlocked[x.id]) || (progress[y.id] ?? 0) - (progress[x.id] ?? 0))
+                  .map((a) => (
+                    <Medal key={a.id} a={a} p={unlocked[a.id] ? 1 : progress[a.id] ?? 0} onClick={() => setDetail(a)} />
+                  ))}
+              </div>
+            </div>
+          );
+        })}
       </Section>
 
       <Section title={t('Emergency', 'Noodgeval')}>
@@ -121,6 +143,18 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
             </div>
             <h3 style={{ marginBottom: 4 }}>{detail.title}</h3>
             <div className="muted">{detail.desc}</div>
+            <div className="flex" style={{ justifyContent: 'center', gap: 8, marginTop: 10 }}>
+              <span className={`tier-pill ${detail.tier}`}>{{ bronze: t('Bronze', 'Brons'), silver: t('Silver', 'Zilver'), gold: t('Gold', 'Goud') }[detail.tier]}</span>
+              {(() => {
+                const r = rarity(detail.id, crew);
+                const label = { common: t('Common', 'Gewoon'), rare: t('Rare', 'Zeldzaam'), epic: t('Epic', 'Episch'), legendary: t('Legendary', 'Legendarisch') }[r.rarity];
+                return (
+                  <span className={`rarity-pill ${r.rarity}`}>
+                    {label} · {r.have} {t('of', 'van')} {r.of} {t('in the crew', 'in de crew')}
+                  </span>
+                );
+              })()}
+            </div>
             <div className="bar mt2" style={{ height: 10 }}>
               <i style={{ width: `${(unlocked[detail.id] ? 1 : progress[detail.id] ?? 0) * 100}%` }} />
             </div>
@@ -136,7 +170,7 @@ function Medal({ a, p, onClick }: { a: Achievement; p: number; onClick: () => vo
   const done = p >= 1;
   const r = 25;
   return (
-    <button className={`ach ${done ? 'unlocked' : 'locked'}`} onClick={onClick}>
+    <button className={`ach ${done ? 'unlocked' : 'locked'} tier-${a.tier}`} onClick={onClick}>
       <div className="medal">
         <svg className="ring" viewBox="0 0 56 56">
           <circle cx="28" cy="28" r={r} stroke="var(--line)" strokeWidth="2.5" fill="none" />
@@ -145,7 +179,7 @@ function Medal({ a, p, onClick }: { a: Achievement; p: number; onClick: () => vo
               cx="28"
               cy="28"
               r={r}
-              stroke={done ? 'var(--gold)' : 'var(--accent)'}
+              stroke={done ? `var(--tier-${a.tier})` : 'var(--accent)'}
               strokeWidth="2.5"
               fill="none"
               strokeLinecap="round"

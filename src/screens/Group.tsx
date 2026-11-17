@@ -30,6 +30,7 @@ const METRICS: MetricDef[] = [
   { id: 'runs', title: ['Most runs', 'Meeste afdalingen'], icon: 'repeat', all: (s) => s.runs, today: (t) => t.runs, fmt: (v) => [String(v), ''] },
   { id: 'lifts', title: ['Most lift rides', 'Meeste liftritten'], icon: 'lift', all: (s) => Object.values(s.liftCounts).reduce((a, b) => a + b, 0), today: (t) => t.lifts ?? 0, fmt: (v) => [String(v), ''] },
   { id: 'avg', title: ['Best average speed', 'Hoogste gemiddelde'], icon: 'gauge', all: (s) => (s.skiTime ? s.skiDistance / (s.skiTime / 1000) : 0), today: (t) => t.avgSpeed ?? 0, fmt: (v) => [`${Math.round(v * 3.6)}`, kmh()] },
+  { id: 'run', title: ['Longest run', 'Langste afdaling'], icon: 'ruler', all: (s) => s.longestRun ?? 0, today: (t) => t.longestRun ?? 0, fmt: (v) => [fmtKm(v), 'km'] },
   { id: 'day', title: ['Biggest day', 'Grootste dag'], icon: 'calendar', all: (s) => s.bestDay ?? 0, fmt: (v) => [fmtKm(v), 'km'] },
   { id: 'air', title: ['Longest airtime', 'Langste sprong'], icon: 'park', all: (s) => s.air?.best ?? 0, today: (t) => t.air?.best ?? 0, fmt: (v) => [(v / 1000).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }), 's'] }
 ];
@@ -49,6 +50,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
   const setTab = (x: Tab) => (ls.set('mami.crewTab', x), setTabRaw(x));
   const [scope, setScope] = useState<'today' | 'all'>('today');
   const [allMetrics, setAllMetrics] = useState(false);
+  const [openMetric, setOpenMetric] = useState<string | null>(null);
   const [piste, setPiste] = useState(resort.pistes.find((p) => p.difficulty === 'black')?.id ?? resort.pistes[0].id);
   const [form, setForm] = useState(false);
   const [slopeBy, setSlopeBy] = useState<'time' | 'speed'>('time');
@@ -157,26 +159,50 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                   const leader = ranked[0];
                   const myRank = ranked.findIndex((s) => s.uid === me.uid);
                   const [v, unit] = leader ? m.fmt(value(leader, m)) : ['–', ''];
+                  const isOpen = openMetric === m.id;
+                  const checked = (s: MemberStats) => m.id === 'speed' && (scope === 'all' ? s.maxVerified : s.today?.maxVerified);
                   return (
-                    <div key={m.id} className="list-item">
-                      <div className="ico-tile">
-                        <Icon name={m.icon} size={18} />
-                      </div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div className="muted small">{t(...m.title)}</div>
-                        <div style={{ fontWeight: 700 }}>
-                          <Swap>{leader ? (leader.uid === me.uid ? t('You', 'Jij') : leader.name) : t('Nobody yet', 'Nog niemand')}</Swap>
+                    <div key={m.id} className={`metric ${isOpen ? 'open' : ''}`}>
+                      <button className="list-item" onClick={() => setOpenMetric(isOpen ? null : m.id)} aria-expanded={isOpen} disabled={!ranked.length}>
+                        <div className="ico-tile">
+                          <Icon name={m.icon} size={18} />
                         </div>
-                        {myRank > 0 && (
-                          <div className="muted small">
-                            {t('You', 'Jij')}: #{myRank + 1} · {m.fmt(value(ranked[myRank], m)).join(' ')}
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div className="muted small">{t(...m.title)}</div>
+                          <div style={{ fontWeight: 700 }}>
+                            <Swap>{leader ? (leader.uid === me.uid ? t('You', 'Jij') : leader.name) : t('Nobody yet', 'Nog niemand')}</Swap>
                           </div>
-                        )}
-                      </div>
-                      <div className="value-cell">
-                        {/^[\d.,:\s]+$/.test(v) ? <Rolling text={v} /> : v}
-                        <small>{unit}</small>
-                      </div>
+                          {myRank > 0 && (
+                            <div className="muted small">
+                              {t('You', 'Jij')}: #{myRank + 1} · {m.fmt(value(ranked[myRank], m)).join(' ')}
+                            </div>
+                          )}
+                        </div>
+                        <div className="value-cell">
+                          {leader && checked(leader) && <Icon name="check" size={13} className="verified" aria-label={t('checked against the GPS positions', 'gecontroleerd met de GPS-posities')} />}
+                          {/^[\d.,:\s]+$/.test(v) ? <Rolling text={v} /> : v}
+                          <small>{unit}</small>
+                        </div>
+                        {ranked.length > 1 && <Icon name="chevron" size={14} className="metric-chev" />}
+                      </button>
+                      {isOpen && (
+                        <div className="metric-board">
+                          {ranked.map((s, i) => (
+                            <div key={s.uid} className={`board-row ${s.uid === me.uid ? 'me' : ''}`}>
+                              <Rank i={i} />
+                              <Avatar uid={s.uid} name={s.name} color={s.color} />
+                              <span className="grow">{s.uid === me.uid ? t('You', 'Jij') : s.name}</span>
+                              {checked(s) && <Icon name="check" size={13} className="verified" />}
+                              <b className="num">{m.fmt(value(s, m)).join(' ')}</b>
+                            </div>
+                          ))}
+                          {m.id === 'speed' && (
+                            <div className="muted small" style={{ padding: '8px 4px 2px' }}>
+                              <Icon name="check" size={12} className="verified" /> {t('Top speed checked against the raw GPS positions. Speeds that a GPS reflection could explain don’t count at all.', 'Topsnelheid gecontroleerd met de ruwe GPS-posities. Snelheden die een GPS-reflectie kan verklaren tellen helemaal niet mee.')}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}

@@ -120,7 +120,7 @@ function fakeStats(i: number, name: string, color: string): MemberStats {
     },
     updatedAt: Date.now()
   };
-  s.achievements = ACHIEVEMENTS.filter((a) => a.lifetime && a.lifetime(s) >= 1).map((a) => a.id);
+  s.achievements = ACHIEVEMENTS.filter((a) => a.progress({ stats: s, days: [], flags: {}, air: {}, crew: [] }) >= 1).map((a) => a.id);
   // the crew games
   const today = friendDay(i, dateKey());
   const huts = resort.pois.filter((p) => p.kind === 'hut');

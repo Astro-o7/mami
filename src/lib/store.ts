@@ -61,6 +61,8 @@ export interface State {
   gpsStill?: boolean;
   /** the background jump detector is running */
   jumpsLive?: boolean;
+  /** achievements just unlocked, to celebrate one by one */
+  celebrate?: string[];
   activity: Activity;
   todayKey: string;
   todayPoints: TrackPoint[];

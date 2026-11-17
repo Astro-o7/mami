@@ -22,6 +22,7 @@ import { Evening } from './screens/Evening';
 import { Tour, tourSeen } from './components/Tour';
 import { PocketCheck, pocketSeen } from './components/PocketCheck';
 import { RecordingBar } from './components/RecordingBar';
+import { Celebration } from './components/Celebration';
 import { PhotoViewer } from './components/Games';
 
 type Tab = 'ski' | 'map' | 'crew' | 'me';
@@ -122,6 +123,7 @@ export function App() {
         </button>
       )}
       {viewPhoto && <PhotoViewer id={viewPhoto} onClose={() => store.set({ viewPhoto: undefined })} />}
+      <Celebration />
       <Toasts />
     </div>
   );

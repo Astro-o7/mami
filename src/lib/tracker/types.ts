@@ -77,6 +77,8 @@ export interface DaySummary {
    */
   maxEvidence?: { t: number; v: number; vp?: number; acc: number }[];
   maxVerified?: boolean;
+  /** the longest stretch held at 50 km/h or more in one go, seconds (with the speed backed up) */
+  hold50?: number;
   avgSpeed: number;
   skiTime: number;
   liftTime: number;

@@ -28,6 +28,7 @@ export function pisteLength(id: string) {
 }
 const MAX_GAP = 90_000; // don't bridge distance over gaps longer than this
 const MAX_SPEED_ACC = 20; // only trust max speed from good fixes
+const HOLD_SPEED = 50 / 3.6;
 
 /** A Doppler speed the raw positions back up (within 25% + 2 m/s), or one we can't check. */
 const backedUp = (p: TrackPoint) => p.vp == null || p.v <= p.vp * 1.25 + 2;
@@ -275,6 +276,7 @@ export function analyzeDay(date: string, pts: TrackPoint[]): DaySummary {
     const pisteHits: Record<string, number> = {};
     const pisteRange: Record<string, [number, number]> = {};
     const best: Record<string, number> = {};
+    let holdFrom: number | null = null;
     for (let i = i0; i <= i1; i++) {
       const p = pts[i];
       // vertical with 3 m hysteresis so altitude noise doesn't add up; standing still never adds any
@@ -289,6 +291,11 @@ export function analyzeDay(date: string, pts: TrackPoint[]): DaySummary {
         moving += p.t - pts[i - 1].t;
       }
       const s = sustainedSpeed(pts, i);
+      // holding 50 km/h: consecutive good fixes at that speed, no more than 4 s apart
+      if (s >= HOLD_SPEED) {
+        holdFrom ??= pts[i - 1].t;
+        sum.hold50 = Math.max(sum.hold50 ?? 0, Math.round((p.t - holdFrom) / 1000));
+      } else holdFrom = null;
       if (s > maxSpeed) {
         maxSpeed = s;
         maxI = i;

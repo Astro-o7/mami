@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { t, kmh, locale } from '../lib/i18n';
 import { MapView } from '../components/MapView';
-import { Icon } from '../components/icons';
+import { Icon, type IconName } from '../components/icons';
 import { EmptyState, PisteName, Section, Stat } from '../components/ui';
 import { difficultyColor, liftById, resort, difficultyName } from '../data/resort';
 import { fmtKm, fmtRace } from '../lib/geo';
@@ -79,6 +79,8 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
         )}
       </Section>
 
+      <Records />
+
       {Object.keys(stats.bestTimeByPiste ?? {}).length > 0 && (
         <Section title={t('Best times', 'Beste tijden')}>
           <div className="card tight">
@@ -143,5 +145,51 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
         )}
       </Section>
     </>
+  );
+}
+
+/** Your best of everything, each with the day it happened. */
+function Records() {
+  const days = useStore((s) => s.days);
+  const air = useStore((s) => s.air);
+  const fast = useStore(speedOn);
+  const list = Object.values(days).filter((d) => d.runs.length);
+  const top = <T,>(xs: T[], v: (x: T) => number) => xs.reduce<T | null>((b, x) => (!b || v(x) > v(b) ? x : b), null);
+  const date = (t: number) => new Date(t).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
+  const speedDay = top(list, (d) => d.maxSpeed);
+  const runs = list.flatMap((d) => d.runs);
+  const longRun = top(runs, (r) => r.distance);
+  const bigDay = top(list, (d) => d.skiDistance);
+  const vertDay = top(list, (d) => d.vertical);
+  const holdDay = top(list, (d) => d.hold50 ?? 0);
+  const jump = top(Object.values(air).flat(), (j) => j.ms);
+  const rows: { icon: IconName; label: string; value: string; when: string; checked?: boolean }[] = [];
+  if (fast && speedDay?.maxSpeed) rows.push({ icon: 'bolt', label: t('Top speed', 'Topsnelheid'), value: `${Math.round(speedDay.maxSpeed * 3.6)} ${kmh()}`, when: date(speedDay.maxAt?.t ?? speedDay.start), checked: speedDay.maxVerified });
+  if (longRun) rows.push({ icon: 'ruler', label: t('Longest run', 'Langste afdaling'), value: `${fmtKm(longRun.distance)} km`, when: `${date(longRun.start)} · ${Math.round(longRun.drop)} m ${t('down', 'omlaag')}` });
+  if (bigDay) rows.push({ icon: 'ski', label: t('Biggest day', 'Grootste dag'), value: `${fmtKm(bigDay.skiDistance)} km`, when: `${date(bigDay.start)} · ${bigDay.runs.length} ${t('runs', 'afdalingen')}` });
+  if (vertDay) rows.push({ icon: 'descent', label: t('Most vertical in a day', 'Meeste hoogtemeters op een dag'), value: `${Math.round(vertDay.vertical).toLocaleString(locale())} m`, when: date(vertDay.start) });
+  if (fast && holdDay?.hold50) rows.push({ icon: 'timer', label: t('Held 50 km/h for', '50 km/u vastgehouden'), value: `${holdDay.hold50} s`, when: date(holdDay.start) });
+  if (fast && jump) rows.push({ icon: 'park', label: t('Longest jump', 'Langste sprong'), value: `${(jump.ms / 1000).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s`, when: date(jump.t) });
+  if (!rows.length) return null;
+  return (
+    <Section title={t('Personal records', 'Persoonlijke records')}>
+      <div className="card tight">
+        {rows.map((r) => (
+          <div key={r.label} className="list-item">
+            <div className="ico-tile" style={{ color: 'var(--gold)', background: 'rgba(245,200,106,.12)' }}>
+              <Icon name={r.icon} size={18} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="muted small">{r.label}</div>
+              <div className="small">{r.when}</div>
+            </div>
+            <span className="value-cell">
+              {r.checked && <Icon name="check" size={13} className="verified" aria-label={t('checked against the GPS positions', 'gecontroleerd met de GPS-posities')} />}
+              {r.value}
+            </span>
+          </div>
+        ))}
+      </div>
+    </Section>
   );
 }

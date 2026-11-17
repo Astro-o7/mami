@@ -1,7 +1,7 @@
 // Photos for the crew wall: shrunk to a small JPEG in the browser so they fit in a Firestore
 // document, and pinned where they were taken.
 import { t } from './i18n';
-import { store, toast } from './store';
+import { bumpFlag, store, toast } from './store';
 
 const MAX_SIDE = 720;
 
@@ -36,6 +36,7 @@ export async function addPhoto(file: File, caption?: string) {
   try {
     const [data, pos] = await Promise.all([shrink(file), whereAmI()]);
     await backend.addPhoto({ t: Date.now(), data, caption: caption?.trim() || undefined, ...(pos ?? {}) });
+    bumpFlag('photos');
     toast('check', t('Photo shared with the crew', 'Foto gedeeld met de crew'), pos ? undefined : t('No location, so it’s not on the map.', 'Geen locatie, dus niet op de kaart.'));
   } catch {
     toast('alert', t('Couldn’t add that photo', 'Foto toevoegen lukte niet'), undefined, 4500, 'bad');
