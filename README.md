@@ -126,7 +126,7 @@ CI (`.github/workflows/mami-checks.yml`) runs all three on every push; the Andro
 - **Top speed** is honest but conservative: under trees or with a poor signal you may get no top speed for that run.
 - **Map geometry** comes from OpenStreetMap (`npm run fetch-osm`); check piste numbers against the official piste map.
 - **Firebase must be configured** (see above), otherwise the app stays in demo mode with simulated friends.
-- **Android release signing**: CI signs with a fresh debug key per build, so installing a new APK over an old one can fail; uninstall first (your days are then lost unless synced), or add a fixed signing key to the workflow.
+- **Android release signing**: without the repository secrets `MAMI_KEYSTORE_B64` and `MAMI_KEYSTORE_PASSWORD`, CI signs each build with a fresh key, so a new APK won't install over the old one (uninstall first). Add a fixed keystore as those secrets before the trip so updates install in place.
 
 ## Brand
 
