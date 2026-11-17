@@ -11,7 +11,7 @@ import { downloadStyle, offlineSince, tileList, TILE_STYLES } from '../lib/offli
 import { MAP_STYLES } from '../components/MapView';
 import { resetTour } from '../components/Tour';
 import { PocketCheck } from '../components/PocketCheck';
-import { clearSimulated, publishStats, simulateDay, stopTracking, deleteMyData, refreshJumps } from '../lib/services';
+import { clearSimulated, publishStats, resetAchievements, simulateDay, stopTracking, deleteMyData, refreshJumps } from '../lib/services';
 import { dateKey, isAdmin, SPEED_AGE, speedOn, store, toast, useStore, type MapStyle, type Settings as SettingsT } from '../lib/store';
 
 type GroupId = 'look' | 'profile' | 'day' | 'offline' | 'speed' | 'privacy' | 'alerts' | 'try' | 'admin' | 'about';
@@ -320,6 +320,7 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
                 {t('Remove simulated days', 'Gesimuleerde dagen verwijderen')}
               </button>
             )}
+            <ResetAchievements />
           </Group>
 
           {admin && (
@@ -459,6 +460,39 @@ function DeleteMine() {
       {sure && !busy && (
         <div className="muted small" style={{ marginTop: 6 }}>
           {t('Removes your position, stats, tracks, jumps, photos, votes and meetups, and your days on this phone. This can’t be undone.', 'Verwijdert je positie, statistieken, routes, sprongen, foto’s, stemmen en afspraken, en je dagen op deze telefoon. Dit kan niet ongedaan worden.')}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Start achievements over: two taps, and it says what stays. */
+function ResetAchievements() {
+  const unlocked = useStore((s) => Object.keys(s.unlocked).length);
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="mt">
+      <button
+        className={`btn sm block ${sure ? 'danger' : 'ghost'}`}
+        disabled={busy}
+        onClick={async () => {
+          if (!sure) return setSure(true);
+          setBusy(true);
+          await resetAchievements();
+          setBusy(false);
+          setSure(false);
+          toast('trophy', t('Achievements start over', 'Prestaties beginnen opnieuw'), t('Everything from now on counts.', 'Alles vanaf nu telt mee.'), 4000);
+        }}
+      >
+        {busy ? t('Resetting…', 'Bezig…') : sure ? (unlocked ? t(`Yes, reset ${unlocked} achievements`, `Ja, zet ${unlocked} prestaties terug`) : t('Yes, start over', 'Ja, begin opnieuw')) : t('Reset achievements', 'Prestaties resetten')}
+      </button>
+      {sure && !busy && (
+        <div className="muted small" style={{ marginTop: 6 }}>
+          {t(
+            'All badges go back to zero and count again from now: earlier runs, jumps, meetups and photos no longer count towards them. Your days, stats and records stay. Tap again to confirm.',
+            'Alle badges gaan terug naar nul en tellen opnieuw vanaf nu: eerdere afdalingen, sprongen, afspraken en foto’s tellen er niet meer voor mee. Je dagen, statistieken en records blijven. Tik nog een keer om te bevestigen.'
+          )}
         </div>
       )}
     </div>

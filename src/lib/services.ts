@@ -10,6 +10,7 @@ import { liftById, resort } from '../data/resort';
 import type { Meetup, MemberStats, Rsvp, SharedTrack, Vote } from './backend/types';
 import { achievementsFor, progressFor } from './achievements';
 import { challengeFor } from './challenges';
+import { achievementsFrom, airFrom, daysFrom, setAchievementsFrom } from './achieveFrom';
 import { bumpFlag, dateKey, ownSpeedOn, speedOn, store, toast } from './store';
 import { analyzeDay, currentActivity } from './tracker/analyze';
 import { Recorder, setTerrain } from './tracker/recorder';
@@ -613,7 +614,7 @@ export async function simulateDay() {
       if (p) pts.push(p);
     }
   }
-  const day = { ...analyzeDay(key, pts), simulated: true };
+  const day = { ...analyzeDay(key, pts), simulated: true, simAt: Date.now() };
   await writePoints(key, pts, true);
   // a couple of jumps, so the airtime cards have something to show
   const jumps = Array.from({ length: 1 + Math.floor(r() * 4) }, () => {
@@ -669,9 +670,12 @@ async function requestWakeLock() {
 
 // ---------- stats & achievements ----------
 
-export function lifetime(): MemberStats {
+/** Your totals over all days, or over the days and jumps given (achievements pass a cut-down view). */
+export function lifetime(src?: { days: Record<string, DaySummary>; air: Record<string, DayJump[]> }): MemberStats {
   const s = store.get();
-  const days = Object.values(s.days).filter((d) => d.runs.length || d.lifts.length);
+  const allDays = src?.days ?? s.days;
+  const allAir = src?.air ?? s.air;
+  const days = Object.values(allDays).filter((d) => d.runs.length || d.lifts.length);
   const me = s.me!;
   const out: MemberStats = {
     uid: me?.uid ?? 'me',
@@ -717,8 +721,8 @@ export function lifetime(): MemberStats {
     out.bestVertDay = Math.max(out.bestVertDay ?? 0, d.vertical);
     for (const r of d.runs) out.longestRun = Math.max(out.longestRun ?? 0, r.distance);
   }
-  for (const jumps of Object.values(s.air)) for (const j of jumps) (out.air!.count++, (out.air!.best = Math.max(out.air!.best, j.ms)));
-  const today = s.days[s.todayKey];
+  for (const jumps of Object.values(allAir)) for (const j of jumps) (out.air!.count++, (out.air!.best = Math.max(out.air!.best, j.ms)));
+  const today = allDays[s.todayKey];
   if (today)
     out.today = {
       date: today.date,
@@ -743,8 +747,24 @@ export function lifetime(): MemberStats {
 
 export function achievementProgress() {
   const s = store.get();
-  const mine = lifetime();
-  return progressFor({ stats: mine, days: Object.values(s.days), flags: s.flags, air: s.air, crew: [...s.stats.filter((x) => x.uid !== mine.uid), mine] });
+  // after a reset, achievements only look at what happened since
+  const from = achievementsFrom();
+  const days = daysFrom(s.days, from);
+  const air = airFrom(s.air, from, s.days);
+  const mine = from ? lifetime({ days, air }) : lifetime();
+  return progressFor({ stats: mine, days: Object.values(days), flags: s.flags, air, crew: [...s.stats.filter((x) => x.uid !== mine.uid), mine] });
+}
+
+/**
+ * Start achievements over: every badge is gone and counts again from now. Days, records and stats
+ * stay as they are. The crew sees your badge count drop to zero.
+ */
+export async function resetAchievements() {
+  setAchievementsFrom(Date.now());
+  ls.remove('mami.flags');
+  ls.remove('mami.unlocked');
+  store.set({ flags: {}, unlocked: {}, celebrate: [] });
+  await publishStats();
 }
 
 async function checkAchievements() {
@@ -876,7 +896,7 @@ export async function deleteMyData() {
   const days = Object.keys(store.get().days);
   for (const d of days) await deletePoints(d);
   await del('days');
-  for (const k of [TRACKING_KEY, STOPPED_KEY, 'mami.flags', 'mami.unlocked', 'mami.air']) ls.remove(k);
+  for (const k of [TRACKING_KEY, STOPPED_KEY, 'mami.flags', 'mami.unlocked', 'mami.air', 'mami.achFrom']) ls.remove(k);
   store.set({ days: {}, todayPoints: [], flags: {}, unlocked: {}, air: {}, live: undefined, overlay: undefined });
 }
 

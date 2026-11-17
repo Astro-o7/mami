@@ -94,4 +94,6 @@ export interface DaySummary {
   /** lunch stops at huts */
   huts?: { id: string; start: number; end: number }[];
   simulated?: boolean;
+  /** when a simulated day was made (it is dated in the past, but made now) */
+  simAt?: number;
 }
