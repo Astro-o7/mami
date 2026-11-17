@@ -26,6 +26,8 @@ export interface Settings {
   lastRides?: Record<string, string>;
   /** minutes before the last ride to warn; 0 = off */
   lastRideWarn?: number;
+  /** crew members you keep an eye on: first in the list, and the map can show only them */
+  favs?: string[];
   /** jumps measured all day by the background detector (Android app); unset = on */
   jumps?: boolean;
   /** 3D map detail: eco (battery), balanced, high (riding chairs, snowy trees) */

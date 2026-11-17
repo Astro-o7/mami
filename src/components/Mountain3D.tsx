@@ -11,6 +11,7 @@ import { gridHeight, loadDem, toGrid, type Dem } from '../lib/dem';
 import { pathLength, pointAlong, projectOnPath } from '../lib/geo';
 import { t } from '../lib/i18n';
 import { trackAt } from '../lib/trackAt';
+import { freshness, glideMs } from '../lib/live';
 import { rng } from '../lib/tracker/sim';
 
 // A stylized, low-poly diorama of Zettersfeld built from the real elevation grid.
@@ -30,6 +31,8 @@ export interface Mountain3DApi {
   glide: (lat: number, lng: number) => void;
   /** called when you move the map yourself, dragging with two fingers (that lets go of following) */
   onUserPan: (cb: (() => void) | null) => void;
+  /** called when someone's badge is tapped */
+  onSelect: (cb: ((uid: string) => void) | null) => void;
   reset: () => void;
 }
 
@@ -66,7 +69,7 @@ export function Mountain3D({
   const redraw = useRef<() => void>(() => {});
   // little animations (badges gliding, pins dropping) the render loop steps until they finish
   const tweens = useRef<Tween[]>([]);
-  const crew = useRef(new Map<string, { sprite: THREE.Sprite; key: string; base: THREE.Vector2 }>());
+  const crew = useRef(new Map<string, { sprite: THREE.Sprite; key: string; base: THREE.Vector2; t: number; me: boolean }>());
   const pins = useRef(new Map<string, THREE.Sprite>());
   const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading');
 
@@ -76,7 +79,7 @@ export function Mountain3D({
     loadDem().then((dem) => {
       if (disposed) return;
       if (!dem) return setState('missing');
-      cleanup = build(el.current!, dem, dynamic, toWorld, seat, redraw, tweens, store.get().settings.graphics ?? 'balanced', onReady);
+      cleanup = build(el.current!, dem, dynamic, toWorld, seat, redraw, tweens, store.get().settings.graphics ?? 'balanced', crew, onReady);
       setState('ready');
     });
     return () => {
@@ -116,17 +119,22 @@ export function Mountain3D({
         sprite.position.copy(to);
         const base = new THREE.Vector2(sprite.scale.x, sprite.scale.y);
         sprite.scale.set(0.001, 0.001, 1);
+        fade(sprite, me ? 'live' : freshness(m.t));
         g.add(sprite);
-        crew.current.set(m.uid, { sprite, key, base });
+        crew.current.set(m.uid, { sprite, key, base, t: m.t, me });
         add(tween(520, (k) => sprite.scale.set(base.x * springOut(k), base.y * springOut(k), 1)));
         continue;
       }
       const from = c.sprite.position.clone();
+      const ms = me ? 1100 : glideMs(c.t, m.t);
+      c.t = m.t;
+      fade(c.sprite, me ? 'live' : freshness(m.t));
       if (from.distanceTo(to) < 1) continue;
       const sprite = c.sprite;
-      // far jumps (a reconnect) just snap; normal moves glide
-      if (from.distanceTo(to) > 1500) sprite.position.copy(to);
-      else add(tween(1100, (k) => sprite.position.lerpVectors(from, to, easeInOut(k))));
+      // far jumps and reconnects just snap; normal moves glide over about the time the update took
+      // (steady, like skiing), so a friend moves continuously instead of hopping every 20 s
+      if (from.distanceTo(to) > 1500 || ms <= 0) sprite.position.copy(to);
+      else add(tween(ms, (k) => sprite.position.lerpVectors(from, to, ms > 3000 ? k : easeInOut(k))));
     }
     for (const [uid, c] of crew.current) {
       if (seen.has(uid)) continue;
@@ -160,6 +168,15 @@ export function Mountain3D({
     }
     redraw.current();
   }, [members, meUid, meetups, state]);
+
+  // a phone that stopped sending fades without waiting for news from anyone else
+  useEffect(() => {
+    const id = setInterval(() => {
+      for (const c of crew.current.values()) if (!c.me) fade(c.sprite, freshness(c.t));
+      redraw.current();
+    }, 30_000);
+    return () => clearInterval(id);
+  }, []);
 
   // replay: the day's lines are drawn once, the badges move with replayT
   useEffect(() => {
@@ -223,6 +240,7 @@ function build(
   redrawRef: React.MutableRefObject<() => void>,
   tweensRef: React.MutableRefObject<Tween[]>,
   gfx: Graphics,
+  crewRef: React.MutableRefObject<Map<string, { sprite: THREE.Sprite }>>,
   onReady?: (api: Mountain3DApi) => void
 ) {
   const Q = GFX[gfx];
@@ -765,7 +783,11 @@ function build(
     const moved = camera.position.distanceTo(lastCam) + controls.target.distanceTo(lastTarget);
     lastCam.copy(camera.position);
     lastTarget.copy(controls.target);
-    if (anim || controls.autoRotate || tweensRef.current.length || moved > 0.3) redraw();
+    if (anim || controls.autoRotate || moved > 0.3) redraw();
+    // people gliding along between updates: smooth enough at 25 frames a second, and it saves the battery
+    else if (tweensRef.current.length) {
+      if (!tweenTimer) tweenTimer = window.setTimeout(() => ((tweenTimer = 0), redraw()), 40);
+    }
     // riding chairs keep the map drawing (20 or 30 frames a second), only while it's on screen
     else if (Q.ride && riders.length && document.visibilityState === 'visible' && !rideTimer) rideTimer = window.setTimeout(() => ((rideTimer = 0), redraw()), 1000 / Q.fps);
   };
@@ -790,6 +812,7 @@ function build(
   // moving the map is a two-finger drag (both fingers travel together, unlike a pinch) or a
   // right-button drag with a mouse
   let userPan: (() => void) | null = null;
+  let select: ((uid: string) => void) | null = null;
   const pointers = new Map<number, { x: number; y: number }>();
   let panFrom: { x: number; y: number } | null = null;
   const mid = () => {
@@ -835,6 +858,21 @@ function build(
       return;
     }
     lastTap = { t: now, x, y };
+    // a person first: their badge is what you most likely meant
+    let who: string | null = null;
+    let wd = 30;
+    for (const [uid, c] of crewRef.current) {
+      const sp = screenOf(c.sprite.position);
+      const d = Math.hypot(sp.x - x, sp.y - y);
+      if (!sp.behind && d < wd) (wd = d), (who = uid);
+    }
+    if (who && select) {
+      tipAt = null;
+      tip.hidden = true;
+      select(who);
+      redraw();
+      return;
+    }
     let best: (typeof pickables)[number] | null = null;
     let bd = 34;
     for (const p of pickables) {
@@ -860,6 +898,7 @@ function build(
   renderer.domElement.addEventListener('pointerdown', onDown);
   renderer.domElement.addEventListener('pointerup', onUp);
 
+  let tweenTimer = 0;
   const lastCam = new THREE.Vector3();
   const lastTarget = new THREE.Vector3();
   function redraw() {
@@ -911,6 +950,9 @@ function build(
     onUserPan: (cb) => {
       userPan = cb;
     },
+    onSelect: (cb) => {
+      select = cb;
+    },
     reset: () => {
       const { target, cam } = homeView();
       fly(target, cam, { ms: 1200 });
@@ -921,6 +963,7 @@ function build(
     cancelAnimationFrame(raf);
     clearTimeout(introTurn);
     clearTimeout(rideTimer);
+    clearTimeout(tweenTimer);
     tweensRef.current = [];
     tip.remove();
     redrawRef.current = () => {};
@@ -936,6 +979,16 @@ function build(
 }
 
 // ---------- sprites ----------
+
+/** A badge of someone whose position is getting old: faded, then fainter still. */
+function fade(sprite: THREE.Sprite, age: 'live' | 'stale' | 'old') {
+  const m = sprite.material as THREE.SpriteMaterial;
+  const o = age === 'live' ? 1 : age === 'stale' ? 0.55 : 0.32;
+  if (m.opacity !== o) {
+    m.opacity = o;
+    m.needsUpdate = true;
+  }
+}
 
 /** Labels keep the same size on screen at any zoom (sizeAttenuation off); width is a fraction of the view. */
 // A sprite with sizeAttenuation off spans scale × SPRITE_K × the canvas height on screen

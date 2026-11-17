@@ -1,13 +1,14 @@
 import { useEffect, useRef } from 'react';
-import { t, kmh, locale } from '../lib/i18n';
+import { t, locale } from '../lib/i18n';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { difficultyColor, PARK_LINE, pisteLines as linesOf, resort, SHARED_SIGNS, SIGN_MIN_M, pisteTitle } from '../data/resort';
 import { pathLength, pointAlong } from '../lib/geo';
 import type { LiveLocation, Meetup, Photo } from '../lib/backend/types';
 import type { TrackPoint } from '../lib/tracker/types';
-import { speedOn, store, useStore, type MapStyle } from '../lib/store';
+import { store, useStore, type MapStyle } from '../lib/store';
 import { photoOf } from '../lib/avatar';
+import { freshness, glideMs } from '../lib/live';
 import { loadDem, renderRelief } from '../lib/dem';
 import { iconHtml, POI_ICON } from './icons';
 
@@ -60,6 +61,8 @@ export interface MapViewProps {
   pick?: [number, number] | null;
   onPick?: (lat: number, lng: number) => void;
   onReady?: (map: L.Map) => void;
+  /** a crew member's dot was tapped */
+  onSelect?: (uid: string) => void;
   fitTrack?: boolean;
   interactive?: boolean;
 }
@@ -259,35 +262,44 @@ export function MapView(props: MapViewProps) {
 
   // live group members: small dots, name on tap. Markers stay and glide to the new spot, so an
   // open popup stays open and nobody jumps; new people pop in, new meetup pins drop in.
-  const memberMarks = useRef(new Map<string, { m: L.Marker; key: string; stop?: () => void }>());
+  const memberMarks = useRef(new Map<string, { m: L.Marker; key: string; t: number; stop?: () => void; mbr: LiveLocation; me: boolean }>());
+  const onSelect = useRef(props.onSelect);
+  onSelect.current = props.onSelect;
+  const memberIcon = (mbr: LiveLocation, me: boolean) => {
+    const size = me ? 18 : 14;
+    const photo = safeImage(photoOf(store.get(), mbr.uid));
+    const px = photo ? size + 8 : size; // a face needs a little more room than a dot
+    const age = me ? 'live' : freshness(mbr.t);
+    return {
+      key: `${mbr.activity}|${me}|${mbr.color}|${photo?.length ?? 0}|${age}`,
+      icon: L.divIcon({ className: '', html: `<div class="member-dot ${esc(mbr.activity)} ${me ? 'me' : ''} ${photo ? 'photo' : ''} ${age}" style="background:${photo ? `url(${photo})` : me ? 'var(--accent)' : safeColor(mbr.color)}"></div>`, iconSize: [px, px], iconAnchor: [px / 2, px / 2] })
+    };
+  };
   useEffect(() => {
     const g = layers.current.members as L.LayerGroup;
     const seen = new Set<string>();
     for (const mbr of props.members ?? []) {
       const me = mbr.uid === props.meUid;
-      const size = me ? 18 : 14;
-      const key = `${mbr.activity}|${me}|${mbr.color}|${photoOf(store.get(), mbr.uid)?.length ?? 0}`;
-      const popup = `<b>${esc(me ? t('You', 'Jij') : mbr.name)}</b><br>${mbr.activity === 'lift' ? t('On a lift', 'In de lift') : mbr.activity === 'ski' ? (speedOn() ? `${t('Skiing', 'Skiën')} · ${Math.round(mbr.speed * 3.6)} ${kmh()}` : t('Skiing', 'Skiën')) : t('Taking a break', 'Even pauze')}<br><span class="sub">${t('Updated', 'Bijgewerkt')} ${Math.max(0, Math.round((Date.now() - mbr.t) / 60000))} ${t('min ago', 'min geleden')}</span>`;
-      const photo = safeImage(photoOf(store.get(), mbr.uid));
-      const px = photo ? size + 8 : size; // a face needs a little more room than a dot
-      const icon = () => L.divIcon({ className: '', html: `<div class="member-dot ${esc(mbr.activity)} ${me ? 'me' : ''} ${photo ? 'photo' : ''}" style="background:${photo ? `url(${photo})` : me ? 'var(--accent)' : safeColor(mbr.color)}"></div>`, iconSize: [px, px], iconAnchor: [px / 2, px / 2] });
+      const { key, icon } = memberIcon(mbr, me);
       seen.add(mbr.uid);
       const have = memberMarks.current.get(mbr.uid);
       if (have) {
         if (have.key !== key) {
-          have.m.setIcon(icon());
+          have.m.setIcon(icon);
           have.key = key;
         }
-        have.m.setPopupContent(popup);
         have.stop?.();
-        have.stop = glide(have.m, L.latLng(mbr.lat, mbr.lng));
+        // continuous movement: over about the time the update took (my own dot: a second)
+        have.stop = glide(have.m, L.latLng(mbr.lat, mbr.lng), me ? 1000 : glideMs(have.t, mbr.t));
+        have.t = mbr.t;
+        have.mbr = mbr;
         continue;
       }
-      const m = L.marker([mbr.lat, mbr.lng], { icon: icon(), zIndexOffset: me ? 800 : 500 })
+      const m = L.marker([mbr.lat, mbr.lng], { icon, zIndexOffset: me ? 800 : 500 })
         .bindTooltip(esc(me ? t('You', 'Jij') : mbr.name.split(' ')[0]), { className: 'name-tag', direction: 'top', offset: [0, -8], permanent: false })
-        .bindPopup(popup)
+        .on('click', () => onSelect.current?.(mbr.uid))
         .addTo(g);
-      memberMarks.current.set(mbr.uid, { m, key });
+      memberMarks.current.set(mbr.uid, { m, key, t: mbr.t, mbr, me });
     }
     for (const [uid, x] of memberMarks.current) {
       if (seen.has(uid)) continue;
@@ -296,6 +308,19 @@ export function MapView(props: MapViewProps) {
       memberMarks.current.delete(uid);
     }
   }, [props.members, props.meUid]);
+  // a phone that stopped sending fades on the map without waiting for news from anyone else
+  useEffect(() => {
+    const id = setInterval(() => {
+      for (const x of memberMarks.current.values()) {
+        const { key, icon } = memberIcon(x.mbr, x.me);
+        if (key !== x.key) {
+          x.m.setIcon(icon);
+          x.key = key;
+        }
+      }
+    }, 30_000);
+    return () => clearInterval(id);
+  }, []);
 
   // meetups
   useEffect(() => {
@@ -337,7 +362,7 @@ const REDUCE = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced
 /** Moves a marker to a new spot over a second (eased); returns a function that stops it. */
 function glide(m: L.Marker, to: L.LatLng, ms = 1000): () => void {
   const from = m.getLatLng();
-  if (REDUCE || from.distanceTo(to) < 1 || from.distanceTo(to) > 2000) {
+  if (REDUCE || ms <= 0 || from.distanceTo(to) < 1 || from.distanceTo(to) > 2000) {
     m.setLatLng(to);
     return () => {};
   }
@@ -345,7 +370,7 @@ function glide(m: L.Marker, to: L.LatLng, ms = 1000): () => void {
   const t0 = performance.now();
   const step = (now: number) => {
     const k = Math.min(1, (now - t0) / ms);
-    const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    const e = ms > 3000 ? k : k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
     m.setLatLng([from.lat + (to.lat - from.lat) * e, from.lng + (to.lng - from.lng) * e]);
     if (k < 1) raf = requestAnimationFrame(step);
   };

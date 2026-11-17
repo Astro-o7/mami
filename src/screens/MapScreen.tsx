@@ -16,6 +16,8 @@ import { Avatar, PisteName } from '../components/ui';
 import { pisteById, resort } from '../data/resort';
 import { fmtKm, haversine } from '../lib/geo';
 import { ago, describePlace } from '../lib/place';
+import { freshness } from '../lib/live';
+import { etaMinutes } from '../lib/meetup';
 import type { LiveLocation } from '../lib/backend/types';
 import { speedOn, store, useStore } from '../lib/store';
 
@@ -48,11 +50,19 @@ export function MapScreen() {
   const [sos, setSos] = useState(false);
   const map = useRef<L.Map | null>(null);
 
+  const favs = useStore((s) => s.settings.favs) ?? [];
+  const [favOnly, setFavOnly] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
   // my own dot comes from local GPS even when I'm not sharing
   const everyone = useMemo(() => {
-    const others = locations.filter((l) => l.uid !== me.uid);
+    const others = locations.filter((l) => l.uid !== me.uid && (!favOnly || favs.includes(l.uid)));
     return live ? [...others, { uid: me.uid, name: me.name, color: me.color, lat: live.lat, lng: live.lng, speed: live.v, activity: myActivity, t: live.t }] : others;
-  }, [locations, live, me, myActivity]);
+  }, [locations, live, me, myActivity, favOnly, favs]);
+  const toggleFav = (uid: string) =>
+    store.set((s) => {
+      const cur = s.settings.favs ?? [];
+      return { settings: { ...s.settings, favs: cur.includes(uid) ? cur.filter((x) => x !== uid) : [...cur, uid] } };
+    });
   // Follow mode: the locate button locks the map on you, tapping someone locks it on them. The
   // map glides along as they move; dragging the map away lets go (2D one finger, 3D two fingers).
   const [following, setFollowing] = useState<string | null>(null);
@@ -101,6 +111,7 @@ export function MapScreen() {
         meetups={upcoming}
         photos={photos}
         onPhoto={(id) => store.set({ viewPhoto: id })}
+        onSelect={(uid) => uid !== me.uid && setSelected(uid)}
         pick={pick}
         onReady={(m) => {
           map.current = m;
@@ -126,6 +137,7 @@ export function MapScreen() {
             onReady={(api) => {
               mountain.current = api;
               api.onUserPan(() => setFollowing(null)); // dragging the map away with two fingers lets go
+              api.onSelect((uid) => uid !== me.uid && setSelected(uid));
               lockedOnce.current = null;
               if (following) setFollowing(following);
             }}
@@ -214,7 +226,21 @@ export function MapScreen() {
         </div>
       )}
 
-      <CrewSheet following={following} friends={friends} visible={share ? (live ? t('You’re visible', 'Je bent zichtbaar') : t('You’re not tracking', 'Je meet niet')) : t('You’re hidden', 'Je bent verborgen')} onFocus={follow} />
+      {selected && (() => {
+        const f = friends.find((x) => x.uid === selected) ?? locations.filter((l) => l.uid === selected).map((l) => ({ ...l, dist: live ? haversine(live.lat, live.lng, l.lat, l.lng) : null }))[0];
+        return f ? (
+          <FriendCard
+            f={f}
+            fav={favs.includes(f.uid)}
+            following={following === f.uid}
+            onFollow={() => (following === f.uid ? setFollowing(null) : follow(f.uid))}
+            onFav={() => toggleFav(f.uid)}
+            onClose={() => setSelected(null)}
+          />
+        ) : null;
+      })()}
+
+      <CrewSheet favs={favs} favOnly={favOnly} onFavOnly={setFavOnly} onToggleFav={toggleFav} following={following} friends={friends} visible={share ? (live ? t('You’re visible', 'Je bent zichtbaar') : t('You’re not tracking', 'Je meet niet')) : t('You’re hidden', 'Je bent verborgen')} onFocus={(uid) => (follow(uid), setSelected(uid))} />
 
       {form && (
         <MeetupForm
@@ -322,18 +348,72 @@ function useSheetDrag(open: boolean, setOpen: (o: boolean) => void) {
 }
 
 type Friend = LiveLocation & { dist: number | null };
-const STALE = 10 * 60_000;
+
+/** "live", or how long ago the last position came in, coloured by how fresh it is. */
+function Seen({ t: at }: { t: number }) {
+  const age = freshness(at);
+  return <span className={`seen ${age}`}>{age === 'live' ? t('live', 'live') : ago(at)}</span>;
+}
+
+/**
+ * Tapping someone on the map: who, where (in words), how far and how long to get there, how
+ * fresh the position is, and follow / favourite.
+ */
+function FriendCard({ f, fav, following, onFollow, onFav, onClose }: { f: Friend; fav: boolean; following: boolean; onFollow: () => void; onFav: () => void; onClose: () => void }) {
+  const fast = useStore(speedOn);
+  const place = describePlace(f.lat, f.lng, f.activity);
+  const old = freshness(f.t) !== 'live';
+  return (
+    <m.div className="card friend-card" role="dialog" aria-label={f.name} initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', bounce: 0.15, visualDuration: 0.3 }}>
+      <div className="flex" style={{ gap: 12, alignItems: 'flex-start' }}>
+        <Avatar uid={f.uid} name={f.name} color={f.color} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="flex" style={{ gap: 8 }}>
+            <b style={{ fontSize: 17 }}>{f.name}</b>
+            <Seen t={f.t} />
+          </div>
+          <div className="muted small flex" style={{ gap: 6, marginTop: 2 }}>
+            {place.piste && <PisteName id={place.piste} size="sm" />}
+            {old ? `${t('Last seen', 'Laatst gezien')}: ` : ''}
+            {place.text}
+            {!old && f.activity === 'ski' && fast ? ` · ${Math.round(f.speed * 3.6)} ${kmh()}` : ''}
+          </div>
+          {f.dist != null && (
+            <div className="small" style={{ marginTop: 4, fontWeight: 600 }}>
+              {f.dist > 1000 ? `${fmtKm(f.dist)} km` : `${Math.round(f.dist / 10) * 10} m`} {t('from you', 'van je af')} · ~{Math.max(1, etaMinutes(f.dist))} min
+            </div>
+          )}
+        </div>
+        <button className="icon-btn" aria-label={t('Close', 'Sluiten')} onClick={onClose} style={{ width: 36, height: 36 }}>
+          <Icon name="close" size={16} />
+        </button>
+      </div>
+      <div className="grid2" style={{ marginTop: 12 }}>
+        <button className={`btn ${following ? '' : 'primary'}`} onClick={onFollow}>
+          <Icon name="locate" size={16} /> {following ? t('Stop following', 'Niet meer volgen') : t('Follow', 'Volgen')}
+        </button>
+        <button className={`btn ${fav ? 'fav-on' : ''}`} onClick={onFav} aria-pressed={fav}>
+          <Icon name="heart" size={16} /> {fav ? t('Favourite', 'Favoriet') : t('Add favourite', 'Favoriet maken')}
+        </button>
+      </div>
+    </m.div>
+  );
+}
 
 /**
  * The crew under the map. Folded: a row of faces with where each person is. Pulled up: a
  * searchable list (a group of 50 doesn't fit in a row), nearest first.
  */
-function CrewSheet({ friends, visible, onFocus, following }: { friends: Friend[]; visible: string; onFocus: (uid: string) => void; following: string | null }) {
+function CrewSheet({ friends, visible, onFocus, following, favs, favOnly, onFavOnly, onToggleFav }: { friends: Friend[]; visible: string; onFocus: (uid: string) => void; following: string | null; favs: string[]; favOnly: boolean; onFavOnly: (on: boolean) => void; onToggleFav: (uid: string) => void }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const drag = useSheetDrag(open, setOpen);
   const fast = useStore(speedOn);
-  const rows = useMemo(() => friends.map((f) => ({ ...f, place: describePlace(f.lat, f.lng, f.activity) })), [friends]);
+  // favourites first, then nearest
+  const rows = useMemo(
+    () => friends.map((f) => ({ ...f, place: describePlace(f.lat, f.lng, f.activity) })).sort((a, b) => Number(favs.includes(b.uid)) - Number(favs.includes(a.uid))),
+    [friends, favs]
+  );
   const shown = rows.filter((f) => f.name.toLowerCase().includes(q.trim().toLowerCase()));
   const dist = (m: number | null) => (m == null ? '' : m > 1000 ? `${fmtKm(m)} km` : `${Math.round(m / 10) * 10} m`);
   const go = (f: Friend) => {
@@ -355,9 +435,14 @@ function CrewSheet({ friends, visible, onFocus, following }: { friends: Friend[]
 
       {!open && (
         <div className="chips" style={{ padding: '0 16px', gap: 8 }}>
+          {favs.length > 0 && (
+            <button className={`chip fav-filter ${favOnly ? 'on' : ''}`} onClick={() => onFavOnly(!favOnly)} aria-pressed={favOnly}>
+              <Icon name="heart" size={14} /> {favOnly ? t('Favourites', 'Favorieten') : t('Everyone', 'Iedereen')}
+            </button>
+          )}
           {rows.length === 0 && <span className="muted small">{t('Nobody is on the mountain yet.', 'Nog niemand op de berg.')}</span>}
           {rows.map((f) => (
-            <m.button layout="position" transition={{ type: 'spring', stiffness: 380, damping: 34 }} key={f.uid} className={`crew-chip ${following === f.uid ? 'following' : ''}`} onClick={() => go(f)} style={Date.now() - f.t > STALE ? { opacity: 0.55 } : undefined}>
+            <m.button layout="position" transition={{ type: 'spring', stiffness: 380, damping: 34 }} key={f.uid} className={`crew-chip ${following === f.uid ? 'following' : ''} ${freshness(f.t)}`} onClick={() => go(f)}>
               <Avatar uid={f.uid} name={f.name} color={f.color} />
               <span style={{ display: 'grid', textAlign: 'left' }}>
                 <b>{f.name.split(' ')[0]}</b>
@@ -374,7 +459,7 @@ function CrewSheet({ friends, visible, onFocus, following }: { friends: Friend[]
             <input className="input" placeholder={t('Search the crew', 'Zoek in de crew')} value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 6 }} aria-label={t('Search the crew', 'Zoek in de crew')} />
           )}
           {shown.map((f) => (
-            <m.button layout="position" transition={{ type: 'spring', stiffness: 380, damping: 34 }} key={f.uid} className={`list-item ${following === f.uid ? 'following' : ''}`} onClick={() => go(f)} style={Date.now() - f.t > STALE ? { opacity: 0.55 } : undefined}>
+            <m.button layout="position" transition={{ type: 'spring', stiffness: 380, damping: 34 }} key={f.uid} className={`list-item ${following === f.uid ? 'following' : ''} ${freshness(f.t)}`} onClick={() => go(f)}>
               <Avatar uid={f.uid} name={f.name} color={f.color} />
               <span style={{ flex: 1, minWidth: 0 }}>
                 <b style={{ display: 'block' }}>{f.name}</b>
@@ -386,7 +471,20 @@ function CrewSheet({ friends, visible, onFocus, following }: { friends: Friend[]
               </span>
               <span style={{ textAlign: 'right' }}>
                 <span className="num" style={{ display: 'block', fontWeight: 600 }}>{dist(f.dist)}</span>
-                <span className="muted small">{ago(f.t)}</span>
+                <Seen t={f.t} />
+              </span>
+              <span
+                role="button"
+                tabIndex={0}
+                className={`fav-star ${favs.includes(f.uid) ? 'on' : ''}`}
+                aria-label={favs.includes(f.uid) ? t('Remove favourite', 'Geen favoriet meer') : t('Make favourite', 'Favoriet maken')}
+                aria-pressed={favs.includes(f.uid)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleFav(f.uid);
+                }}
+              >
+                <Icon name="heart" size={18} />
               </span>
             </m.button>
           ))}

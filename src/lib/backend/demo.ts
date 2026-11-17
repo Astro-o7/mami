@@ -148,7 +148,10 @@ export function createDemoBackend(): Backend {
   const statCbs = new Set<(s: MemberStats[]) => void>();
   const meetCbs = new Set<(m: Meetup[]) => void>();
 
-  const friends = FRIENDS.map((name, i) => ({ name, color: AVATAR_COLORS[i % AVATAR_COLORS.length], uid: `demo-${i}` }));
+  // ?crew=50 simulates a bigger group (to try the map and the rankings with many people)
+  const size = Math.min(200, Number(typeof location !== 'undefined' ? new URLSearchParams(location.search).get('crew') : 0) || FRIENDS.length);
+  const names = Array.from({ length: size }, (_, i) => FRIENDS[i] ?? `${FRIENDS[i % FRIENDS.length]} ${Math.floor(i / FRIENDS.length) + 1}`);
+  const friends = names.map((name, i) => ({ name, color: AVATAR_COLORS[i % AVATAR_COLORS.length], uid: `demo-${i}` }));
   const friendStats = friends.map((f, i) => fakeStats(i, f.name, f.color));
   const sims = friends.map((_, i) => {
     const g = skier(500 + i, 0.75 + rng(1000 + i)() * 0.5);
