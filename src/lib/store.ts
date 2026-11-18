@@ -63,6 +63,8 @@ export interface State {
   jumpsLive?: boolean;
   /** achievements just unlocked, to celebrate one by one */
   celebrate?: string[];
+  /** asking to switch battery saver off (day start) or back on (day end) */
+  saverAsk?: 'off' | 'on';
   activity: Activity;
   todayKey: string;
   todayPoints: TrackPoint[];

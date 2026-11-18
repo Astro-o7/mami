@@ -53,6 +53,8 @@ public class MamiPowerPlugin extends Plugin {
     // the location service's notification channel and id: same id means we replace its notification
     static final String CHANNEL = "com.equimaps.capacitor_background_geolocation";
     static final int NOTIFICATION_ID = 28351;
+    static final int SAVER_ID = 28352;
+    static final String TIPS_CHANNEL = "mami-tips";
     static final String ACTION_STOP = "app.mami.ski.STOP";
     private static final String FIXES = "com.equimaps.capacitor_background_geolocation.broadcast";
     private static final Object LOCK = new Object();
@@ -195,6 +197,45 @@ public class MamiPowerPlugin extends Plugin {
     public void untrack(PluginCall call) {
         NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(NOTIFICATION_ID);
+        call.resolve();
+    }
+
+    /**
+     * A notification that takes you straight to the battery saver switch: apps can't turn battery
+     * saver on or off themselves, so Mami asks at the start of the ski day and again at the end.
+     */
+    @PluginMethod
+    public void saverNudge(PluginCall call) {
+        Context ctx = getContext();
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) {
+            call.resolve();
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(TIPS_CHANNEL) == null) {
+            nm.createNotificationChannel(new android.app.NotificationChannel(TIPS_CHANNEL, call.getString("channel", "Tips"), NotificationManager.IMPORTANCE_DEFAULT));
+        }
+        Intent saver = new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS);
+        PendingIntent open = PendingIntent.getActivity(ctx, 2, saver, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(ctx, TIPS_CHANNEL)
+                : new Notification.Builder(ctx);
+        b.setSmallIcon(R.drawable.ic_stat_mami)
+                .setContentTitle(call.getString("title", "Mami"))
+                .setContentText(call.getString("text", ""))
+                .setStyle(new Notification.BigTextStyle().bigText(call.getString("text", "")))
+                .setColor(0xFF2F7DF6)
+                .setAutoCancel(true)
+                .setContentIntent(open)
+                .addAction(0, call.getString("button", "Open"), open);
+        nm.notify(SAVER_ID, b.build());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void cancelSaverNudge(PluginCall call) {
+        NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(SAVER_ID);
         call.resolve();
     }
 

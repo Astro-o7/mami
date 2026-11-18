@@ -19,6 +19,8 @@ const Power = registerPlugin<{
   startJumps(): Promise<{ ok: boolean }>;
   stopJumps(): Promise<void>;
   drainJumps(): Promise<{ jumps: [number, number][]; running: boolean }>;
+  saverNudge(o: { title: string; text: string; button: string; channel: string }): Promise<void>;
+  cancelSaverNudge(): Promise<void>;
 }>('MamiPower');
 const BG = registerPlugin<{ openSettings(): Promise<void> }>('BackgroundGeolocation');
 
@@ -38,6 +40,9 @@ export async function batteryStatus(): Promise<{ exempt: Check; saver: Check; no
 /** Opens Android's own question "let Mami run in the background". */
 export const askBatteryExemption = () => Power.request().catch(() => {});
 export const openBatterySaver = () => Power.saverSettings().catch(() => {});
+/** A notification whose tap opens the battery saver switch (Android app only). */
+export const saverNudge = (o: { title: string; text: string; button: string; channel: string }) => (isAndroidApp() ? Power.saverNudge(o).catch(() => {}) : Promise.resolve());
+export const cancelSaverNudge = () => (isAndroidApp() ? Power.cancelSaverNudge().catch(() => {}) : Promise.resolve());
 /** The app's page in the phone settings (location: always, precise). */
 export const openAppSettings = () => BG.openSettings().catch(() => {});
 

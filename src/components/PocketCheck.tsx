@@ -130,7 +130,7 @@ export function PocketCheck({ onClose }: { onClose: () => void }) {
           <Step
             state={bat.saver}
             title={t('Battery saver off while skiing', 'Batterijbesparing uit tijdens het skiën')}
-            body={t('Battery saver slows the GPS down to save power, which makes speeds and race times unreliable.', 'Batterijbesparing vertraagt de GPS om stroom te sparen; snelheden en racetijden worden daar onbetrouwbaar van.')}
+            body={t('Battery saver slows the GPS down to save power, which makes speeds and race times unreliable. Mami asks you to switch it off when your ski day starts, and back on when it ends.', 'Batterijbesparing vertraagt de GPS om stroom te sparen; snelheden en racetijden worden daar onbetrouwbaar van. Mami vraagt je hem uit te zetten als je skidag begint, en weer aan als hij klaar is.')}
             action={t('Open battery saver', 'Open batterijbesparing')}
             onAction={() => void openBatterySaver()}
           />

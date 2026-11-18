@@ -19,6 +19,7 @@ import { Settings } from './screens/Settings';
 import { Park } from './screens/Park';
 import { Jumps } from './screens/Jumps';
 import { Compare } from './screens/Compare';
+import { SaverAsk } from './components/SaverAsk';
 import { Evening } from './screens/Evening';
 import { Tour, tourSeen } from './components/Tour';
 import { PocketCheck, pocketSeen } from './components/PocketCheck';
@@ -126,6 +127,7 @@ export function App() {
       )}
       {viewPhoto && <PhotoViewer id={viewPhoto} onClose={() => store.set({ viewPhoto: undefined })} />}
       <Celebration />
+      <SaverAsk />
       <Toasts />
     </div>
   );

@@ -1,0 +1,53 @@
+import { useEffect } from 'react';
+import { t } from '../lib/i18n';
+import { batteryStatus, cancelSaverNudge, openBatterySaver } from '../lib/power';
+import { store, useStore } from '../lib/store';
+import { Icon } from './icons';
+import { Modal } from './ui';
+
+/** "Turn battery saver off / back on": one tap to the phone's switch (apps can't flip it themselves). */
+export function SaverAsk() {
+  const kind = useStore((s) => s.saverAsk);
+  // done through the notification or the phone's own toggle: close when you come back
+  useEffect(() => {
+    if (!kind) return;
+    const check = () =>
+      document.visibilityState === 'visible' &&
+      void batteryStatus().then(({ saver }) => {
+        if ((kind === 'off' && saver === 'ok') || (kind === 'on' && saver === 'todo')) {
+          void cancelSaverNudge();
+          store.set({ saverAsk: undefined });
+        }
+      });
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, [kind]);
+  if (!kind) return null;
+  const close = () => store.set({ saverAsk: undefined });
+  const off = kind === 'off';
+  return (
+    <Modal key={kind} onClose={close}>
+      <h3>
+        <Icon name="bolt" /> {off ? t('Battery saver is on', 'Batterijbesparing staat aan') : t('Ski day done', 'Skidag klaar')}
+      </h3>
+      <div className="sub" style={{ marginBottom: 14 }}>
+        {off
+          ? t('It slows the GPS down, so your speeds and race times would be off. Turn it off for your ski day; Mami reminds you to turn it back on when the day ends.', 'Die remt de GPS af, waardoor je snelheden en racetijden niet kloppen. Zet hem uit voor je skidag; Mami herinnert je eraan hem weer aan te zetten als de dag klaar is.')
+          : t('Battery saver was on this morning. Turn it back on?', 'Batterijbesparing stond vanochtend aan. Weer aanzetten?')}
+      </div>
+      <button
+        className="btn primary block"
+        onClick={() => {
+          void cancelSaverNudge();
+          void openBatterySaver();
+          close();
+        }}
+      >
+        {off ? t('Turn battery saver off', 'Zet batterijbesparing uit') : t('Turn battery saver on', 'Zet batterijbesparing aan')}
+      </button>
+      <button className="btn ghost block mt" onClick={close}>
+        {t('Not now', 'Nu niet')}
+      </button>
+    </Modal>
+  );
+}

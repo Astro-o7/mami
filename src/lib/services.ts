@@ -10,6 +10,7 @@ import { liftById, resort } from '../data/resort';
 import type { Meetup, MemberStats, Rsvp, SharedTrack, Vote } from './backend/types';
 import { achievementsFor, progressFor } from './achievements';
 import { challengeFor } from './challenges';
+import { saverDayEnd, saverDayStart } from './saver';
 import { achievementsFrom, airFrom, daysFrom, setAchievementsFrom } from './achieveFrom';
 import { bumpFlag, dateKey, ownSpeedOn, speedOn, store, toast } from './store';
 import { analyzeDay, currentActivity } from './tracker/analyze';
@@ -191,6 +192,7 @@ export async function startTracking(opts: { demo?: boolean; standby?: boolean; r
   source = opts.demo ? demoSource(onPoint) : await startFixSource(feed, (msg) => store.set({ gpsError: msg }));
   if (s.settings.keepAwake) void requestWakeLock();
   void syncJumps();
+  if (!opts.demo && !opts.standby) void saverDayStart(dateKey());
   if (!opts.demo && isAndroidApp()) {
     void askNotifications().then(() => refreshOngoing(true));
     setTimeout(() => refreshOngoing(true), 2000); // after the location service has posted its own
@@ -354,6 +356,7 @@ export async function stopTracking(reason?: string, opts: { manual?: boolean } =
   await wakeLock?.release().catch(() => {});
   wakeLock = null;
   const wasDemo = store.get().demo;
+  if (!wasDemo) void saverDayEnd();
   store.set({ tracking: false, demo: false, standby: false, trackingSince: undefined, live: undefined, activity: 'idle' });
   await finalizeToday();
   if (!wasDemo) void shareTrack(store.get().todayKey);
@@ -512,6 +515,7 @@ function onStandbyPoint(p: TrackPoint, now: number) {
   ls.set(TRACKING_KEY, `record:${dateKey()}`);
   store.set({ standby: false, trackingSince: ride.start, todayPoints: s.todayPoints });
   void syncJumps();
+  void saverDayStart(dateKey());
   toast('lift', t('Ski day started', 'Skidag gestart'), t(`First lift: ${liftById.get(ride.liftId)?.name ?? 'a lift'}. Have fun!`, `Eerste lift: ${liftById.get(ride.liftId)?.name ?? 'een lift'}. Veel plezier!`));
 }
 

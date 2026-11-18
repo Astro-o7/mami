@@ -23,6 +23,9 @@ vi.mock('./tracker/source', () => ({
 }));
 vi.mock('./power', () => ({
   isAndroidApp: () => true,
+  batteryStatus: async () => ({ exempt: 'ok', saver: 'ok', notifications: 'ok' }),
+  saverNudge: async () => {},
+  cancelSaverNudge: async () => {},
   drainFixes: async () => {
     if (h.gate) await h.gate;
     const r = { fixes: h.journal, stopAt: h.stopAt };
