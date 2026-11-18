@@ -24,6 +24,9 @@ vi.mock('./tracker/source', () => ({
 }));
 vi.mock('./power', () => ({
   isAndroidApp: () => true,
+  hasNativePower: () => true,
+  isIosApp: () => false,
+  showNotification: () => {},
   batteryStatus: async () => ({ exempt: 'ok', saver: 'ok', notifications: 'ok' }),
   saverNudge: async () => {},
   batteryNow: async () => null,

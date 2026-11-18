@@ -21,6 +21,7 @@
     "firebase": "^11.10.0",
     "idb-keyval": "^6.2.1",
     "leaflet": "^1.9.4",
+    "mami-power-ios": "file:native/ios-power",
     "motion": "^11.18.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -29,6 +30,7 @@
   "devDependencies": {
     "@capacitor/android": "^7.6.10",
     "@capacitor/cli": "^7.4.3",
+    "@capacitor/ios": "^7.6.10",
     "@types/leaflet": "^1.9.18",
     "@types/react": "^18.3.23",
     "@types/react-dom": "^18.3.7",

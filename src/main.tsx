@@ -5,10 +5,13 @@ import { App } from './App';
 import { domMax, LazyMotion, MotionConfig } from 'motion/react';
 import { boot } from './lib/services';
 import { useStore } from './lib/store';
+import { isIosApp } from './lib/power';
 import './styles.css';
 
 void boot();
 startTheme();
+// only in the iOS app, and only does anything when the simulator test runner asks for it
+if (isIosApp()) void import('./lib/selftest').then((m) => m.maybeRunSelfTest());
 
 /** Remounts the app when the language changes so every string is re-read. */
 function Root() {

@@ -1,8 +1,11 @@
+import { askNotifications, hasNativePower, isNative } from '../power';
 import { initializeApp } from 'firebase/app';
 import {
   connectAuthEmulator,
   createUserWithEmailAndPassword,
   getAuth,
+  initializeAuth,
+  indexedDBLocalPersistence,
   inMemoryPersistence,
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -67,8 +70,11 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
     appId: env.VITE_FIREBASE_APP_ID
   };
   const app = initializeApp(config, opts.name ?? '[DEFAULT]');
-  const auth = getAuth(app);
-  void setPersistence(auth, opts.memory ? inMemoryPersistence : browserLocalPersistence).catch(() => {});
+  // In the phone apps the page runs from capacitor://localhost: getAuth() also loads the helper
+  // for Google/popup sign-in (an iframe from the auth domain), which hangs there. Email and
+  // password need none of that, so the apps start Auth with only on-device storage.
+  const auth = isNative() && !opts.memory ? initializeAuth(app, { persistence: indexedDBLocalPersistence }) : getAuth(app);
+  if (!isNative() || opts.memory) void setPersistence(auth, opts.memory ? inMemoryPersistence : browserLocalPersistence).catch(() => {});
   // offline cache: the mountain has dead spots, writes queue up and sync later
   const db = initializeFirestore(app, { localCache: opts.memory ? memoryLocalCache() : persistentLocalCache(), ignoreUndefinedProperties: true });
   const emu = opts.emulator ?? (env.VITE_FIREBASE_EMULATOR ? { host: String(env.VITE_FIREBASE_EMULATOR) === '1' ? '127.0.0.1' : String(env.VITE_FIREBASE_EMULATOR), firestore: 8080, auth: 9099 } : null);
@@ -264,6 +270,8 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
       await fbSignOut(auth);
     },
     async enablePush() {
+      // in the phone apps a web page has no Notification API: ask the phone itself
+      if (hasNativePower()) return askNotifications();
       if (!('Notification' in window) || !('serviceWorker' in navigator)) return false;
       if ((await Notification.requestPermission()) !== 'granted') return false;
       const vapidKey = env.VITE_FIREBASE_VAPID_KEY;

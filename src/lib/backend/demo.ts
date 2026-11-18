@@ -1,3 +1,4 @@
+import { askNotifications, hasNativePower } from '../power';
 import { resort } from '../../data/resort';
 import { rng, skier, type SimState } from '../tracker/sim';
 import { ACHIEVEMENTS } from '../achievements';
@@ -430,6 +431,8 @@ export function createDemoBackend(): Backend {
       authCbs.forEach((cb) => cb(null));
     },
     async enablePush() {
+      // in the phone apps a web page has no Notification API: ask the phone itself
+      if (hasNativePower()) return askNotifications();
       if (!('Notification' in window)) return false;
       return (await Notification.requestPermission()) === 'granted';
     }

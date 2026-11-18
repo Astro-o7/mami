@@ -33,6 +33,7 @@ interface CapWatcherLocation {
  * phone in your pocket), otherwise the browser's Geolocation API.
  */
 export async function startFixSource(onFix: OnFix, onError: OnError): Promise<FixSource> {
+  if (Capacitor.getPlatform() === 'ios') return iosSource(onFix, onError);
   if (Capacitor.isNativePlatform()) {
     const BG = registerPlugin<{
       addWatcher(o: object, cb: (l?: CapWatcherLocation, e?: { message: string }) => void): Promise<string>;
@@ -92,6 +93,45 @@ export async function startFixSource(onFix: OnFix, onError: OnError): Promise<Fi
       mode = m;
       navigator.geolocation.clearWatch(id);
       id = watch(m);
+    }
+  };
+}
+
+interface IosFix {
+  t: number;
+  lat: number;
+  lng: number;
+  acc: number;
+  alt: number | null;
+  speed: number | null;
+  heading: number | null;
+}
+
+/**
+ * iOS: Mami's own location manager (MamiPower), one for both the live feed and the journal on
+ * disk that fills the gaps while iOS keeps the page asleep. Still mode is the same manager with a
+ * 40 m distance filter, so the GPS really rests.
+ */
+async function iosSource(onFix: OnFix, onError: OnError): Promise<FixSource> {
+  const P = registerPlugin<{
+    startFixes(o: { still: boolean }): Promise<void>;
+    setFixMode(o: { still: boolean }): Promise<void>;
+    stopFixes(): Promise<void>;
+    addListener(e: 'fix', cb: (f: IosFix) => void): Promise<{ remove(): Promise<void> }>;
+    addListener(e: 'fixError', cb: (e: { message: string }) => void): Promise<{ remove(): Promise<void> }>;
+  }>('MamiPower');
+  const subs = [
+    await P.addListener('fix', (f) => onFix({ t: f.t, lat: f.lat, lng: f.lng, alt: f.alt, acc: f.acc, speed: f.speed, heading: f.heading })),
+    await P.addListener('fixError', (e) => onError(e.message))
+  ];
+  await P.startFixes({ still: false });
+  return {
+    stop() {
+      void P.stopFixes();
+      for (const s of subs) void s.remove();
+    },
+    setMode(m) {
+      void P.setFixMode({ still: m === 'still' });
     }
   };
 }

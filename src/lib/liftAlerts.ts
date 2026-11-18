@@ -1,3 +1,4 @@
+import { showNotification } from './power';
 // Lift news from the crew: closed, stopped, a long queue. There's no live feed from the lift
 // company, so the crew is the feed: anyone can report a lift, and a phone notices by itself
 // when it hangs still in a chair or stood long at the bottom. Rare writes, always subscribed,
@@ -60,9 +61,7 @@ export function onLiftStatus(all: LiftStatus[]) {
   for (const n of liftNews(last, next, s.me?.uid ?? '', watchedLifts())) {
     toast('lift', n.title, n.body, 9000, n.bad ? 'bad' : undefined);
     navigator.vibrate?.(n.bad ? [200, 80, 200] : 120);
-    if (s.settings.notifications && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
-      new Notification(n.title, { body: n.body, icon: '/icon-192.png', tag: `lift-${n.lift}` });
-    }
+    if (s.settings.notifications && document.visibilityState !== 'visible') showNotification({ id: `lift-${n.lift}`, title: n.title, body: n.body });
   }
   last = next;
 }
@@ -163,7 +162,6 @@ export function checkLastRides(now = new Date()) {
     const body = t(`${list}: in ${mins} min`, `${list}: over ${mins} min`);
     toast('clock', title, body, 12000);
     navigator.vibrate?.([200, 100, 200]);
-    if (s.settings.notifications && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible')
-      new Notification(title, { body, icon: '/icon-192.png', tag: `lastride-${hhmm}` });
+    if (s.settings.notifications && document.visibilityState !== 'visible') showNotification({ id: `lastride-${hhmm}`, title, body });
   }
 }

@@ -298,6 +298,37 @@ public class MamiPowerPlugin extends Plugin {
         call.resolve();
     }
 
+    /** A plain notification (meetups, lift alerts, the evening summary): a page in an app has no Notification API. */
+    @PluginMethod
+    public void notifyUser(PluginCall call) {
+        Context ctx = getContext();
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) {
+            call.resolve();
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(TIPS_CHANNEL) == null) {
+            nm.createNotificationChannel(new android.app.NotificationChannel(TIPS_CHANNEL, "Mami", NotificationManager.IMPORTANCE_DEFAULT));
+        }
+        Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+        PendingIntent open = launch == null ? null
+                : PendingIntent.getActivity(ctx, 3, launch, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        String body = call.getString("body", "");
+        Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(ctx, TIPS_CHANNEL)
+                : new Notification.Builder(ctx);
+        b.setSmallIcon(R.drawable.ic_stat_mami)
+                .setContentTitle(call.getString("title", "Mami"))
+                .setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(body))
+                .setColor(0xFF2F7DF6)
+                .setAutoCancel(true);
+        if (open != null) b.setContentIntent(open);
+        // one per subject (a meetup, a lift): a newer one replaces it
+        nm.notify(29000 + (call.getString("id", "").hashCode() & 0xfff), b.build());
+        call.resolve();
+    }
+
     @PluginMethod
     public void cancelSaverNudge(PluginCall call) {
         NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);

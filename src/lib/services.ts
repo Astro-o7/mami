@@ -2,7 +2,7 @@ import { del, get, ls, set } from './safeStorage';
 import { t, locale, kmh } from './i18n';
 import { getBackend } from './backend';
 import { fmtKm, haversine } from './geo';
-import { askNotifications, batteryNow, drainBattery, drainFixes, drainJumps, hideOngoing, isAndroidApp, onStopTap, showOngoing, startJumps, stopJumps, watchBattery } from './power';
+import { askNotifications, batteryNow, hasNativePower, showNotification, drainBattery, drainFixes, drainJumps, hideOngoing, onStopTap, showOngoing, startJumps, stopJumps, watchBattery } from './power';
 import { addBatterySamples, clearBatteryLog } from './batteryLog';
 import { judgeJump, jumpEstimate, type DayJump } from './jumps';
 import { AT_SPOT_M, etaMinutes } from './meetup';
@@ -201,9 +201,9 @@ export async function startTracking(opts: { demo?: boolean; standby?: boolean; r
   if (s.settings.keepAwake) void requestWakeLock();
   void syncJumps();
   if (!opts.demo) void sampleBattery(0);
-  if (!opts.demo && !isAndroidApp()) stopBatteryWatch = watchBattery((b) => addBatterySamples([[Date.now(), b.level, b.charging ? 1 : 0]]));
+  if (!opts.demo && !hasNativePower()) stopBatteryWatch = watchBattery((b) => addBatterySamples([[Date.now(), b.level, b.charging ? 1 : 0]]));
   if (!opts.demo && !opts.standby) void saverDayStart(dateKey());
-  if (!opts.demo && isAndroidApp()) {
+  if (!opts.demo && hasNativePower()) {
     void askNotifications().then(() => refreshOngoing(true));
     setTimeout(() => refreshOngoing(true), 2000); // after the location service has posted its own
     // an old journal: replay what the app missed while it was closed, or throw it away on a fresh start
@@ -229,7 +229,7 @@ function feed(fix: RawFix) {
  */
 export async function catchUp() {
   const s0 = store.get();
-  if (!isAndroidApp() || !s0.tracking || s0.demo) return;
+  if (!hasNativePower() || !s0.tracking || s0.demo) return;
   if (draining) {
     catchAgain = true; // a Stop press can land while a read is under way: read again when it is done
     return;
@@ -284,7 +284,7 @@ let jumpsOn = false;
 async function syncJumps(want?: boolean) {
   const s = store.get();
   // paused while the GPS rests (5 min standing still): a jump then has no GPS speed and wouldn't count anyway
-  const on = want ?? (s.tracking && !s.standby && !s.demo && isAndroidApp() && ownSpeedOn() && s.settings.jumps !== false && gpsMode !== 'still');
+  const on = want ?? (s.tracking && !s.standby && !s.demo && hasNativePower() && ownSpeedOn() && s.settings.jumps !== false && gpsMode !== 'still');
   if (on === jumpsOn) return;
   jumpsOn = on;
   if (on) store.set({ jumpsLive: await startJumps() });
@@ -335,7 +335,7 @@ let lastOngoingKey = '';
 /** The recording notification (exported for the tests). */
 export function refreshOngoing(force = false) {
   const s = store.get();
-  if (!isAndroidApp() || !s.tracking || s.demo) return;
+  if (!hasNativePower() || !s.tracking || s.demo) return;
   const now = Date.now();
   if (!force && now - lastOngoing < 30_000) return;
   const day = s.days[s.todayKey];
@@ -849,9 +849,7 @@ function onMeetups(meetups: Meetup[]) {
     const body = m.kind === 'sos' ? t(`${m.place} — open Mami to see where`, `${m.place} — open Mami om te zien waar`) : `${m.place} ${t('at', 'om')} ${when}`;
     toast(m.kind === 'sos' ? 'alert' : 'pin', title, body, 9000, m.kind === 'sos' ? 'bad' : undefined);
     navigator.vibrate?.(m.kind === 'sos' ? [300, 100, 300, 100, 300] : [120, 60, 120]);
-    if (settings.notifications && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
-      new Notification(title, { body, icon: '/icon-192.png', tag: m.id });
-    }
+    if (settings.notifications && document.visibilityState !== 'visible') showNotification({ id: m.id, title, body });
   }
 }
 
@@ -892,8 +890,7 @@ function checkSchedule() {
   if (now.getHours() >= EVENING_HOUR && !ls.get(key) && s.stats.some((x) => x.today?.date === s.todayKey && x.today.runs > 0)) {
     ls.set(key, '1');
     toast('sunset', t('Evening summary is ready', 'Avondoverzicht staat klaar'), t('Who won the day? Open the Ski tab.', 'Wie won de dag? Kijk op het Ski-scherm.'), 9000);
-    if (s.settings.notifications && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible')
-      new Notification(t('Evening summary is ready', 'Avondoverzicht staat klaar'), { body: t('Who won the day?', 'Wie won de dag?'), icon: '/icon-192.png', tag: key });
+    if (s.settings.notifications && document.visibilityState !== 'visible') showNotification({ id: key, title: t('Evening summary is ready', 'Avondoverzicht staat klaar'), body: t('Who won the day?', 'Wie won de dag?') });
   }
   // 10-minute meetup reminders
   for (const m of s.meetups) {

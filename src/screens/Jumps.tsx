@@ -4,7 +4,7 @@ import { Icon } from '../components/icons';
 import { Avatar, EmptyState, Page, PisteName, Rank, Section } from '../components/ui';
 import { Rolling, Seg } from '../components/motion';
 import { jumpEstimate, type DayJump } from '../lib/jumps';
-import { isAndroidApp } from '../lib/power';
+import { hasNativePower } from '../lib/power';
 import { fmtTime } from '../lib/geo';
 import { dateKey, store, useStore } from '../lib/store';
 import type { ParkJump } from '../lib/backend/types';
@@ -53,11 +53,11 @@ export function Jumps({ onBack }: { onBack: () => void }) {
       .sort((a, b) => b.ms - a.ms);
   }, [scope, crewToday, stats]);
 
-  const status = isAndroidApp()
+  const status = hasNativePower()
     ? live
       ? { on: true, text: t('Measuring jumps all day, also with the screen off.', 'Sprongen worden de hele dag gemeten, ook met het scherm uit.') }
       : { on: false, text: tracking ? t('Jump detection is off (Settings › Speed).', 'Sprongmeting staat uit (Instellingen › Snelheid).') : t('Starts with your ski day.', 'Start met je skidag.') }
-    : { on: false, text: t('In the browser, jumps are only measured with the Speeltuin tracker and the screen on. The Android app measures them all day.', 'In de browser worden sprongen alleen gemeten met de Speeltuin-tracker en het scherm aan. De Android-app meet ze de hele dag.') };
+    : { on: false, text: t('In the browser, jumps are only measured with the Speeltuin tracker and the screen on. The Android and iPhone apps measure them all day.', 'In de browser worden sprongen alleen gemeten met de Speeltuin-tracker en het scherm aan. De Android- en iPhone-app meten ze de hele dag.') };
 
   return (
     <Page title={t('Jumps', 'Sprongen')} onBack={onBack}>

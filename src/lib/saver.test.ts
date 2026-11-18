@@ -8,6 +8,8 @@ const cancel = vi.fn(async () => {});
 let android = true;
 vi.mock('./power', () => ({
   isAndroidApp: () => android,
+  hasNativePower: () => android,
+  isIosApp: () => false,
   batteryStatus: () => status(),
   saverNudge: (o: unknown) => nudge(o),
   cancelSaverNudge: () => cancel()

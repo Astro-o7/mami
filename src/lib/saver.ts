@@ -3,7 +3,7 @@
 // ask is a notification that opens the switch, plus a popup when the app is on screen. Both can be
 // switched off (Settings, or 'Don't ask again').
 import { t } from './i18n';
-import { batteryStatus, cancelSaverNudge, isAndroidApp, saverNudge } from './power';
+import { batteryStatus, cancelSaverNudge, hasNativePower, isIosApp as ios, saverNudge } from './power';
 import { ls } from './safeStorage';
 import { store } from './store';
 
@@ -16,14 +16,18 @@ function ask(kind: SaverAsk) {
   void saverNudge(
     kind === 'off'
       ? {
-          title: t('Battery saver is on', 'Batterijbesparing staat aan'),
-          text: t('It slows the GPS down, so your speeds and race times would be off. Tap to turn it off for your ski day.', 'Die remt de GPS af, waardoor je snelheden en racetijden niet kloppen. Tik om hem uit te zetten voor je skidag.'),
+          title: ios() ? t('Low Power Mode is on', 'Energiebesparingsmodus staat aan') : t('Battery saver is on', 'Batterijbesparing staat aan'),
+          text: ios()
+            ? t('It slows the GPS down, so your speeds and race times would be off. Turn it off in Control Centre (the battery icon) for your ski day.', 'Die remt de GPS af, waardoor je snelheden en racetijden niet kloppen. Zet hem uit in het Bedieningspaneel (het batterij-icoon) voor je skidag.')
+            : t('It slows the GPS down, so your speeds and race times would be off. Tap to turn it off for your ski day.', 'Die remt de GPS af, waardoor je snelheden en racetijden niet kloppen. Tik om hem uit te zetten voor je skidag.'),
           button: t('Turn off', 'Uitzetten'),
           channel: t('Tips', 'Tips')
         }
       : {
           title: t('Ski day done', 'Skidag klaar'),
-          text: t('Tap to turn battery saver back on.', 'Tik om batterijbesparing weer aan te zetten.'),
+          text: ios()
+            ? t('Mami has stopped measuring: turn Low Power Mode back on in Control Centre if you like.', 'Mami meet niet meer: zet Energiebesparingsmodus desgewenst weer aan in het Bedieningspaneel.')
+            : t('Tap to turn battery saver back on.', 'Tik om batterijbesparing weer aan te zetten.'),
           button: t('Turn on', 'Aanzetten'),
           channel: t('Tips', 'Tips')
         }
@@ -35,7 +39,7 @@ function ask(kind: SaverAsk) {
 const wanted = () => store.get().settings.saverReminder !== false;
 
 export async function saverDayStart(day: string) {
-  if (!isAndroidApp() || !wanted() || ls.get(KEY) === day) return; // asked already today (e.g. the app restarted)
+  if (!hasNativePower() || !wanted() || ls.get(KEY) === day) return; // asked already today (e.g. the app restarted)
   const { saver } = await batteryStatus();
   if (saver !== 'todo') return;
   ls.set(KEY, day);
@@ -47,7 +51,7 @@ export async function saverDayEnd(recorded = true) {
   ls.remove(KEY);
   void cancelSaverNudge();
   if (store.get().saverAsk === 'off') store.set({ saverAsk: undefined });
-  if (!recorded || !isAndroidApp() || !wanted()) return;
+  if (!recorded || !hasNativePower() || !wanted()) return;
   const { saver } = await batteryStatus();
   if (saver === 'ok') ask('on'); // already on: nothing to ask
 }

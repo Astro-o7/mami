@@ -8,3 +8,7 @@ dev-dist
 dist-embed
 firestore-debug.log
 *-debug.log
+build/
+selftest-out/
+Mami.ipa
+Payload/

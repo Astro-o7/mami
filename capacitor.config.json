@@ -1,8 +1,0 @@
-{
-  "appId": "app.mami.ski",
-  "appName": "Mami",
-  "webDir": "dist",
-  "backgroundColor": "#0A1631",
-  "ios": { "contentInset": "always" },
-  "android": { "useLegacyBridge": true }
-}

@@ -1,0 +1,9 @@
+{
+  "name": "mami-power-ios",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mami's native iOS side: GPS with an on-disk journal, the background jump detector, battery and notifications. The iOS twin of android/app/src/main/java/app/mami/ski/MamiPowerPlugin.java.",
+  "capacitor": {
+    "ios": { "src": "ios" }
+  }
+}

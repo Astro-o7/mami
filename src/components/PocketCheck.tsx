@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t } from '../lib/i18n';
-import { askBatteryExemption, askNotifications, batteryStatus, isAndroidApp, isNative, locationStatus, openAppSettings, openBatterySaver, type Check, type LocationGap } from '../lib/power';
+import { askBatteryExemption, askNotifications, batteryStatus, isAndroidApp, isIosApp, isNative, locationStatus, openAppSettings, openBatterySaver, type Check, type LocationGap } from '../lib/power';
 import { ls } from '../lib/safeStorage';
 import { store, useStore } from '../lib/store';
 import { Icon } from './icons';
@@ -61,6 +61,7 @@ export function PocketCheck({ onClose }: { onClose: () => void }) {
   };
   const native = isNative();
   const android = isAndroidApp();
+  const ios = isIosApp();
   const askLocation = () => {
     if (native) return void openAppSettings();
     // the browser only shows its question when a page asks for a position
@@ -70,7 +71,7 @@ export function PocketCheck({ onClose }: { onClose: () => void }) {
       { enableHighAccuracy: true, timeout: 15_000 }
     );
   };
-  const all = loc === 'ok' && (!android || (bat.exempt === 'ok' && bat.saver === 'ok' && bat.notifications !== 'todo')) && (native || keepAwake);
+  const all = loc === 'ok' && (!android || (bat.exempt === 'ok' && bat.saver === 'ok' && bat.notifications !== 'todo')) && (!ios || (bat.saver === 'ok' && bat.notifications !== 'todo')) && (native || keepAwake);
 
   return (
     <Modal onClose={done}>
@@ -80,7 +81,7 @@ export function PocketCheck({ onClose }: { onClose: () => void }) {
       <div className="sub" style={{ marginBottom: 12 }}>
         {native
           ? t('Phones like to put apps to sleep. These settings keep Mami measuring all day with the screen off.', 'Telefoons zetten apps graag in slaap. Met deze instellingen blijft Mami de hele dag meten met het scherm uit.')
-          : t('You are using Mami in the browser, which only measures while it is on screen. The Android app keeps measuring in your pocket.', 'Je gebruikt Mami in de browser, en die meet alleen zolang hij op je scherm staat. De Android-app blijft meten in je zak.')}
+          : t('You are using Mami in the browser, which only measures while it is on screen. The Android and iPhone apps keep measuring in your pocket.', 'Je gebruikt Mami in de browser, en die meet alleen zolang hij op je scherm staat. De Android- en iPhone-app blijven meten in je zak.')}
       </div>
 
       <Step
@@ -90,16 +91,18 @@ export function PocketCheck({ onClose }: { onClose: () => void }) {
           android
             ? t('Open Permissions › Location and choose “Allow all the time”, with “Use precise location” on. Without it Mami stops when the screen goes off.', 'Ga naar Machtigingen › Locatie en kies “Altijd toestaan”, met “Exacte locatie gebruiken” aan. Zonder dat stopt Mami zodra het scherm uitgaat.')
             : native
-              ? t('Choose “Always” and leave “Precise Location” on, so it keeps measuring in your pocket.', 'Kies “Altijd” en laat “Exacte locatie” aan, dan blijft hij meten in je zak.')
+              ? t('Open Location and choose “Always”, with “Precise Location” on. Mami then keeps measuring in your pocket and starts by itself at your first lift.', 'Open Locatie en kies “Altijd”, met “Exacte locatie” aan. Dan blijft Mami meten in je zak en start hij vanzelf bij je eerste lift.')
               : t('Allow location for this site. In a browser Mami only measures while it is open on screen.', 'Sta locatie toe voor deze site. In een browser meet Mami alleen zolang hij open op je scherm staat.')
         }
         action={native ? t('Open phone settings', 'Open telefooninstellingen') : loc === 'todo' ? undefined : t('Allow location', 'Sta locatie toe')}
         onAction={askLocation}
       />
-      {android && loc === 'todo' && gap && gap !== 'none' && (
+      {(android || ios) && loc === 'todo' && gap && gap !== 'none' && (
         <div className="pocket-gap small" style={{ margin: '-4px 0 10px 38px' }}>
           {gap === 'always'
-            ? t('Still missing: “Allow all the time”. “Only while using the app” stops Mami when the screen goes off.', 'Nog niet goed: kies “Altijd toestaan”. Met “Alleen tijdens gebruik van de app” stopt Mami zodra het scherm uitgaat.')
+            ? ios
+              ? t('Still missing: “Always”. With “While Using the App” Mami can’t start by itself at your first lift.', 'Nog niet goed: kies “Altijd”. Met “Bij gebruik van app” kan Mami niet vanzelf starten bij je eerste lift.')
+              : t('Still missing: “Allow all the time”. “Only while using the app” stops Mami when the screen goes off.', 'Nog niet goed: kies “Altijd toestaan”. Met “Alleen tijdens gebruik van de app” stopt Mami zodra het scherm uitgaat.')
             : gap === 'precise'
               ? t('Still missing: “Use precise location” is off, so speeds and pistes would be guesses.', 'Nog niet goed: “Exacte locatie gebruiken” staat uit, dan worden snelheden en pistes gokwerk.')
               : t('Location is not allowed yet.', 'Locatie is nog niet toegestaan.')}
@@ -143,11 +146,28 @@ export function PocketCheck({ onClose }: { onClose: () => void }) {
         </>
       )}
 
+      {ios && (
+        <>
+          <Step
+            state={bat.notifications}
+            title={t('Notifications on', 'Meldingen aan')}
+            body={t('The recording notification on your lock screen has a Stop button, and meetups and lift news reach you with the app closed.', 'De opnamemelding op je vergrendelscherm heeft een Stop-knop, en afspraken en liftnieuws komen ook binnen met de app dicht.')}
+            action={t('Allow notifications', 'Sta meldingen toe')}
+            onAction={() => void askNotifications().then((granted) => { if (!granted) void openAppSettings(); })}
+          />
+          <Step
+            state={bat.saver}
+            title={t('Low Power Mode off while skiing', 'Energiebesparingsmodus uit tijdens het skiën')}
+            body={t('Low Power Mode slows the GPS down, which makes speeds and race times unreliable. Swipe down from the top right and tap the battery icon (or Settings › Battery). Mami reminds you at the start and end of your ski day.', 'Energiebesparingsmodus remt de GPS af, waardoor snelheden en racetijden niet kloppen. Veeg rechtsboven omlaag en tik op het batterij-icoon (of Instellingen › Batterij). Mami herinnert je eraan bij het begin en eind van je skidag.')}
+          />
+        </>
+      )}
+
       {!native && (
         <Step
           state={keepAwake ? 'ok' : 'todo'}
           title={t('Keep the screen on', 'Scherm aan houden')}
-          body={t('A website can’t measure with the screen off. This keeps it on while you ski (dimmed in your pocket). The Android app doesn’t need it.', 'Een website kan niet meten met het scherm uit. Hiermee blijft het aan terwijl je skiet (gedimd in je zak). De Android-app heeft dit niet nodig.')}
+          body={t('A website can’t measure with the screen off. This keeps it on while you ski (dimmed in your pocket). The Android and iPhone apps don’t need it.', 'Een website kan niet meten met het scherm uit. Hiermee blijft het aan terwijl je skiet (gedimd in je zak). De Android- en iPhone-app hebben dit niet nodig.')}
           action={t('Turn on', 'Zet aan')}
           onAction={() => store.set((s) => ({ settings: { ...s.settings, keepAwake: true } }))}
         />
