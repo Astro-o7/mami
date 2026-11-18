@@ -245,7 +245,7 @@ textarea.input { height: 84px; padding: 12px 14px; resize: none; }
 .leaflet-control-attribution { background: rgba(8, 17, 42, 0.7) !important; color: var(--faint) !important; font-size: 9px !important; }
 .leaflet-control-attribution a { color: var(--muted) !important; }
 .leaflet-control-zoom { display: none; }
-.leaflet-tooltip.piste-label { background: rgba(8, 17, 42, 0.92); border: 1px solid var(--line-2); box-shadow: none; color: var(--text); font-weight: 600; font-size: 11px; padding: 3px 7px; border-radius: 6px; }
+.leaflet-tooltip.piste-label { background: rgba(8, 17, 42, 0.92); border: 1px solid rgba(255, 255, 255, 0.18); box-shadow: none; color: #fff; font-weight: 600; font-size: 11px; padding: 3px 7px; border-radius: 6px; }
 .leaflet-tooltip.piste-label::before { display: none; }
 .leaflet-popup-content-wrapper { background: var(--surface); color: var(--text); border-radius: 12px; border: 1px solid var(--line-2); box-shadow: none; }
 .leaflet-popup-tip { background: var(--surface); }
@@ -260,7 +260,8 @@ textarea.input { height: 84px; padding: 12px 14px; resize: none; }
 .member-dot.lift { border-color: var(--warn); }
 .member-dot.idle { opacity: 0.65; }
 .member-dot.me { box-shadow: 0 0 0 6px rgba(124, 196, 255, 0.3), 0 1px 4px rgba(0, 0, 0, 0.45); }
-.leaflet-tooltip.name-tag { background: rgba(8, 17, 42, 0.92); border: 0; color: var(--text); font: 600 11px/1.2 var(--font-ui); padding: 3px 6px; border-radius: 5px; box-shadow: none; }
+/* white on navy in both themes: --text is dark in the light theme, which made the names unreadable */
+.leaflet-tooltip.name-tag { background: rgba(8, 17, 42, 0.94); border: 1px solid rgba(255, 255, 255, 0.18); color: #fff; font: 700 13px/1.2 var(--font-ui); padding: 4px 8px; border-radius: 7px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
 .leaflet-tooltip.name-tag::before { display: none; }
 .lift-tag { display: inline-block; transform: translate(-50%, -50%); background: #ffe08a; color: #1a1406; font: 700 10.5px/1 var(--font-ui); padding: 3px 6px; border-radius: 5px; white-space: nowrap; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
 .member-pin { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; color: var(--accent-ink); border: 2.5px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); position: relative; }

@@ -322,9 +322,14 @@ export function MapView(props: MapViewProps) {
     return () => clearInterval(id);
   }, []);
 
-  // meetups
+  // meetups: only redrawn when one really changes. The list arrives anew with every position
+  // update (about once a second), and redrawing replayed the pins' drop-in animation each time.
+  const meetSig = useRef('');
   useEffect(() => {
     const g = layers.current.meetups as L.LayerGroup;
+    const sig = JSON.stringify((props.meetups ?? []).map((m) => [m.id, m.lat, m.lng, m.kind, m.title, m.place, m.at, m.byName]));
+    if (sig === meetSig.current) return;
+    meetSig.current = sig;
     g.clearLayers();
     for (const m of props.meetups ?? []) {
       L.marker([m.lat, m.lng], { icon: L.divIcon({ className: '', html: `<div class="meet-pin ${m.kind === 'sos' ? 'sos' : ''}">${iconHtml(m.kind === 'sos' ? 'alert' : 'users', 14, m.kind === 'sos' ? '#fff' : '#06162f')}</div>`, iconSize: [30, 30], iconAnchor: [15, 34] }), zIndexOffset: 700 })
@@ -336,8 +341,12 @@ export function MapView(props: MapViewProps) {
   // photos
   const onPhoto = useRef(props.onPhoto);
   onPhoto.current = props.onPhoto;
+  const photoSig = useRef('');
   useEffect(() => {
     const g = layers.current.photos as L.LayerGroup;
+    const sig = JSON.stringify((props.photos ?? []).map((p) => [p.id, p.lat, p.lng, p.color, p.data?.length]));
+    if (sig === photoSig.current) return;
+    photoSig.current = sig;
     g.clearLayers();
     for (const p of props.photos ?? []) {
       const img = safeImage(p.data);

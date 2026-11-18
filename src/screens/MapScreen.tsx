@@ -384,7 +384,9 @@ function FriendCard({ f, fav, following, onFollow, onFav, onClose }: { f: Friend
           </div>
           {f.dist != null && (
             <div className="small" style={{ marginTop: 4, fontWeight: 600 }}>
-              {f.dist > 1000 ? `${fmtKm(f.dist)} km` : `${Math.round(f.dist / 10) * 10} m`} {t('from you', 'van je af')} · ~{Math.max(1, etaMinutes(f.dist))} min
+              {f.dist > 1000 ? `${fmtKm(f.dist)} km` : `${Math.round(f.dist / 10) * 10} m`} {t('from you', 'van je af')}
+              {/* a walking/skiing time only means something on the same mountain */}
+              {f.dist <= 15_000 ? ` · ~${Math.max(1, etaMinutes(f.dist))} min` : ''}
             </div>
           )}
         </div>
