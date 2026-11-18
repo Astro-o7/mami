@@ -343,6 +343,8 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
               {MOTTO} · {resort.name}
               <br />
               {backend.mode === 'demo' ? t('Demo mode: data stays on this device', 'Demomodus: data blijft op dit toestel') : t('Connected to the group', 'Verbonden met de groep')}
+              <br />
+              {__MAMI_BUILD__ ? `Build ${__MAMI_BUILD__}` : t('Web version', 'Webversie')}
             </div>
             {pocket && <PocketCheck onClose={() => setPocket(false)} />}
             <button className="btn sm ghost block" style={{ marginTop: 10 }} onClick={() => (resetTour(), location.reload())}>

@@ -8,6 +8,8 @@ const embed = process.env.VITE_EMBED === '1';
 
 export default defineConfig({
   base: embed ? './' : '/',
+  // the Android build number (CI's run number), shown under Settings > About
+  define: { __MAMI_BUILD__: JSON.stringify(process.env.MAMI_VERSION_CODE ?? '') },
   plugins: [
     react(),
     !embed && VitePWA({

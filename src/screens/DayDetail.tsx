@@ -1,4 +1,5 @@
-import { batterySamples, batteryUse } from '../lib/batteryLog';
+import { batterySamples, batteryUse, type BatterySample } from '../lib/batteryLog';
+import { batteryNow } from '../lib/power';
 import { useEffect, useMemo, useState } from 'react';
 import { t, kmh, locale } from '../lib/i18n';
 import { MapView, speedColor } from '../components/MapView';
@@ -188,8 +189,37 @@ function timeline(day: DaySummary): TL[] {
 /** What measuring this day cost the battery, from the phone's own percentage. */
 function BatteryLine({ date }: { date: string }) {
   const tracking = useStore((s) => s.tracking && s.todayKey === date);
-  const u = batteryUse(batterySamples(date));
-  if (!u) return null;
+  const [now, setNow] = useState<BatterySample | null>(null);
+  // a day still running: also count up to the battery as it is now (a sample is only written
+  // when the percentage changes, so the last one can be a while ago)
+  useEffect(() => {
+    if (!tracking) return setNow(null);
+    let alive = true;
+    const read = () => void batteryNow().then((b) => alive && b && setNow([Date.now(), b.level, b.charging ? 1 : 0]));
+    read();
+    const id = setInterval(read, 60_000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [tracking]);
+  const stored = batterySamples(date);
+  const samples = tracking && now && stored.length && now[0] > stored[stored.length - 1][0] ? [...stored, now] : stored;
+  const u = batteryUse(samples);
+  if (!u) {
+    if (!tracking) return null; // a day from before the measurement, or under half an hour
+    const since = stored.length ? Math.round((Date.now() - stored[0][0]) / 60_000) : 0;
+    return (
+      <div className="card battery-line mt">
+        <Icon name="bolt" size={18} />
+        <div className="muted small" style={{ flex: 1 }}>
+          {stored.length
+            ? t(`Measuring the battery for ${since} min. After half an hour you'll see the use per hour here.`, `Batterij wordt ${since} min gemeten. Na een half uur zie je hier het verbruik per uur.`)
+            : t("Measuring the battery. After half an hour you'll see the use per hour here.", 'Batterij wordt gemeten. Na een half uur zie je hier het verbruik per uur.')}
+        </div>
+      </div>
+    );
+  }
   const pct = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: 1 });
   const hours = u.hours.toLocaleString(locale(), { maximumFractionDigits: 1 });
   return (
