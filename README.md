@@ -73,9 +73,46 @@ Browsers pause GPS when the screen locks. The Android app in `android/` keeps tr
 
 The **Mami Android** GitHub workflow builds the APK on every push and runs the Java unit tests. It publishes a release only when started by hand or when the commit message contains `[release]`. Firebase config comes from the repository variables `VITE_FIREBASE_*`.
 
-On iPhone, Mami runs as a web app (Safari → Share → Add to Home Screen); it tracks with the screen on ("Keep screen awake" in settings).
+Battery: a full day of GPS uses roughly 25–40% on a modern phone. Each day's overview shows what it really cost (% per hour).
 
-Battery: a full day of GPS uses roughly 25–40% on a modern phone.
+## iPhone app
+
+`ios/` is the same app for iPhone (iOS 15 or newer), built with Capacitor around the same web code. Everything the Android app does natively has a Swift twin in `native/ios-power` (`MamiPowerPlugin.swift`, the same methods as `MamiPowerPlugin.java`):
+
+| | iPhone |
+|---|---|
+| GPS in your pocket | One location manager with the `location` background mode: about one fix a second while skiing, a 40 m filter while you stand still. Every fix also goes to a journal on disk, so the track has no holes when iOS pauses the page. The blue pill in the status bar shows Mami is measuring. |
+| Starting by itself | With location **Always**, Mami keeps waiting for your first lift in the background, and iOS relaunches it after it was ended in the background (significant location changes). Not after you swipe it away: iOS never relaunches a force-quit app. |
+| Stop from the lock screen | A quiet notification (no sound, no banner) with a **Stop** button, updated through the day. iOS has no notification that can't be swiped away. |
+| Jumps all day | CoreMotion at 50 Hz, the same detector (ported line for line; the self-test checks Swift against TypeScript on 150 random runs). |
+| Battery per day | From the phone's own level; iOS reports it in 5% steps, so short days are rougher than on Android. |
+| Low Power Mode | Asked to switch off when the ski day starts and back on when it ends. iOS has no link to that switch, so Mami says where it is (Control Centre). |
+| Notifications | Meetups, lift news, the evening summary and SOS as local notifications while Mami runs. Push notifications with the app closed need an Apple Developer account (APNs). |
+
+### Install it on an iPhone
+
+The **Mami iOS app** GitHub workflow builds an unsigned `Mami.ipa`. Started by hand (Actions → Mami iOS app → Run workflow) it also puts it on the `mami-ios` release.
+
+- **Without a paid Apple account:** install [Sideloadly](https://sideloadly.io) (Windows or Mac) or AltStore, connect the iPhone with a cable, drop `Mami.ipa` on it and sign in with your Apple ID. On the iPhone: Settings → General → VPN & Device Management → trust your Apple ID, and turn on Developer Mode (Settings → Privacy & Security) when iOS asks. A free Apple ID signs for 7 days: re-sign (Sideloadly/AltStore can do it automatically) before it expires; your data stays.
+- **With an Apple Developer account (€99/year):** open `ios/App/App.xcworkspace` in Xcode, choose your team under Signing, and run it on the phone or upload it to TestFlight for the whole group (builds last 90 days, installs like a normal app).
+
+Then open Mami, allow location **Always** and **Precise**, motion and notifications. The "Ready for your pocket" check (Settings › About) shows what's still missing.
+
+### Developing without rebuilding all the time
+
+Only native changes need a new iOS build; everything in `src/` is web code.
+
+| Change | What it takes |
+|---|---|
+| Screens, styles, logic (`src/`) | **Live reload:** `npm run dev`, then build the app once with `MAMI_DEV_URL=http://<your computer's IP>:5173 npx cap sync ios`. The phone loads the page from your computer and updates on every save. Without a Mac: start the **Mami iOS app** workflow by hand and fill in *dev_url* (e.g. `http://192.168.1.20:5173`); it builds a live-reload IPA (as a download with the run, never as the release). Install it once; after that every save on your computer shows on the iPhone, as long as both are on the same Wi-Fi. |
+| Web code into a real build | `npm run build && npx cap copy ios`, then run again in Xcode: no pod install, no clean build. |
+| Swift (`native/ios-power`), `Info.plist`, `Podfile`, a new Capacitor plugin | A native build: `npx cap sync ios`, then build in Xcode (or push: the workflow runs on exactly these paths). |
+
+`npx cap sync ios` runs `pod install` only when plugins change; avoid `pod deintegrate` and Xcode's Clean Build Folder unless something is really stuck.
+
+### The iOS self-test
+
+The workflow runs the real app in the iOS Simulator (`ios/selftest/run.sh`, checks in `src/lib/selftest.ts`). It signs up, checks the native plugin, compares the jump detector, plays a descent down the Faschingalm at 45 km/h through the simulated GPS, sends the app to the background for a minute, kills and restarts it, simulates a whole ski day through the analysis and achievements, and opens the 3D map. Report and screenshots are kept with every run.
 
 ## The Zettersfeld piste map
 
@@ -121,7 +158,8 @@ CI (`.github/workflows/mami-checks.yml`) runs all three on every push; the Andro
 ## Known limitations
 
 - **Not yet tested on real phones on a real mountain.** Everything is checked against simulated GPS and sensor data; the first ski day is the real test.
-- **Background tracking and all-day jumps need the Android app.** On iPhone the web app only measures with the screen on, and jumps only in the Speeltuin.
+- **Background tracking and all-day jumps need the Android or iPhone app.** In a browser Mami only measures with the screen on, and jumps only in the Speeltuin.
+- **The iPhone app is tested in the iOS Simulator, not yet on a real iPhone.** The simulator checks GPS, background, restart, the jump detector's logic and the 3D map; the motion sensor itself, real GPS reception, battery use and Low Power Mode need a real phone. Installing needs Sideloadly/AltStore (7-day signing with a free Apple ID) or a paid Apple Developer account.
 - **Jump height and distance are estimates** (height as if landing on flat ground, distance ±25%). Airtime itself is measured to about 0.02 s.
 - **Top speed** is honest but conservative: under trees or with a poor signal you may get no top speed for that run.
 - **Map geometry** comes from OpenStreetMap (`npm run fetch-osm`); check piste numbers against the official piste map.
@@ -149,6 +187,8 @@ src/
   lib/feed.ts, compare.ts crew feed and head-to-head
   screens/                Track, DayDetail, MapScreen, Group, Compare, Jumps, MyTrip, Me, Settings, Login
 android/                  Capacitor shell, background GPS journal, jump sensor (JumpDetector.java)
+ios/                      Capacitor iOS shell; ios/selftest: the simulator self-test
+native/ios-power/         the iOS native side in Swift (MamiPowerPlugin.swift, JumpDetector.swift)
   components/             MapView (Leaflet), SpeedChart, Speedometer, MeetupForm/SOS, UI kit
 functions/                push notifications for meetups & SOS
 firestore.rules           group-only access, identity and sanity checks
