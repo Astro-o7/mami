@@ -33,7 +33,7 @@ export function SaverAsk() {
       <div className="sub" style={{ marginBottom: 14 }}>
         {off
           ? t('It slows the GPS down, so your speeds and race times would be off. Turn it off for your ski day; Mami reminds you to turn it back on when the day ends.', 'Die remt de GPS af, waardoor je snelheden en racetijden niet kloppen. Zet hem uit voor je skidag; Mami herinnert je eraan hem weer aan te zetten als de dag klaar is.')
-          : t('Battery saver was on this morning. Turn it back on?', 'Batterijbesparing stond vanochtend aan. Weer aanzetten?')}
+          : t('Turn battery saver back on? Mami is no longer measuring.', 'Batterijbesparing weer aanzetten? Mami meet niet meer.')}
       </div>
       <button
         className="btn primary block"
@@ -47,6 +47,17 @@ export function SaverAsk() {
       </button>
       <button className="btn ghost block mt" onClick={close}>
         {t('Not now', 'Nu niet')}
+      </button>
+      <button
+        className="btn sm ghost block"
+        style={{ color: 'var(--muted)' }}
+        onClick={() => {
+          void cancelSaverNudge();
+          store.set((s) => ({ settings: { ...s.settings, saverReminder: false } }));
+          close();
+        }}
+      >
+        {t("Don't ask again (Settings › Ski day)", 'Niet meer vragen (Instellingen › Skidag)')}
       </button>
     </Modal>
   );

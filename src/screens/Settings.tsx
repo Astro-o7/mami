@@ -11,6 +11,7 @@ import { downloadStyle, offlineSince, tileList, TILE_STYLES } from '../lib/offli
 import { MAP_STYLES } from '../components/MapView';
 import { resetTour } from '../components/Tour';
 import { PocketCheck } from '../components/PocketCheck';
+import { isAndroidApp } from '../lib/power';
 import { clearSimulated, publishStats, resetAchievements, simulateDay, stopTracking, deleteMyData, refreshJumps } from '../lib/services';
 import { dateKey, isAdmin, SPEED_AGE, speedOn, store, toast, useStore, type MapStyle, type Settings as SettingsT } from '../lib/store';
 
@@ -170,6 +171,11 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
             <Row title={t('Stop at', 'Stoppen om')} sub={t('Our hotel is on the mountain', 'Ons hotel ligt op de berg')}>
               <input className="input" type="time" value={settings.autoStop} onChange={(e) => set({ autoStop: e.target.value })} style={{ width: 118, height: 40, padding: '0 8px' }} aria-label={t('Stop at', 'Stoppen om')} />
             </Row>
+            {isAndroidApp() && (
+              <Row title={t('Battery saver reminders', 'Herinnering batterijbesparing')} sub={t('Off when your ski day starts (it makes the GPS unreliable), back on when it ends', 'Uit als je skidag begint (die maakt de GPS onbetrouwbaar), weer aan als hij stopt')}>
+                <Switch checked={settings.saverReminder !== false} onChange={(v) => set({ saverReminder: v })} />
+              </Row>
+            )}
             <Row title={t('Keep screen awake', 'Scherm aan houden')} sub={t('Only for the browser version; costs battery', 'Alleen voor de browserversie; kost batterij')}>
               <Switch checked={settings.keepAwake} onChange={(v) => set({ keepAwake: v })} />
             </Row>

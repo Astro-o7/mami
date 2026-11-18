@@ -1,5 +1,5 @@
-// Battery saver around the ski day: ask to switch it off at the start, and back on at the end
-// only when it was on before. Apps can't flip it themselves, so these are asks, never switches.
+// Battery saver around the ski day: ask to switch it off at the start, and back on at the end.
+// Apps can't flip it themselves, so these are asks, never switches.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const status = vi.fn();
@@ -23,7 +23,7 @@ describe('battery saver around the ski day', () => {
     ls.remove('mami.saverWasOn');
     nudge.mockClear();
     cancel.mockClear();
-    store.set({ saverAsk: undefined });
+    store.set((st) => ({ saverAsk: undefined, settings: { ...st.settings, saverReminder: undefined } }));
   });
 
   it('on at the start: asks to turn it off, and at the end asks to turn it back on', async () => {
@@ -38,12 +38,28 @@ describe('battery saver around the ski day', () => {
     expect(store.get().saverAsk).toBe('on');
   });
 
-  it('off at the start: no ask at the start, none at the end', async () => {
+  it('off at the start: no ask then, but at the end it asks to turn it on', async () => {
     saverOn(false);
     await saverDayStart('2027-01-12');
+    expect(nudge).not.toHaveBeenCalled();
+    await saverDayEnd();
+    expect(nudge).toHaveBeenCalledTimes(1);
+    expect(store.get().saverAsk).toBe('on');
+  });
+
+  it('a day that only waited for a first lift ("Not today") asks nothing at the end', async () => {
+    saverOn(false);
+    await saverDayEnd(false);
+    expect(nudge).not.toHaveBeenCalled();
+  });
+
+  it('reminders switched off: no asks at all', async () => {
+    store.set((st) => ({ settings: { ...st.settings, saverReminder: false } }));
+    saverOn(true);
+    await saverDayStart('2027-01-12');
+    saverOn(false);
     await saverDayEnd();
     expect(nudge).not.toHaveBeenCalled();
-    expect(store.get().saverAsk).toBeUndefined();
   });
 
   it('left on all day: nothing to turn back on at the end', async () => {
@@ -61,7 +77,7 @@ describe('battery saver around the ski day', () => {
     expect(nudge).toHaveBeenCalledTimes(1);
   });
 
-  it('turned on during the day (not in the morning): no ask at the end', async () => {
+  it('already on at the end: nothing to ask', async () => {
     saverOn(false);
     await saverDayStart('2027-01-12');
     saverOn(true);

@@ -376,7 +376,7 @@ export async function stopTracking(reason?: string, opts: { manual?: boolean } =
   await wakeLock?.release().catch(() => {});
   wakeLock = null;
   const wasDemo = store.get().demo;
-  if (!wasDemo) void saverDayEnd();
+  if (!wasDemo) void saverDayEnd(!store.get().standby); // only after a day that really recorded
   stopBatteryWatch?.();
   stopBatteryWatch = null;
   if (!wasDemo) {

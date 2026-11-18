@@ -1,7 +1,7 @@
 // Battery saver slows the GPS down, so speeds and race times become unreliable. Apps can't switch
-// it themselves, so Mami asks: turn it off when the ski day starts, and (only if it was on before)
-// back on when the day ends. Each ask is a notification that opens the switch, plus a popup when
-// the app is on screen.
+// it themselves, so Mami asks: turn it off when the ski day starts, and back on when it ends. Each
+// ask is a notification that opens the switch, plus a popup when the app is on screen. Both can be
+// switched off (Settings, or 'Don't ask again').
 import { t } from './i18n';
 import { batteryStatus, cancelSaverNudge, isAndroidApp, saverNudge } from './power';
 import { ls } from './safeStorage';
@@ -23,7 +23,7 @@ function ask(kind: SaverAsk) {
         }
       : {
           title: t('Ski day done', 'Skidag klaar'),
-          text: t('Battery saver was on this morning. Tap to turn it back on.', 'Batterijbesparing stond vanochtend aan. Tik om hem weer aan te zetten.'),
+          text: t('Tap to turn battery saver back on.', 'Tik om batterijbesparing weer aan te zetten.'),
           button: t('Turn on', 'Aanzetten'),
           channel: t('Tips', 'Tips')
         }
@@ -32,21 +32,22 @@ function ask(kind: SaverAsk) {
 }
 
 /** The ski day started (recording, not waiting for the first lift). */
+const wanted = () => store.get().settings.saverReminder !== false;
+
 export async function saverDayStart(day: string) {
-  if (!isAndroidApp() || ls.get(KEY) === day) return; // asked already today (e.g. the app restarted)
+  if (!isAndroidApp() || !wanted() || ls.get(KEY) === day) return; // asked already today (e.g. the app restarted)
   const { saver } = await batteryStatus();
   if (saver !== 'todo') return;
   ls.set(KEY, day);
   ask('off');
 }
 
-/** The ski day ended: only ask to turn it back on if it was on when the day started. */
-export async function saverDayEnd() {
-  const was = ls.get(KEY);
+/** The ski day ended (it really recorded, not only waited for a first lift): ask to turn it back on. */
+export async function saverDayEnd(recorded = true) {
   ls.remove(KEY);
   void cancelSaverNudge();
   if (store.get().saverAsk === 'off') store.set({ saverAsk: undefined });
-  if (!was || !isAndroidApp()) return;
+  if (!recorded || !isAndroidApp() || !wanted()) return;
   const { saver } = await batteryStatus();
-  if (saver === 'ok') ask('on'); // still on (never turned off): nothing to ask
+  if (saver === 'ok') ask('on'); // already on: nothing to ask
 }
