@@ -1,3 +1,4 @@
+import { batterySamples, batteryUse } from '../lib/batteryLog';
 import { useEffect, useMemo, useState } from 'react';
 import { t, kmh, locale } from '../lib/i18n';
 import { MapView, speedColor } from '../components/MapView';
@@ -129,6 +130,7 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
           <Stat label={t('Runs', 'Afdalingen')} value={day.runs.length} />
         </div>
       )}
+      {day && !run && <BatteryLine date={day.date} />}
       {run && (
         <div className="grid3 statgrid mt">
           <Stat label={t('Distance', 'Afstand')} value={fmtKm(run.distance)} unit="km" />
@@ -181,4 +183,28 @@ function timeline(day: DaySummary): TL[] {
     ...day.lifts.map((l) => ({ kind: 'lift' as const, t: l.start, name: liftById.get(l.liftId)?.name ?? t('Lift', 'Lift') }))
   ];
   return out.sort((a, b) => a.t - b.t);
+}
+
+/** What measuring this day cost the battery, from the phone's own percentage. */
+function BatteryLine({ date }: { date: string }) {
+  const tracking = useStore((s) => s.tracking && s.todayKey === date);
+  const u = batteryUse(batterySamples(date));
+  if (!u) return null;
+  const pct = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: 1 });
+  const hours = u.hours.toLocaleString(locale(), { maximumFractionDigits: 1 });
+  return (
+    <div className="card battery-line mt">
+      <Icon name="bolt" size={18} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div>
+          <b className="num">{pct(u.perHour)}%</b> {t('battery per hour', 'batterij per uur')}
+          {tracking ? <span className="muted small"> · {t('so far', 'tot nu toe')}</span> : null}
+        </div>
+        <div className="muted small">
+          {u.startLevel}% → {u.endLevel}% · {t(`${pct(u.used)}% in ${hours} h of measuring`, `${pct(u.used)}% in ${hours} u meten`)}
+          {u.charged ? ` · ${t('charging time not counted', 'oplaadtijd niet meegeteld')}` : ''}
+        </div>
+      </div>
+    </div>
+  );
 }

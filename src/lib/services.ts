@@ -2,7 +2,8 @@ import { del, get, ls, set } from './safeStorage';
 import { t, locale, kmh } from './i18n';
 import { getBackend } from './backend';
 import { fmtKm, haversine } from './geo';
-import { askNotifications, drainFixes, drainJumps, hideOngoing, isAndroidApp, onStopTap, showOngoing, startJumps, stopJumps } from './power';
+import { askNotifications, batteryNow, drainBattery, drainFixes, drainJumps, hideOngoing, isAndroidApp, onStopTap, showOngoing, startJumps, stopJumps, watchBattery } from './power';
+import { addBatterySamples, clearBatteryLog } from './batteryLog';
 import { judgeJump, jumpEstimate, type DayJump } from './jumps';
 import { AT_SPOT_M, etaMinutes } from './meetup';
 import { checkLastRides, onLiftStatus, reportMyQueue, watchMyLift } from './liftAlerts';
@@ -176,6 +177,13 @@ export function resumeMode(now = new Date()): 'record' | 'standby' | null {
   return mode === 'standby' ? 'standby' : 'record';
 }
 
+let stopBatteryWatch: (() => void) | null = null;
+/** The battery level now, kept with the day (state 0 = on battery, 2 = measuring stopped). */
+async function sampleBattery(state: 0 | 2) {
+  const b = await batteryNow();
+  if (b) addBatterySamples([[Date.now(), b.level, state === 2 ? 2 : b.charging ? 1 : 0]]);
+}
+
 export async function startTracking(opts: { demo?: boolean; standby?: boolean; resume?: boolean } = {}) {
   const s = store.get();
   if (s.tracking) return;
@@ -192,6 +200,8 @@ export async function startTracking(opts: { demo?: boolean; standby?: boolean; r
   source = opts.demo ? demoSource(onPoint) : await startFixSource(feed, (msg) => store.set({ gpsError: msg }));
   if (s.settings.keepAwake) void requestWakeLock();
   void syncJumps();
+  if (!opts.demo) void sampleBattery(0);
+  if (!opts.demo && !isAndroidApp()) stopBatteryWatch = watchBattery((b) => addBatterySamples([[Date.now(), b.level, b.charging ? 1 : 0]]));
   if (!opts.demo && !opts.standby) void saverDayStart(dateKey());
   if (!opts.demo && isAndroidApp()) {
     void askNotifications().then(() => refreshOngoing(true));
@@ -257,6 +267,7 @@ export async function catchUp() {
     refreshOngoing(true);
   }
   await ingestJumps();
+  addBatterySamples(await drainBattery());
   // Stop pressed in the notification, after this recording began
   if (stopAt && stopAt >= (s.trackingSince ?? 0) - 1000 && s.tracking) {
     await stopTracking(t('Stopped from the notification.', 'Gestopt via de melding.'), { manual: true });
@@ -272,7 +283,8 @@ let jumpsOn = false;
  */
 async function syncJumps(want?: boolean) {
   const s = store.get();
-  const on = want ?? (s.tracking && !s.standby && !s.demo && isAndroidApp() && ownSpeedOn() && s.settings.jumps !== false);
+  // paused while the GPS rests (5 min standing still): a jump then has no GPS speed and wouldn't count anyway
+  const on = want ?? (s.tracking && !s.standby && !s.demo && isAndroidApp() && ownSpeedOn() && s.settings.jumps !== false && gpsMode !== 'still');
   if (on === jumpsOn) return;
   jumpsOn = on;
   if (on) store.set({ jumpsLive: await startJumps() });
@@ -289,8 +301,8 @@ export const refreshJumps = () => syncJumps();
  * Takes in what the background detector found: each jump is checked against the GPS track
  * (were you skiing?), kept with your days, and shared with the crew.
  */
-export async function ingestJumps(found?: { t: number; airMs: number }[]) {
-  const list = found ?? (await drainJumps());
+export async function ingestJumps(found?: { t: number; airMs: number }[], o?: { flush?: boolean }) {
+  const list = found ?? (await drainJumps(o));
   if (!list.length) return;
   const s = store.get();
   for (const j of list) {
@@ -319,12 +331,13 @@ export async function recordJump(j: DayJump, opts: { share?: boolean } = {}) {
 }
 
 /** The ongoing notification: what the day looks like so far. Not more than every 30 s. */
-function refreshOngoing(force = false) {
+let lastOngoingKey = '';
+/** The recording notification (exported for the tests). */
+export function refreshOngoing(force = false) {
   const s = store.get();
   if (!isAndroidApp() || !s.tracking || s.demo) return;
   const now = Date.now();
   if (!force && now - lastOngoing < 30_000) return;
-  lastOngoing = now;
   const day = s.days[s.todayKey];
   const text = s.standby
     ? t('Waiting for your first lift', 'Wacht op je eerste lift')
@@ -335,12 +348,19 @@ function refreshOngoing(force = false) {
       ]
         .filter(Boolean)
         .join(' · ');
-  void showOngoing({
+  const o = {
     title: s.standby ? t('Mami is ready', 'Mami staat klaar') : t('Recording your ski day', 'Je skidag wordt opgenomen'),
     text,
     stop: s.standby ? t('Not today', 'Vandaag niet') : t('End day', 'Stop'),
     since: s.trackingSince ?? now
-  });
+  };
+  // rebuilding an unchanged notification still makes the phone redraw it: only when it changed
+  // (forced after the location service has put up its own)
+  const key = JSON.stringify(o);
+  if (!force && key === lastOngoingKey) return;
+  lastOngoing = now;
+  lastOngoingKey = key;
+  void showOngoing(o);
 }
 
 
@@ -351,12 +371,18 @@ export async function stopTracking(reason?: string, opts: { manual?: boolean } =
   source = null;
   ls.remove(TRACKING_KEY);
   void hideOngoing();
-  await ingestJumps(); // the last ones, before the detector stops
+  await ingestJumps(undefined, { flush: true }); // the last ones (also those still in the sensor's batch), before it stops
   void syncJumps(false);
   await wakeLock?.release().catch(() => {});
   wakeLock = null;
   const wasDemo = store.get().demo;
   if (!wasDemo) void saverDayEnd();
+  stopBatteryWatch?.();
+  stopBatteryWatch = null;
+  if (!wasDemo) {
+    addBatterySamples(await drainBattery());
+    await sampleBattery(2); // measuring stopped: the time until the next start doesn't count
+  }
   store.set({ tracking: false, demo: false, standby: false, trackingSince: undefined, live: undefined, activity: 'idle' });
   await finalizeToday();
   if (!wasDemo) void shareTrack(store.get().todayKey);
@@ -374,6 +400,7 @@ export function keepGpsActive(on: boolean) {
     gpsMode = 'active';
     source.setMode('active');
     store.set({ gpsStill: false });
+    void syncJumps();
     anchor = null;
     recent = [];
   }
@@ -387,6 +414,7 @@ function trackStillness(fix: RawFix) {
       gpsMode = 'active';
       source.setMode('active');
       store.set({ gpsStill: false });
+      void syncJumps();
       setTimeout(() => refreshOngoing(true), 2000);
       // close the stop with a point at the spot, so a lunch counts for its whole length
       const back = recorder.push({ t: fix.t - 1000, lat: anchor.lat, lng: anchor.lng, alt: null, acc: 10, speed: 0, heading: null });
@@ -407,6 +435,7 @@ function trackStillness(fix: RawFix) {
     anchor = { lat, lng, t: fix.t };
     source.setMode('still');
     store.set({ gpsStill: true });
+    void syncJumps();
     setTimeout(() => refreshOngoing(true), 2000);
   }
 }
@@ -901,6 +930,7 @@ export async function deleteMyData() {
   for (const d of days) await deletePoints(d);
   await del('days');
   for (const k of [TRACKING_KEY, STOPPED_KEY, 'mami.flags', 'mami.unlocked', 'mami.air', 'mami.achFrom']) ls.remove(k);
+  clearBatteryLog();
   store.set({ days: {}, todayPoints: [], flags: {}, unlocked: {}, air: {}, live: undefined, overlay: undefined });
 }
 

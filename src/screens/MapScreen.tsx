@@ -6,6 +6,8 @@ import { MAP_STYLES, MapView, tileUrl } from '../components/MapView';
 import type { Mountain3DApi } from '../components/Mountain3D';
 import { loadDem, renderRelief } from '../lib/dem';
 import { ls } from '../lib/safeStorage';
+import { batteryNow } from '../lib/power';
+import { lowBatteryTip } from '../lib/lowBattery';
 import { useOnline } from '../lib/offline';
 import { m } from 'motion/react';
 
@@ -160,6 +162,8 @@ export function MapScreen() {
       </div>
 
 
+
+      {view === '3d' && <LowBatteryTip below={!online} onSwitch={() => setView('2d')} />}
 
       {!online && (
         <div className="offline-pill" role="status" >
@@ -494,6 +498,54 @@ function CrewSheet({ friends, visible, onFocus, following, favs, favOnly, onFavO
           {!shown.length && <div className="empty small">{rows.length ? t('Nobody by that name', 'Niemand met die naam') : t('Nobody is on the mountain yet.', 'Nog niemand op de berg.')}</div>}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Below 50% and not charging: the 3D map is the hungriest part of the app (the graphics chip works
+ * for every frame), the 2D map shows the same crew and pistes for much less. Once a day.
+ */
+function LowBatteryTip({ onSwitch, below }: { onSwitch: () => void; below?: boolean }) {
+  const [level, setLevel] = useState<number | null>(null);
+  const [gone, setGone] = useState(() => ls.get('mami.lowBattery2d') === new Date().toDateString());
+  useEffect(() => {
+    let alive = true;
+    const check = () =>
+      document.visibilityState === 'visible' &&
+      void batteryNow().then((b) => alive && setLevel(b && lowBatteryTip(b) ? b.level : null));
+    check();
+    const id = setInterval(check, 120_000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      alive = false;
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, []);
+  if (gone || level == null) return null;
+  const hide = () => {
+    ls.set('mami.lowBattery2d', new Date().toDateString());
+    setGone(true);
+  };
+  return (
+    <div className={`lowbat-tip ${below ? 'below' : ''}`} role="status">
+      <Icon name="bolt" size={16} />
+      <span className="grow">
+        <b>{level}%</b> · {t('the 2D map uses much less battery', 'de 2D-kaart gebruikt veel minder batterij')}
+      </span>
+      <button
+        className="btn sm primary"
+        onClick={() => {
+          hide();
+          onSwitch();
+        }}
+      >
+        {t('Use 2D', 'Naar 2D')}
+      </button>
+      <button className="icon-btn sm" aria-label={t('Not now', 'Nu niet')} onClick={hide}>
+        <Icon name="close" size={14} />
+      </button>
     </div>
   );
 }

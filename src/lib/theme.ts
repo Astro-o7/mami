@@ -22,5 +22,7 @@ function apply() {
 export function startTheme() {
   apply();
   store.subscribe(apply);
-  setInterval(apply, 60_000);
+  // no need to wake up for it in a pocket: it's applied again when the app comes back
+  setInterval(() => document.visibilityState === 'visible' && apply(), 60_000);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && apply());
 }

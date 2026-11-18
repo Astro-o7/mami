@@ -8,7 +8,7 @@ export const isAndroidApp = () => Capacitor.getPlatform() === 'android';
 
 type NativeFix = [number, number, number, number | null, number | null, number | null, number | null];
 const Power = registerPlugin<{
-  status(): Promise<{ exempt: boolean; saver: boolean; notifications: boolean; location?: boolean; precise?: boolean; always?: boolean }>;
+  status(): Promise<{ exempt: boolean; saver: boolean; notifications: boolean; location?: boolean; precise?: boolean; always?: boolean; level?: number; charging?: boolean }>;
   request(): Promise<void>;
   saverSettings(): Promise<void>;
   drain(): Promise<{ fixes: NativeFix[]; stopAt: number }>;
@@ -18,7 +18,8 @@ const Power = registerPlugin<{
   addListener(event: 'stop', cb: () => void): Promise<{ remove(): Promise<void> }>;
   startJumps(): Promise<{ ok: boolean }>;
   stopJumps(): Promise<void>;
-  drainJumps(): Promise<{ jumps: [number, number][]; running: boolean }>;
+  drainJumps(o?: { flush?: boolean }): Promise<{ jumps: [number, number][]; running: boolean }>;
+  drainBattery(): Promise<{ samples: [number, number, number][] }>;
   saverNudge(o: { title: string; text: string; button: string; channel: string }): Promise<void>;
   cancelSaverNudge(): Promise<void>;
 }>('MamiPower');
@@ -108,11 +109,66 @@ export function onStopTap(cb: () => void) {
 export const startJumps = () => (isAndroidApp() ? Power.startJumps().then((r) => r.ok).catch(() => false) : Promise.resolve(false));
 export const stopJumps = () => (isAndroidApp() ? Power.stopJumps().catch(() => {}) : Promise.resolve());
 /** Jumps the background detector found since the last call: landing time and airtime. */
-export async function drainJumps(): Promise<{ t: number; airMs: number }[]> {
+export async function drainJumps(o?: { flush?: boolean }): Promise<{ t: number; airMs: number }[]> {
   if (!isAndroidApp()) return [];
   try {
-    return ((await Power.drainJumps()).jumps ?? []).map(([t, airMs]) => ({ t, airMs }));
+    return ((await Power.drainJumps(o)).jumps ?? []).map(([t, airMs]) => ({ t, airMs }));
   } catch {
     return [];
   }
+}
+
+// ---- battery level ----
+
+/** The battery right now: percent and whether it is charging, or null when the phone won't say. */
+export async function batteryNow(): Promise<{ level: number; charging: boolean } | null> {
+  if (isAndroidApp()) {
+    try {
+      const s = await Power.status();
+      if (typeof s.level === 'number') return { level: s.level, charging: !!s.charging };
+    } catch {
+      /* fall through to the browser */
+    }
+  }
+  try {
+    const nav = navigator as unknown as { getBattery?: () => Promise<{ level: number; charging: boolean }> };
+    const b = await nav.getBattery?.();
+    return b ? { level: Math.round(b.level * 100), charging: b.charging } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Battery levels the Android app wrote while measuring with the screen off. */
+export async function drainBattery(): Promise<[number, number, number][]> {
+  if (!isAndroidApp()) return [];
+  try {
+    return (await Power.drainBattery()).samples ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/** Battery changes in the browser while measuring (the Android app writes its own). */
+export function watchBattery(cb: (b: { level: number; charging: boolean }) => void): () => void {
+  const nav = navigator as unknown as { getBattery?: () => Promise<EventTarget & { level: number; charging: boolean }> };
+  let off = () => {};
+  let stopped = false;
+  void nav
+    .getBattery?.()
+    .then((b) => {
+      if (stopped) return;
+      const on = () => cb({ level: Math.round(b.level * 100), charging: b.charging });
+      b.addEventListener('levelchange', on);
+      b.addEventListener('chargingchange', on);
+      off = () => {
+        b.removeEventListener('levelchange', on);
+        b.removeEventListener('chargingchange', on);
+      };
+    })
+    .catch(() => {});
+  return () => {
+    stopped = true;
+    off();
+  };
 }

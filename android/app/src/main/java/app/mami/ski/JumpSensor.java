@@ -46,9 +46,18 @@ final class JumpSensor implements SensorEventListener {
             Sensor acc = s.sm == null ? null : s.sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
             if (acc == null) return false;
             s.thread.start();
-            s.sm.registerListener(s, acc, 20_000, 2_000_000, new Handler(s.thread.getLooper()));
+            // 50 Hz with readings handed over in 10 s batches: every reading keeps its own timestamp, so the
+            // airtime is just as exact, but the processor wakes five times less often than with 2 s batches
+            s.sm.registerListener(s, acc, 20_000, 10_000_000, new Handler(s.thread.getLooper()));
             running = s;
             return true;
+        }
+    }
+
+    /** Hands over the readings still waiting in the sensor's batch (before the last drain of the day). */
+    static void flush() {
+        synchronized (LOCK) {
+            if (running != null) running.sm.flush(running);
         }
     }
 

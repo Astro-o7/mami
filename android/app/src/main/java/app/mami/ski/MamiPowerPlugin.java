@@ -11,6 +11,7 @@ import android.content.pm.PackageManager;
 import android.Manifest;
 import android.location.Location;
 import android.net.Uri;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
@@ -68,6 +69,62 @@ public class MamiPowerPlugin extends Plugin {
         return new File(ctx.getApplicationContext().getFilesDir(), "fixes.jsonl");
     }
 
+    private static File batteryJournal(Context ctx) {
+        return new File(ctx.getApplicationContext().getFilesDir(), "battery.jsonl");
+    }
+
+    private static int lastLevel = -1;
+    private static boolean lastCharging = false;
+    private static long lastBatteryCheck = 0;
+
+    /**
+     * The battery level while Mami measures, so the day can say how much tracking really cost.
+     * Checked at most once a minute, written only when the percentage or charging changes
+     * (about one line per percent: some 40 a day).
+     */
+    private static void sampleBattery(Context app, long t) {
+        if (t - lastBatteryCheck < 60_000) return;
+        lastBatteryCheck = t;
+        BatteryManager bm = (BatteryManager) app.getSystemService(Context.BATTERY_SERVICE);
+        if (bm == null) return;
+        int level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+        boolean charging = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && bm.isCharging();
+        if (level <= 0 || level > 100 || (level == lastLevel && charging == lastCharging)) return;
+        lastLevel = level;
+        lastCharging = charging;
+        synchronized (LOCK) {
+            try (FileWriter w = new FileWriter(batteryJournal(app), true)) {
+                w.write("[" + t + "," + level + "," + (charging ? 1 : 0) + "]\n");
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    /** Battery levels written since the last call: [[time (epoch ms), percent, charging 0/1], …]. */
+    @PluginMethod
+    public void drainBattery(PluginCall call) {
+        JSArray out = new JSArray();
+        File f = batteryJournal(getContext());
+        synchronized (LOCK) {
+            if (f.exists()) {
+                try (BufferedReader r = new BufferedReader(new FileReader(f))) {
+                    String line;
+                    while ((line = r.readLine()) != null) {
+                        try {
+                            out.put(new JSONArray(line));
+                        } catch (Exception ignored) {
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+                f.delete();
+            }
+        }
+        JSObject res = new JSObject();
+        res.put("samples", out);
+        call.resolve(res);
+    }
+
     @Override
     public void load() {
         instance = this;
@@ -101,6 +158,7 @@ public class MamiPowerPlugin extends Plugin {
                     w.write('\n');
                 }
             }
+            sampleBattery(app, l.getTime());
         } catch (Exception ignored) {
         }
     }
@@ -149,6 +207,14 @@ public class MamiPowerPlugin extends Plugin {
     /** Every jump since the last call: [[landing time (epoch ms), airtime (ms)], …]. */
     @PluginMethod
     public void drainJumps(PluginCall call) {
+        if (Boolean.TRUE.equals(call.getBoolean("flush", false)) && JumpSensor.isRunning()) {
+            // the end of the day: first the readings still in the sensor's 10 s batch
+            JumpSensor.flush();
+            try {
+                Thread.sleep(400);
+            } catch (InterruptedException ignored) {
+            }
+        }
         JSObject res = new JSObject();
         res.put("jumps", JumpSensor.drain(getContext()));
         res.put("running", JumpSensor.isRunning());
@@ -272,6 +338,12 @@ public class MamiPowerPlugin extends Plugin {
         out.put("exempt", exempt);
         out.put("saver", pm != null && pm.isPowerSaveMode());
         out.put("notifications", notificationsOn());
+        BatteryManager bm = (BatteryManager) getContext().getSystemService(Context.BATTERY_SERVICE);
+        if (bm != null) {
+            int level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+            if (level > 0 && level <= 100) out.put("level", level);
+            out.put("charging", Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && bm.isCharging());
+        }
         // what the WebView can't tell: the app's own location permission, precise and in the background
         Context ctx = getContext();
         boolean precise = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;

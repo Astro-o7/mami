@@ -11,7 +11,8 @@ const h = vi.hoisted(() => ({
   jumps: [] as { t: number; airMs: number }[],
   jumpsOn: false,
   shared: [] as { airMs: number; kicker: string; v: number }[],
-  notes: [] as { title: string; text: string; stop: string }[]
+  notes: [] as { title: string; text: string; stop: string }[],
+  flushed: 0
 }));
 
 vi.mock('./tracker/source', () => ({
@@ -25,6 +26,9 @@ vi.mock('./power', () => ({
   isAndroidApp: () => true,
   batteryStatus: async () => ({ exempt: 'ok', saver: 'ok', notifications: 'ok' }),
   saverNudge: async () => {},
+  batteryNow: async () => null,
+  drainBattery: async () => [],
+  watchBattery: () => () => {},
   cancelSaverNudge: async () => {},
   drainFixes: async () => {
     if (h.gate) await h.gate;
@@ -39,7 +43,8 @@ vi.mock('./power', () => ({
   onStopTap() {},
   startJumps: async () => ((h.jumpsOn = true), true),
   stopJumps: async () => void (h.jumpsOn = false),
-  drainJumps: async () => {
+  drainJumps: async (o?: { flush?: boolean }) => {
+    if (o?.flush) h.flushed++;
     const j = h.jumps;
     h.jumps = [];
     return j;
@@ -242,6 +247,48 @@ describe('recording while the screen is off', () => {
     expect((store.get().air[store.get().todayKey] ?? []).length).toBe(1);
     await services.stopTracking();
     expect(h.jumpsOn).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('saves battery without losing anything: the motion sensor rests with the GPS, the notification only changes when its text does', async () => {
+    const t0 = new Date(2027, 0, 15, 11, 0).getTime();
+    vi.useFakeTimers({ now: t0, toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'Date'] });
+    const { services } = await setup();
+    const settle = async () => {
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    };
+    await services.startTracking();
+    await settle();
+    expect(h.jumpsOn).toBe(true);
+    // lunch: six minutes in the same spot
+    const lat = 46.86;
+    const lng = 12.79;
+    const notesBefore = h.notes.length;
+    for (let i = 0; i < 6 * 60; i++) {
+      vi.setSystemTime(t0 + i * 1000);
+      h.feed!({ t: t0 + i * 1000, lat: lat + (i % 3) * 1e-6, lng, alt: 2000, acc: 6, speed: 0.1, heading: null });
+    }
+    await settle();
+    expect(h.jumpsOn).toBe(false); // the GPS rests, so does the sensor: a jump there couldn't be checked anyway
+    // nothing changed in six minutes: the notification wasn't rebuilt every 30 s (12 times)
+    expect(h.notes.length - notesBefore).toBeLessThanOrEqual(1);
+    // asked to refresh with the same text (a lift ride, a queue): not rebuilt; changed text: rebuilt
+    const n0 = h.notes.length;
+    for (let k = 1; k <= 4; k++) {
+      vi.setSystemTime(t0 + 6 * 60_000 + k * 31_000);
+      services.refreshOngoing();
+    }
+    expect(h.notes.length - n0).toBeLessThanOrEqual(1);
+    // off again: 60 m further on
+    const t1 = t0 + 6 * 60_000 + 1000;
+    vi.setSystemTime(t1);
+    h.feed!({ t: t1, lat: lat - 60 / 111_320, lng, alt: 1990, acc: 6, speed: 8, heading: 180 });
+    await settle();
+    expect(h.jumpsOn).toBe(true);
+    // the end of the day takes the readings still in the sensor's batch first
+    const flushedBefore = h.flushed;
+    await services.stopTracking();
+    expect(h.flushed).toBe(flushedBefore + 1);
     vi.useRealTimers();
   });
 });
