@@ -12,3 +12,4 @@ build/
 selftest-out/
 Mami.ipa
 Payload/
+dist-sync/

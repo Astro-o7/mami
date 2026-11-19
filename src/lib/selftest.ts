@@ -5,10 +5,10 @@
 // runs (MamiPower.selfTest() answers an empty phase).
 import { registerPlugin } from '@capacitor/core';
 import { jumpDetector } from './airtime';
-import { simulateDay, startTracking, stopTracking } from './services';
+import { publishStats, simulateDay, startTracking, stopTracking } from './services';
 import { store } from './store';
 
-type Phase = 'start' | 'background' | 'restart' | 'tour';
+type Phase = 'start' | 'background' | 'restart' | 'tour' | 'sync';
 
 const P = registerPlugin<{
   selfTest(): Promise<{ phase: string }>;
@@ -86,6 +86,9 @@ async function signIn() {
     setInput(document.querySelector<HTMLInputElement>('input[type=email]')!, 'ios@test.mami');
     setInput(document.querySelector<HTMLInputElement>('input[type=password]')!, 'secret123');
     setInput(document.querySelector<HTMLInputElement>('input[autocomplete=bday-year]')!, '2008');
+    // with Firebase the group code is empty (the demo fills it in)
+    const code = document.querySelector<HTMLInputElement>('input[autocapitalize=characters]');
+    if (code && !code.value) setInput(code, 'SNOWHAPPY');
     document.querySelector<HTMLButtonElement>('button.btn.primary')!.click();
   }
   const me = await waitFor(() => store.get().me);
@@ -179,15 +182,18 @@ async function phaseRestart(log: Log): Promise<Check[]> {
 }
 
 /**
- * Every screen for the runner's screenshots, 6 s each, in a fixed order (ios/selftest/run.sh
- * takes them on the same clock): Ski, Map in 3D, Map in 2D, Crew, Crew rankings, Me, Settings.
+ * Every screen for the runner's screenshots: the app opens one, says which in selftest-tour.json,
+ * and waits until the runner has taken it (it writes "tour-shot:<screen>" to the request file).
  */
 export const TOUR = ['ski', 'map-3d', 'map-2d', 'crew', 'ranks', 'me', 'settings'] as const;
 async function phaseTour(): Promise<Check[]> {
   const ok = !!(await signIn());
-  // whatever is still open (a celebration, a page) goes first
-  for (let i = 0; i < 10; i++) {
-    const b = document.querySelector<HTMLElement>('.celebrate button') ?? document.querySelector<HTMLElement>('.page .page-head button');
+  // whatever is still open (a celebration, a question, a page) goes first
+  for (let i = 0; i < 12; i++) {
+    const b =
+      document.querySelector<HTMLElement>('.celebrate button') ??
+      byText('.modal-bg button', 'Got it', 'Begrepen', 'Not now', 'Nu niet', 'Later') ??
+      document.querySelector<HTMLElement>('.page .page-head button');
     if (!b) break;
     b.click();
     await sleep(700);
@@ -202,12 +208,36 @@ async function phaseTour(): Promise<Check[]> {
     me: () => tab('Me', 'Ik'),
     settings: () => document.querySelector<HTMLElement>('button[aria-label="Settings"], button[aria-label="Instellingen"]')?.click()
   };
-  await P.selfTestReport({ text: JSON.stringify({ tourStart: Date.now() }), name: 'selftest-tour.json' }).catch(() => {});
+  const shown: string[] = [];
   for (const step of TOUR) {
     steps[step]();
-    await sleep(6000);
+    await P.selfTestReport({ text: JSON.stringify({ step }), name: 'selftest-tour.json' }).catch(() => {});
+    const end = Date.now() + 60_000;
+    while (Date.now() < end && (await P.selfTest()).phase !== `tour-shot:${step}`) await sleep(300);
+    shown.push(step);
   }
-  return [{ name: 'tour of every screen', ok }];
+  return [{ name: 'tour of every screen', ok: ok && shown.length === TOUR.length, detail: { shown } }];
+}
+
+/**
+ * Multiplayer through Firebase (the emulator on the test runner's Mac): sign up with the group
+ * code, and see the other crew member (ios-sync.bot.test.ts) live and with stats, while it waits
+ * to see this iPhone the same way.
+ */
+async function phaseSync(): Promise<Check[]> {
+  const checks: Check[] = [];
+  const me = await signIn();
+  checks.push({ name: 'signed up with the group code (Firebase Auth in the iOS web view)', ok: !!me, detail: { backend: store.get().backend?.mode } });
+  if (!me) return checks;
+  await startTracking();
+  const bot = await waitFor(() => store.get().locations.find((l) => l.name === 'Bot Skier'), 120_000);
+  checks.push({ name: 'sees the other crew member live on the mountain', ok: !!bot, detail: bot ? { lat: bot.lat, activity: bot.activity } : { seen: store.get().locations.map((l) => l.name) } });
+  await publishStats();
+  const stats = await waitFor(() => store.get().stats.find((x) => x.name === 'Bot Skier'), 60_000);
+  checks.push({ name: "sees the other crew member's stats", ok: !!stats });
+  // keep recording a little, so the other side sees this iPhone move (shared every 20 s)
+  await sleep(45_000);
+  return checks;
 }
 
 /** Runs the phase the test runner asks for, once each, and keeps the report up to date. */
@@ -226,10 +256,10 @@ export async function maybeRunSelfTest() {
   };
   for (;;) {
     const p = (await P.selfTest()).phase as Phase;
-    if ((p === 'start' || p === 'background' || p === 'restart' || p === 'tour') && !log[p]?.done) {
+    if ((p === 'start' || p === 'background' || p === 'restart' || p === 'tour' || p === 'sync') && !log[p]?.done) {
       let checks: Check[];
       try {
-        checks = p === 'start' ? await phaseStart() : p === 'background' ? await phaseBackground(log) : p === 'restart' ? await phaseRestart(log) : await phaseTour();
+        checks = p === 'start' ? await phaseStart() : p === 'background' ? await phaseBackground(log) : p === 'restart' ? await phaseRestart(log) : p === 'tour' ? await phaseTour() : await phaseSync();
       } catch (e) {
         checks = [{ name: 'phase ran without an error', ok: false, detail: String((e as Error)?.stack ?? e) }];
       }

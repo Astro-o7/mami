@@ -58,14 +58,18 @@ wait_phase() {
   echo "phase $1 did not finish in time"
   return 1
 }
-tour() { # $1 file prefix: the app shows each screen for 6 s once it has written its start
+tour() { # $1 file prefix: the app opens a screen and names it; we photograph it and say so
   rm -f "$DATA/Documents/selftest-tour.json"
   request tour
-  for _ in $(seq 1 120); do [ -f "$DATA/Documents/selftest-tour.json" ] && break; sleep 0.5; done
-  sleep 4
   for name in "${TOUR[@]}"; do
+    for _ in $(seq 1 120); do
+      grep -q "\"$name\"" "$DATA/Documents/selftest-tour.json" 2>/dev/null && break
+      sleep 0.5
+    done
+    # the 3D map builds its mountain first
+    if [ "$name" = map-3d ]; then sleep 9; else sleep 3; fi
     shot "$1-$name"
-    sleep 6
+    request "tour-shot:$name"
   done
   wait_phase tour 30
 }
