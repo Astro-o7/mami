@@ -112,7 +112,15 @@ Only native changes need a new iOS build; everything in `src/` is web code.
 
 ### The iOS self-test
 
-The workflow runs the real app in the iOS Simulator (`ios/selftest/run.sh`, checks in `src/lib/selftest.ts`). It signs up, checks the native plugin, compares the jump detector, plays a descent down the Faschingalm at 45 km/h through the simulated GPS, sends the app to the background for a minute, kills and restarts it, simulates a whole ski day through the analysis and achievements, and opens the 3D map. Report and screenshots are kept with every run.
+Every run of the workflow tests the real app in the iOS Simulator (`ios/selftest/run.sh` and `sync.sh`, checks in `src/lib/selftest.ts`):
+
+- **Start:** sign up, the native plugin answers, the jump detector in Swift gives exactly the TypeScript result on 150 random runs (280 jumps), GPS through the native location manager on a descent down the Faschingalm at 45 km/h (speed measured within 1 km/h), recording, the 3D map.
+- **Background:** another app in front for a minute while the descent goes on: the track has no hole (fixes a second apart), recording continues. Then a whole simulated ski day through the analysis, records and achievements on iOS's JavaScript engine.
+- **Restart:** the app killed and started again: still signed in, recording picks up, nothing of the track, the day or the achievements lost.
+- **Multiplayer:** the app against the Firebase emulator signs up with the group code; a second crew member (the app's own backend under Node) sees the iPhone live and with its stats, and the iPhone sees that one.
+- **Screens:** every tab photographed on an iPhone SE, a standard iPhone and a Pro Max.
+
+The report and the screenshots are kept with each run (and with the `mami-ios` release).
 
 ## The Zettersfeld piste map
 
@@ -159,7 +167,8 @@ CI (`.github/workflows/mami-checks.yml`) runs all three on every push; the Andro
 
 - **Not yet tested on real phones on a real mountain.** Everything is checked against simulated GPS and sensor data; the first ski day is the real test.
 - **Background tracking and all-day jumps need the Android or iPhone app.** In a browser Mami only measures with the screen on, and jumps only in the Speeltuin.
-- **The iPhone app is tested in the iOS Simulator, not yet on a real iPhone.** The simulator checks GPS, background, restart, the jump detector's logic and the 3D map; the motion sensor itself, real GPS reception, battery use and Low Power Mode need a real phone. Installing needs Sideloadly/AltStore (7-day signing with a free Apple ID) or a paid Apple Developer account.
+- **The iPhone app is tested in the iOS Simulator, not yet on a real iPhone.** The simulator checks GPS, background, restart, sync, the jump detector's logic, the 3D map and the layouts; still to check on a real phone: the motion sensor itself (the simulator has none), real GPS reception in a pocket, how long iOS keeps a locked phone recording over a whole day, battery use, the Stop button on the lock screen, and Low Power Mode. Installing needs Sideloadly/AltStore (7-day signing with a free Apple ID) or a paid Apple Developer account.
+- **iPhone, push with the app closed:** meetups and SOS arrive as notifications while Mami runs (also in the background while recording); with the app fully closed they need push (APNs), which needs a paid Apple Developer account and the Firebase function.
 - **Jump height and distance are estimates** (height as if landing on flat ground, distance ±25%). Airtime itself is measured to about 0.02 s.
 - **Top speed** is honest but conservative: under trees or with a poor signal you may get no top speed for that run.
 - **Map geometry** comes from OpenStreetMap (`npm run fetch-osm`); check piste numbers against the official piste map.
