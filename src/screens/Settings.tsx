@@ -196,7 +196,7 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
               />
             </Row>
             {fast && (
-              <Row title={t('Measure jumps all day', 'Sprongen de hele dag meten')} sub={t('Android and iPhone app: the motion sensor finds jumps while you ski, also with the screen off. Light on the battery.', 'Android- en iPhone-app: de bewegingssensor vindt sprongen terwijl je skiet, ook met het scherm uit. Zuinig met de batterij.')}>
+              <Row title={t('Measure jumps on the Speeltuin', 'Sprongen meten in de Speeltuin')} sub={t('Android and iPhone app: the motion sensor switches on by itself on the Speeltuin, also with the screen off, and is off the rest of the day.', 'Android- en iPhone-app: de bewegingssensor gaat vanzelf aan in de Speeltuin, ook met het scherm uit, en staat de rest van de dag uit.')}>
                 <Switch
                   checked={settings.jumps !== false}
                   onChange={(v) => {

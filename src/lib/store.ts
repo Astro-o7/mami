@@ -63,6 +63,8 @@ export interface State {
   gpsStill?: boolean;
   /** the background jump detector is running */
   jumpsLive?: boolean;
+  /** on the Speeltuin right now (jump detection on) */
+  onPark?: boolean;
   /** achievements just unlocked, to celebrate one by one */
   celebrate?: string[];
   /** asking to switch battery saver off (day start) or back on (day end) */

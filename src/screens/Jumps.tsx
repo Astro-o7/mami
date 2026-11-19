@@ -23,6 +23,7 @@ export function Jumps({ onBack }: { onBack: () => void }) {
   const backend = useStore((s) => s.backend)!;
   const live = useStore((s) => s.jumpsLive);
   const tracking = useStore((s) => s.tracking);
+  const settingOn = useStore((s) => s.settings.jumps !== false);
   const [scope, setScope] = useState<'today' | 'trip'>('today');
   const today = dateKey();
   const [crewToday, setCrewToday] = useState<ParkJump[]>([]);
@@ -55,9 +56,9 @@ export function Jumps({ onBack }: { onBack: () => void }) {
 
   const status = hasNativePower()
     ? live
-      ? { on: true, text: t('Measuring jumps all day, also with the screen off.', 'Sprongen worden de hele dag gemeten, ook met het scherm uit.') }
-      : { on: false, text: tracking ? t('Jump detection is off (Settings › Speed).', 'Sprongmeting staat uit (Instellingen › Snelheid).') : t('Starts with your ski day.', 'Start met je skidag.') }
-    : { on: false, text: t('In the browser, jumps are only measured with the Speeltuin tracker and the screen on. The Android and iPhone apps measure them all day.', 'In de browser worden sprongen alleen gemeten met de Speeltuin-tracker en het scherm aan. De Android- en iPhone-app meten ze de hele dag.') };
+      ? { on: true, text: t('You’re on the Speeltuin: jumps are measured now, also with the screen off.', 'Je bent in de Speeltuin: sprongen worden nu gemeten, ook met het scherm uit.') }
+      : { on: false, text: tracking && settingOn ? t('Switches on by itself on the Speeltuin (blue 7, from the Fasching down to the Bidner lift).', 'Gaat vanzelf aan in de Speeltuin (blauw 7, van de Fasching tot onder de Bidner-lift).') : tracking ? t('Jump detection is off (Settings › Speed).', 'Sprongmeting staat uit (Instellingen › Snelheid).') : t('Starts with your ski day, on the Speeltuin.', 'Start met je skidag, in de Speeltuin.') }
+    : { on: false, text: t('In the browser, jumps are only measured with the Speeltuin tracker and the screen on. The Android and iPhone apps measure them by themselves on the Speeltuin, also with the screen off.', 'In de browser worden sprongen alleen gemeten met de Speeltuin-tracker en het scherm aan. De Android- en iPhone-app meten ze vanzelf in de Speeltuin, ook met het scherm uit.') };
 
   return (
     <Page title={t('Jumps', 'Sprongen')} onBack={onBack}>
@@ -86,7 +87,7 @@ export function Jumps({ onBack }: { onBack: () => void }) {
 
       <Section title={t('Today', 'Vandaag')} action={<span className="muted small num">{mine.length}</span>}>
         <div className="card tight">
-          {!mine.length && <EmptyState icon="park">{t('No jumps today yet. A jump counts when you were skiing at the time.', 'Vandaag nog geen sprongen. Een sprong telt als je op dat moment aan het skiën was.')}</EmptyState>}
+          {!mine.length && <EmptyState icon="park">{t('No jumps today yet. Jumps are measured on the Speeltuin.', 'Vandaag nog geen sprongen. Sprongen worden gemeten in de Speeltuin.')}</EmptyState>}
           {mine
             .slice()
             .reverse()
@@ -156,8 +157,8 @@ export function Jumps({ onBack }: { onBack: () => void }) {
 
       <div className="muted small" style={{ margin: '16px 2px 10px' }}>
         {t(
-          'Measured: the time in the air, by the motion sensor, to about 0.02 s. Estimated: the height (as if landing on flat ground; on a kicker with a downhill landing you were lower) and the distance (GPS speed at take-off × airtime, ±25%). A jump only counts when the GPS says you were skiing, so a dropped phone or a jolt on a lift doesn’t.',
-          'Gemeten: de tijd in de lucht, door de bewegingssensor, tot op ongeveer 0,02 s. Geschat: de hoogte (alsof je op vlakke grond landt; op een schans met een aflopende landing was je lager) en de afstand (GPS-snelheid bij de afzet × tijd in de lucht, ±25%). Een sprong telt alleen als de GPS zegt dat je aan het skiën was, dus een gevallen telefoon of een schok in de lift telt niet.'
+          'Measured: the time in the air, by the motion sensor, to about 0.02 s. Estimated: the height (as if landing on flat ground; on a kicker with a downhill landing you were lower) and the distance (GPS speed at take-off × airtime, ±25%). A jump only counts on the Speeltuin, at skiing speed by the GPS, so a dropped phone, a jolt on a lift or a mogul doesn’t.',
+          'Gemeten: de tijd in de lucht, door de bewegingssensor, tot op ongeveer 0,02 s. Geschat: de hoogte (alsof je op vlakke grond landt; op een schans met een aflopende landing was je lager) en de afstand (GPS-snelheid bij de afzet × tijd in de lucht, ±25%). Een sprong telt alleen in de Speeltuin en op skisnelheid volgens de GPS, dus een gevallen telefoon, een schok in de lift of een bult telt niet.'
         )}
       </div>
       <button className="btn ghost block" style={{ marginBottom: 24 }} onClick={() => store.set({ overlay: { kind: 'park' } })}>

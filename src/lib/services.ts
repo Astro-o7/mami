@@ -4,6 +4,7 @@ import { getBackend } from './backend';
 import { fmtKm, haversine } from './geo';
 import { askNotifications, batteryNow, hasNativePower, showNotification, drainBattery, drainFixes, drainJumps, hideOngoing, onStopTap, showOngoing, startJumps, stopJumps, watchBattery } from './power';
 import { addBatterySamples, clearBatteryLog } from './batteryLog';
+import { nearPark } from './park';
 import { judgeJump, jumpEstimate, type DayJump } from './jumps';
 import { AT_SPOT_M, etaMinutes } from './meetup';
 import { checkLastRides, onLiftStatus, reportMyQueue, watchMyLift } from './liftAlerts';
@@ -195,6 +196,8 @@ export async function startTracking(opts: { demo?: boolean; standby?: boolean; r
   anchor = null;
   recent = [];
   lastFixT = resuming ? (s.todayPoints[s.todayPoints.length - 1]?.t ?? 0) : 0;
+  onPark = false;
+  leftParkAt = 0;
   if (!opts.demo) ls.set(TRACKING_KEY, `${opts.standby ? 'standby' : 'record'}:${dateKey()}`);
   store.set({ gpsStill: false, tracking: true, demo: !!opts.demo, standby: !!opts.standby && !opts.demo, trackingSince: Date.now(), gpsError: undefined });
   source = opts.demo ? demoSource(onPoint) : await startFixSource(feed, (msg) => store.set({ gpsError: msg }));
@@ -283,14 +286,32 @@ export async function catchUp() {
 // ---------- jumps through the day ----------
 
 let jumpsOn = false;
+/** On the Speeltuin right now: switched on at the first fix there, off after 90 s away from it. */
+let onPark = false;
+let leftParkAt = 0;
+const PARK_LEAVE_MS = 90_000;
+function watchPark(p: RawFix) {
+  // the raw fix: the recorded track runs a few seconds behind and thins out while you stand
+  // (waiting at the kicker); a very rough fix says nothing either way
+  if (p.acc > 30) return;
+  const here = nearPark(p.lat, p.lng);
+  if (here) leftParkAt = 0;
+  else if (onPark && !leftParkAt) leftParkAt = p.t;
+  const next = here || (onPark && p.t - leftParkAt < PARK_LEAVE_MS);
+  if (next === onPark) return;
+  onPark = next;
+  store.set({ onPark: next });
+  void syncJumps();
+}
 /**
- * The background jump detector runs while a day is recorded (not while waiting for the first
- * lift), on the Android app, for people with the sporty bits on who didn't switch it off.
+ * The background jump detector runs on the Speeltuin only (the jumps that count are made there),
+ * while a day is recorded, in the phone apps, for people with the sporty bits on who didn't
+ * switch it off. The rest of the day the motion sensor is off.
  */
 async function syncJumps(want?: boolean) {
   const s = store.get();
   // paused while the GPS rests (5 min standing still): a jump then has no GPS speed and wouldn't count anyway
-  const on = want ?? (s.tracking && !s.standby && !s.demo && hasNativePower() && ownSpeedOn() && s.settings.jumps !== false && gpsMode !== 'still');
+  const on = want ?? (s.tracking && !s.standby && !s.demo && onPark && hasNativePower() && ownSpeedOn() && s.settings.jumps !== false && gpsMode !== 'still');
   if (on === jumpsOn) return;
   jumpsOn = on;
   if (on) store.set({ jumpsLive: await startJumps() });
@@ -381,6 +402,8 @@ export async function stopTracking(reason?: string, opts: { manual?: boolean } =
   void syncJumps(false);
   await wakeLock?.release().catch(() => {});
   wakeLock = null;
+  onPark = false;
+  store.set({ onPark: false });
   const wasDemo = store.get().demo;
   if (!wasDemo) void saverDayEnd(!store.get().standby); // only after a day that really recorded
   stopBatteryWatch?.();
@@ -460,6 +483,7 @@ function keepPoint(p: TrackPoint): boolean {
 function onPoint(fix: RawFix) {
   rollDay();
   trackStillness(fix);
+  watchPark(fix);
   const p = recorder.push(fix);
   if (!p || !keepPoint(p)) return;
   const s = store.get();

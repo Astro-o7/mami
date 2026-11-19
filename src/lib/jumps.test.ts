@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { judgeJump, jumpEstimate } from './jumps';
 import type { DaySummary, TrackPoint } from './tracker/types';
 
-const pt = (t: number, v: number, extra: Partial<TrackPoint> = {}): TrackPoint => ({ t, lat: 46.87, lng: 12.79, alt: 2000, v, acc: 5, pi: 'familienabfahrt', ...extra });
+// on the Speeltuin (blue 7 between the Fasching and the Bidner lift), where jumps count
+const PARK = { lat: 46.86512, lng: 12.79605 };
+const pt = (t: number, v: number, extra: Partial<TrackPoint> = {}): TrackPoint => ({ t, ...PARK, alt: 1850, v, acc: 5, pi: 'familienabfahrt', ...extra });
 const day = (lifts: { start: number; end: number }[] = []) => ({ lifts: lifts.map((l) => ({ liftId: 'x', distance: 0, gain: 0, i0: 0, i1: 0, ...l })) }) as unknown as DaySummary;
 
 describe('jump judgement', () => {
@@ -29,5 +31,13 @@ describe('jump judgement', () => {
     expect(judgeJump({ t: 30_000, airMs: 400 }, [pt(29_000, 4.5)], day([{ start: 10_000, end: 100_000 }]))).toEqual({ ok: false, why: 'lift' });
     // a chair not yet recognised as a ride: on the lift line, off the pistes, at lift speed
     expect(judgeJump({ t: 3000, airMs: 400 }, [pt(2500, 4.6, { lf: 'steinermandl', pi: undefined })], day()).ok).toBe(false);
+  });
+
+  it('only counts jumps on the Speeltuin: a bump elsewhere on the mountain is not a jump', () => {
+    const elsewhere = { lat: 46.875, lng: 12.785 };
+    expect(judgeJump({ t: 3600, airMs: 700 }, [pt(2000, 12.5, elsewhere), pt(3000, 12, elsewhere)], day())).toEqual({ ok: false, why: 'off-park' });
+    // the edge of the park still counts (GPS is off by some metres)
+    const edge = { lat: 46.86512, lng: 12.79605 + 30 / (111_320 * Math.cos((46.865 * Math.PI) / 180)) };
+    expect(judgeJump({ t: 3600, airMs: 700 }, [pt(2000, 12.5, edge), pt(3000, 12, edge)], day()).ok).toBe(true);
   });
 });

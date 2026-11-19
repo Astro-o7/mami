@@ -218,38 +218,69 @@ describe('recording while the screen is off', () => {
     expect(services.resumeMode(at(11))).toBe('record');
   });
 
-  it('takes jumps from the background detector: kept while skiing, not on a lift or standing still', async () => {
-    const t0 = new Date(2027, 0, 19, 9, 0).getTime();
+  it('measures jumps on the Speeltuin only: on when you get there, off 90 s after you leave', async () => {
+    const t0 = new Date(2027, 0, 19, 11, 0).getTime();
     vi.useFakeTimers({ now: t0, toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'Date'] });
-    const { store, services, simulateFixes } = await setup();
-    const { analyzeDay } = await import('./tracker/analyze');
+    const { store, services } = await setup();
+    const { PARK_LINE } = await import('../data/resort');
+    const settle = async () => {
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    };
     h.shared = [];
+    // a skier at 10 m/s: first elsewhere on the mountain, then down the Speeltuin, then away from it
+    const fixes: RawFix[] = [];
+    let t = t0 + 1000;
+    const at = (lat: number, lng: number, speed = 10) => fixes.push({ t: (t += 1000), lat, lng, alt: 1900, acc: 5, speed, heading: 180 });
+    // 700 m north-west of the park's top, skiing straight to it (no jumps in position: the
+    // recorder rightly drops those as GPS spikes)
+    const top = PARK_LINE[0];
+    const from = [top[0] + 0.0045, top[1] - 0.0066];
+    for (let i = 0; i < 70; i++) at(from[0] + ((top[0] - from[0]) * i) / 70, from[1] + ((top[1] - from[1]) * i) / 70);
+    // the top of the park is close (under 45 m) from about the last 4 of these
+    const parkFrom = fixes.findIndex((f) => Math.hypot((f.lat - top[0]) * 111_320, (f.lng - top[1]) * 76_000) < 40);
+    for (let k = 1; k < PARK_LINE.length; k++) {
+      const [a, b] = [PARK_LINE[k - 1], PARK_LINE[k]];
+      const metres = Math.hypot((b[0] - a[0]) * 111_320, (b[1] - a[1]) * 111_320 * 0.684);
+      for (let i = 0; i < metres / 10; i++) at(a[0] + ((b[0] - a[0]) * i * 10) / metres, a[1] + ((b[1] - a[1]) * i * 10) / metres);
+    }
+    const parkTo = fixes.length;
+    const end = PARK_LINE[PARK_LINE.length - 1];
+    for (let i = 1; i <= 150; i++) at(end[0] - i * 0.00009, end[1] - i * 0.0001);
+
     await services.startTracking();
-    expect(h.jumpsOn).toBe(true); // the detector runs while recording
-    const fixes = simulateFixes(11, t0 + 1000, 40 * 60);
-    h.journal = fixes;
-    await services.catchUp();
-    const pts = store.get().todayPoints;
-    const day = analyzeDay(store.get().todayKey, pts);
-    store.set((st) => ({ days: { ...st.days, [st.todayKey]: day } }));
-    const ski = pts.find((p, i) => i > 30 && p.v > 8 && !day.lifts.some((l) => p.t >= l.start - 5000 && p.t <= l.end + 10_000))!;
-    const lift = day.lifts[0];
-    const still = pts.find((p) => p.v < 0.5)!;
-    h.jumps = [
-      { t: ski.t + 400, airMs: 640 }, // skiing: counts
-      { t: lift.start + 30_000, airMs: 500 }, // on the chair: a jolt, not a jump
-      { t: still.t + 300, airMs: 450 } // standing: a dropped phone
-    ];
-    await services.catchUp();
+    const feed = async (from: number, to: number) => {
+      for (const f of fixes.slice(from, to)) {
+        vi.setSystemTime(f.t);
+        h.feed!(f);
+      }
+      await settle();
+    };
+    await feed(0, parkFrom - 6);
+    expect(h.jumpsOn).toBe(false); // skiing elsewhere: the motion sensor stays off
+    await feed(parkFrom - 6, parkFrom + 1);
+    expect(h.jumpsOn).toBe(true); // on the Speeltuin: on at the first fix there
+    expect(store.get().onPark).toBe(true);
+    await feed(parkFrom + 1, parkTo);
+    // a jump on the park counts; a "jump" from before, elsewhere on the mountain, does not
+    const onPark = fixes[parkFrom + 20];
+    const elsewhere = fixes[40];
+    await services.ingestJumps([
+      { t: onPark.t + 400, airMs: 640 },
+      { t: elsewhere.t + 400, airMs: 520 }
+    ]);
     const kept = store.get().air[store.get().todayKey] ?? [];
     expect(kept.map((j) => j.ms)).toEqual([640]);
-    expect(kept[0].v).toBeGreaterThan(8);
     expect(h.shared.map((j) => [j.airMs, j.kicker])).toEqual([[640, '-']]);
     // the same jump read twice is not counted twice
-    await services.ingestJumps([{ t: ski.t + 400, airMs: 640 }]);
+    await services.ingestJumps([{ t: onPark.t + 400, airMs: 640 }]);
     expect((store.get().air[store.get().todayKey] ?? []).length).toBe(1);
-    await services.stopTracking();
+    // away from the park: still on for a while (a stray fix doesn't switch it), off after 90 s
+    await feed(parkTo, parkTo + 30);
+    expect(h.jumpsOn).toBe(true);
+    await feed(parkTo + 30, fixes.length);
     expect(h.jumpsOn).toBe(false);
+    expect(store.get().onPark).toBe(false);
+    await services.stopTracking();
     vi.useRealTimers();
   });
 
@@ -261,11 +292,16 @@ describe('recording while the screen is off', () => {
       for (let i = 0; i < 5; i++) await Promise.resolve();
     };
     await services.startTracking();
+    // a break at the top of the Speeltuin (the detector only runs there)
+    const lat = 46.86512;
+    const lng = 12.79605;
+    for (let i = -4; i < 0; i++) {
+      vi.setSystemTime(t0 + i * 1000);
+      h.feed!({ t: t0 + i * 1000, lat, lng, alt: 1850, acc: 6, speed: 0.1, heading: null });
+    }
     await settle();
     expect(h.jumpsOn).toBe(true);
-    // lunch: six minutes in the same spot
-    const lat = 46.86;
-    const lng = 12.79;
+    // six minutes in the same spot
     const notesBefore = h.notes.length;
     for (let i = 0; i < 6 * 60; i++) {
       vi.setSystemTime(t0 + i * 1000);
@@ -282,10 +318,10 @@ describe('recording while the screen is off', () => {
       services.refreshOngoing();
     }
     expect(h.notes.length - n0).toBeLessThanOrEqual(1);
-    // off again: 60 m further on
+    // off again: 60 m further down the Speeltuin
     const t1 = t0 + 6 * 60_000 + 1000;
     vi.setSystemTime(t1);
-    h.feed!({ t: t1, lat: lat - 60 / 111_320, lng, alt: 1990, acc: 6, speed: 8, heading: 180 });
+    h.feed!({ t: t1, lat: lat + (46.86402 - lat) * 0.41, lng: lng + (12.79714 - lng) * 0.41, alt: 1835, acc: 6, speed: 8, heading: 150 });
     await settle();
     expect(h.jumpsOn).toBe(true);
     // the end of the day takes the readings still in the sensor's batch first

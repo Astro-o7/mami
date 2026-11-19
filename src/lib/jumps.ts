@@ -8,6 +8,7 @@
 // A jump only counts with the GPS saying you were skiing: a phone dropped in the queue, or
 // jolted on a chairlift, falls freely too.
 import type { DaySummary, TrackPoint } from './tracker/types';
+import { nearPark } from './park';
 
 const G = 9.81;
 /** below this GPS speed at take-off it wasn't a ski jump (a dropped phone, a hop in the queue) */
@@ -34,7 +35,7 @@ export function jumpEstimate(ms: number, v?: number): { height: number; distance
   return { height: (G * T * T) / 8, ...(v ? { distance: v * T } : {}) };
 }
 
-export type Verdict = { ok: true; jump: DayJump } | { ok: false; why: 'no-gps' | 'slow' | 'lift' };
+export type Verdict = { ok: true; jump: DayJump } | { ok: false; why: 'no-gps' | 'slow' | 'lift' | 'off-park' };
 
 /**
  * Was it a ski jump? Looks at the GPS track around the take-off: there has to be a fix within
@@ -58,6 +59,8 @@ export function judgeJump(j: { t: number; airMs: number }, pts: readonly TrackPo
   if (!at) return { ok: false, why: 'no-gps' };
   if (v < MIN_JUMP_SPEED) return { ok: false, why: 'slow' };
   if (at.lf && !at.pi && v < 6) return { ok: false, why: 'lift' }; // on a lift line, off the pistes, lift speed
+  // only the Speeltuin counts: a bump in a mogul field or a jolt off a ridge isn't a jump
+  if (!nearPark(at.lat, at.lng)) return { ok: false, why: 'off-park' };
   return { ok: true, jump: { t: j.t, ms: Math.round(j.airMs), lat: at.lat, lng: at.lng, v: Math.round(v * 10) / 10, pi: at.pi, src: 'auto' } };
 }
 
