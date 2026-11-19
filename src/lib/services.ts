@@ -237,9 +237,11 @@ export async function catchUp() {
   draining = true;
   let n = 0;
   let stopAt = 0;
+  let drained = 0;
   try {
     const r = await drainFixes();
     stopAt = r.stopAt;
+    drained = r.fixes.length;
     const today = store.get().todayKey;
     const fixes = r.fixes.filter((f) => f.t > lastFixT && dateKey(f.t) === today).sort((a, b) => a.t - b.t);
     replaying = fixes.length > 20; // a long catch-up skips the screen work until it is done
@@ -265,6 +267,10 @@ export async function catchUp() {
     void checkAchievements();
     void persist(false);
     refreshOngoing(true);
+  } else if (drained && s.tracking) {
+    // reading the journal empties it: save at once, or a kill before the next save (iOS ends
+    // apps in the background) would lose what was read. Saving only adds the newest chunk.
+    void persist(false);
   }
   await ingestJumps();
   addBatterySamples(await drainBattery());

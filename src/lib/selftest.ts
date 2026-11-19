@@ -25,7 +25,7 @@ interface Check {
   ok: boolean;
   detail?: unknown;
 }
-type Log = Partial<Record<Phase, { done: boolean; ok: boolean; checks: Check[]; at: number }>> & { bgFrom?: number; points?: number; unlocked?: number };
+type Log = Partial<Record<Phase, { done: boolean; ok: boolean; checks: Check[]; at: number }>> & { bgFrom?: number; points?: number; unlocked?: number; days?: number };
 
 function load(): Log {
   try {
@@ -146,6 +146,15 @@ async function phaseBackground(log: Log): Promise<Check[]> {
   checks.push({ name: 'kept recording in the background (points over the minute away)', ok: pts.length > 40 && span > 50_000, detail: { points: pts.length, spanS: Math.round(span / 1000) } });
   checks.push({ name: 'no hole in the track while away', ok: pts.length > 1 && gap < 10_000, detail: { maxGapS: Math.round(gap / 100) / 10 } });
   checks.push({ name: 'still recording after coming back', ok: store.get().tracking });
+  // a whole simulated ski day through the analysis, records and achievements on iOS's JavaScript
+  // engine, before the restart, so the restart has something to keep
+  const before = Object.keys(store.get().days).length;
+  const day = await simulateDay();
+  const d = store.get().days[day];
+  checks.push({ name: 'a ski day analysed (runs, lifts, distance)', ok: !!d && d.runs.length > 10 && d.lifts.length > 5 && d.skiDistance > 20_000, detail: d ? { runs: d.runs.length, lifts: d.lifts.length, km: Math.round(d.skiDistance / 100) / 10 } : null });
+  checks.push({ name: 'the day is kept', ok: Object.keys(store.get().days).length > before });
+  await waitFor(() => Object.keys(store.get().unlocked).length > 0, 5000);
+  checks.push({ name: 'achievements unlock', ok: Object.keys(store.get().unlocked).length > 0, detail: { unlocked: Object.keys(store.get().unlocked).length } });
   return checks;
 }
 
@@ -155,17 +164,11 @@ async function phaseRestart(log: Log): Promise<Check[]> {
   checks.push({ name: 'still signed in after a restart', ok: !!me });
   const resumed = await waitFor(() => store.get().tracking, 15_000);
   checks.push({ name: 'recording picks up again after a restart', ok: !!resumed, detail: { standby: store.get().standby } });
-  const kept = await waitFor(() => store.get().todayPoints.length >= (log.points ?? 1) * 0.9, 15_000);
-  checks.push({ name: "today's track survived the restart", ok: !!kept, detail: { before: log.points, now: store.get().todayPoints.length } });
-  checks.push({ name: 'achievements survived the restart', ok: Object.keys(store.get().unlocked).length >= (log.unlocked ?? 0), detail: { before: log.unlocked, now: Object.keys(store.get().unlocked).length } });
-  // a whole simulated ski day through the analysis, records and achievements on iOS's JavaScript engine
-  const before = Object.keys(store.get().days).length;
-  const day = await simulateDay();
-  const d = store.get().days[day];
-  checks.push({ name: 'a ski day analysed (runs, lifts, distance)', ok: !!d && d.runs.length > 10 && d.lifts.length > 5 && d.skiDistance > 20_000, detail: d ? { runs: d.runs.length, lifts: d.lifts.length, km: Math.round(d.skiDistance / 100) / 10 } : null });
-  checks.push({ name: 'the day is kept', ok: Object.keys(store.get().days).length > before });
-  await sleep(1500);
-  checks.push({ name: 'achievements unlock', ok: Object.keys(store.get().unlocked).length > 0, detail: { unlocked: Object.keys(store.get().unlocked).length } });
+  // everything recorded before the kill is back: what was saved, and the rest from the journal
+  const kept = await waitFor(() => store.get().todayPoints.length >= (log.points ?? 1), 20_000);
+  checks.push({ name: "today's track survived the kill, nothing lost", ok: !!kept, detail: { before: log.points, now: store.get().todayPoints.length } });
+  checks.push({ name: 'achievements survived the restart', ok: (log.unlocked ?? 0) > 0 && Object.keys(store.get().unlocked).length >= (log.unlocked ?? 0), detail: { before: log.unlocked, now: Object.keys(store.get().unlocked).length } });
+  checks.push({ name: 'the simulated day survived the restart', ok: Object.keys(store.get().days).length >= (log.days ?? 1), detail: { before: log.days, now: Object.keys(store.get().days).length } });
   await stopTracking();
   checks.push({ name: 'stops cleanly', ok: !store.get().tracking });
   return checks;
@@ -198,6 +201,7 @@ export async function maybeRunSelfTest() {
       if (p === 'background') {
         log.points = store.get().todayPoints.length;
         log.unlocked = Object.keys(store.get().unlocked).length;
+        log.days = Object.keys(store.get().days).length;
       }
       log[p] = { done: true, ok: checks.every((c) => c.ok), checks, at: Date.now() };
       await save();
