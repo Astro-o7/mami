@@ -1,0 +1,71 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "config": {
+      ".read": false,
+      ".write": false
+    },
+
+    "members": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (root.child('config/code').exists() && newData.child('code').isString() && newData.child('code').val().toUpperCase() === root.child('config/code').val().toUpperCase()))",
+        ".validate": "newData.hasChildren(['code'])",
+        "code": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "live": {
+      ".read": "auth != null && root.child('members/' + auth.uid).exists()",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && root.child('members/' + auth.uid).exists()",
+        ".validate": "newData.hasChildren(['uid', 'name', 'color', 'lat', 'lng', 'speed', 'activity', 't'])",
+        "uid": { ".validate": "newData.val() === $uid" },
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+        "color": { ".validate": "newData.isString() && newData.val().matches(/^#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]$/)" },
+        "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+        "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+        "speed": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60" },
+        "activity": { ".validate": "newData.val() === 'ski' || newData.val() === 'lift' || newData.val() === 'idle'" },
+        "t": { ".validate": "newData.isNumber() && newData.val() <= now + 300000" },
+        "acc": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+        "wait": {
+          ".validate": "newData.hasChildren(['l', 't', 's'])",
+          "l": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "t": { ".validate": "newData.isNumber()" },
+          "s": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 86400" },
+          "$other": { ".validate": false }
+        },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "stats": {
+      ".read": "auth != null && root.child('members/' + auth.uid).exists()",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && root.child('members/' + auth.uid).exists()",
+        ".validate": "newData.hasChildren(['uid', 'name', 'color', 'maxSpeed', 'skiDistance', 'liftDistance', 'vertical', 'runs', 'days', 'updatedAt'])",
+        "uid": { ".validate": "newData.val() === $uid" },
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+        "color": { ".validate": "newData.isString() && newData.val().matches(/^#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]$/)" },
+        "photo": { ".validate": "newData.isString() && newData.val().length < 60000 && (newData.val().beginsWith('data:image/jpeg;base64,') || newData.val().beginsWith('data:image/png;base64,') || newData.val().beginsWith('data:image/webp;base64,'))" },
+        "maxSpeed": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 50" },
+        "skiDistance": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5000000" },
+        "liftDistance": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5000000" },
+        "vertical": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000" },
+        "runs": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20000" },
+        "days": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 400" },
+        "updatedAt": { ".validate": "newData.isNumber() && newData.val() <= now + 300000" },
+        "today": {
+          "maxSpeed": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 50" },
+          "skiDistance": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 400000" },
+          "vertical": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60000" },
+          "runs": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 400" }
+        }
+      }
+    }
+  }
+}

@@ -41,31 +41,35 @@ npm run dev        # open the printed URL on your phone (same Wi-Fi) or desktop
 With no Firebase config, Mami runs in **demo mode**. Your data stays on the device, simulated friends ski around Zettersfeld (add `?crew=50` to the URL for a bigger crew), and any email works (group code `SNOWHAPPY`).
 Go to **Me → Simulate a ski day** to fill in a realistic day, then explore the speed graph, map replay, stats and achievements. Remove simulated days before the trip with **Me → Remove simulated days**.
 
-## Going live for the group (about 20 minutes)
+## Going live for the group (about 20 minutes, free)
 
-1. Create a project at <https://console.firebase.google.com> and add a **Web app**.
+Everything fits in Firebase's free **Spark** plan for a group of 50: live positions and the stats behind the rankings go to the **Realtime Database**, which only counts bytes (10 GB a month free; a ski week with 50 people uses roughly 1–6 GB), not reads. In Firestore every position update would be read by everyone else: millions of reads a day, far over the free 50,000. Logins, meetups, photos, votes and jumps stay in Firestore, well inside its free limits.
+
+1. Create a project at <https://console.firebase.google.com> (Spark plan) and add a **Web app**.
 2. Under **Authentication**, enable **Email/Password**.
 3. Create a **Firestore** database (region `europe-west`).
-4. Copy `.env.example` to `.env` and fill in the web-app config.
-5. **Set the group code** (without it nobody can join): in the Firestore console create collection `config`, document `group`, with a string field `code`, e.g. `ZETTERSFELD27`. The app never contains the code; the security rules compare it on the server. Nobody can read `config` from the app.
-6. For push notifications when the app is closed:
-   - Go to **Project settings → Cloud Messaging → Web Push certificates**, generate a key and put it in `VITE_FIREBASE_VAPID_KEY`.
-   - Deploy the function that sends the pushes. It needs the pay-as-you-go Blaze plan. With 50 people sharing live locations all day, expect around 80k Firestore writes a day, which comes to a few cents per day (set a €5 budget alert to be safe). The free Spark plan works for logins, stats and meetups, but caps writes at 20k/day, which live location for 50 people would exceed by mid-morning:
-     ```bash
-     npm i -g firebase-tools && firebase login
-     firebase use --add            # select your project
-     (cd functions && npm install)
-     firebase deploy --only firestore:rules,functions
-     ```
-   Without the function, meetup alerts still show up whenever someone has Mami open.
-7. Build and host:
+4. Create a **Realtime Database** (Build → Realtime Database, location `europe-west1`, *locked mode*).
+5. Copy `.env.example` to `.env` and fill in the web-app config, including `VITE_FIREBASE_DATABASE_URL` (shown at the top of the Realtime Database page, e.g. `https://mami-ski-default-rtdb.europe-west1.firebasedatabase.app`).
+6. **Set the group code in both databases** (without it nobody can join, and nobody sees the live map):
+   - Firestore: collection `config`, document `group`, string field `code`, e.g. `ZETTERSFELD27`.
+   - Realtime Database: in the data view, add `config` → `code` with the same text.
+   The app never contains the code; the security rules compare it on the server, and nobody can read `config` from the app.
+7. Publish the security rules:
+   ```bash
+   npm i -g firebase-tools && firebase login
+   firebase use --add            # select your project
+   firebase deploy --only firestore:rules,database
+   ```
+8. Build and host (Firebase Hosting is free too):
    ```bash
    npm run build
    firebase deploy --only hosting
    ```
-8. Share the URL and the group code in the group chat. On iPhone: Safari → Share → **Add to Home Screen**. On Android: Chrome → **Install app**.
+9. Share the URL and the group code in the group chat. On iPhone: Safari → Share → **Add to Home Screen**. On Android: Chrome → **Install app**, or the APK (below).
 
-`firestore.rules` makes sure only people who joined with the right code can see anything, that you can only write your own position, stats and photos, and that numbers stay physically possible (top speed ≤ 180 km/h, airtime ≤ 4 s). `npm run test:firebase` checks all of this against the Firebase emulator.
+Optional, not free: push notifications with the app fully closed need a Cloud Function, and functions need the pay-as-you-go Blaze plan. Generate a key under **Project settings → Cloud Messaging → Web Push certificates** (`VITE_FIREBASE_VAPID_KEY`) and run `(cd functions && npm install) && firebase deploy --only functions`. Without it, meetup alerts and lift news still arrive while Mami runs, also in the background while recording.
+
+`firestore.rules` and `database.rules.json` make sure only people who joined with the right code can see anything, that you can only write your own position, stats and photos, and that numbers stay physically possible (top speed ≤ 180 km/h, airtime ≤ 4 s). `npm run test:firebase` checks all of this against the Firebase emulators.
 
 ## All-day tracking in your pocket (Android app)
 
@@ -172,7 +176,7 @@ CI (`.github/workflows/mami-checks.yml`) runs all three on every push; the Andro
 - **Jump height and distance are estimates** (height as if landing on flat ground, distance ±25%). Airtime itself is measured to about 0.02 s.
 - **Top speed** is honest but conservative: under trees or with a poor signal you may get no top speed for that run.
 - **Map geometry** comes from OpenStreetMap (`npm run fetch-osm`); check piste numbers against the official piste map.
-- **Firebase must be configured** (see above), otherwise the app stays in demo mode with simulated friends.
+- **Firebase must be configured** (see above), otherwise the app stays in demo mode with simulated friends. Anyone who joined before the live map moved to the Realtime Database is put on it automatically at their next sign-in.
 - **Android release signing**: without the repository secrets `MAMI_KEYSTORE_B64` and `MAMI_KEYSTORE_PASSWORD`, CI signs each build with a fresh key, so a new APK won't install over the old one (uninstall first). Add a fixed keystore as those secrets before the trip so updates install in place.
 
 ## Brand

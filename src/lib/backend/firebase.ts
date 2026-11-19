@@ -33,6 +33,7 @@ import {
   query,
   where
 } from 'firebase/firestore';
+import { connectDatabaseEmulator, getDatabase, onValue, ref, remove, set as rtSet, update as rtUpdate } from 'firebase/database';
 import { WRONG_CODE } from './codes';
 import { AVATAR_COLORS, type Backend, type LiveLocation, type Meetup, type LiftStatus, type Member, type MemberStats, type ParkJump, type Photo, type SharedTrack, type Vote } from './types';
 
@@ -51,7 +52,7 @@ export interface FirebaseOptions {
   /** the web app config; from the VITE_FIREBASE_* variables when left out */
   config?: Record<string, string | undefined>;
   /** talk to the local emulators instead of the real project (development and the tests) */
-  emulator?: { host: string; firestore: number; auth: number };
+  emulator?: { host: string; firestore: number; auth: number; database?: number };
   /** no browser storage (tests under Node): keep the session and the cache in memory */
   memory?: boolean;
   /** a second, third… app in one process, each with its own signed-in user (the tests) */
@@ -67,8 +68,11 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
     projectId: env.VITE_FIREBASE_PROJECT_ID,
     storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
     messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-    appId: env.VITE_FIREBASE_APP_ID
+    appId: env.VITE_FIREBASE_APP_ID,
+    databaseURL: env.VITE_FIREBASE_DATABASE_URL
   };
+  // the Realtime Database's address: from the config, or the default one for the project
+  if (!config.databaseURL) config.databaseURL = `https://${config.projectId}-default-rtdb.firebaseio.com`;
   const app = initializeApp(config, opts.name ?? '[DEFAULT]');
   // In the phone apps the page runs from capacitor://localhost: getAuth() also loads the helper
   // for Google/popup sign-in (an iframe from the auth domain), which hangs there. Email and
@@ -77,10 +81,16 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
   if (!isNative() || opts.memory) void setPersistence(auth, opts.memory ? inMemoryPersistence : browserLocalPersistence).catch(() => {});
   // offline cache: the mountain has dead spots, writes queue up and sync later
   const db = initializeFirestore(app, { localCache: opts.memory ? memoryLocalCache() : persistentLocalCache(), ignoreUndefinedProperties: true });
-  const emu = opts.emulator ?? (env.VITE_FIREBASE_EMULATOR ? { host: String(env.VITE_FIREBASE_EMULATOR) === '1' ? '127.0.0.1' : String(env.VITE_FIREBASE_EMULATOR), firestore: 8080, auth: 9099 } : null);
+  // Live positions and the stats behind the rankings go to the Realtime Database: they change all
+  // day and every change goes to the whole crew. Firestore counts each of those deliveries as a
+  // read (50 phones: millions a day); the Realtime Database only counts the bytes, which keeps a
+  // group of 50 inside the free plan. Everything else stays in Firestore.
+  const rtdb = getDatabase(app);
+  const emu = opts.emulator ?? (env.VITE_FIREBASE_EMULATOR ? { host: String(env.VITE_FIREBASE_EMULATOR) === '1' ? '127.0.0.1' : String(env.VITE_FIREBASE_EMULATOR), firestore: 8080, auth: 9099, database: 9000 } : null);
   if (emu) {
     connectFirestoreEmulator(db, emu.host, emu.firestore);
     connectAuthEmulator(auth, `http://${emu.host}:${emu.auth}`, { disableWarnings: true });
+    connectDatabaseEmulator(rtdb, emu.host, emu.database ?? 9000);
   }
   let me: Member | null = null;
   let authCb: ((m: Member | null) => void) | null = null;
@@ -93,6 +103,32 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
   };
 
   const memberRef = (uid: string) => doc(db, 'members', uid);
+  /**
+   * The Realtime Database can't look into Firestore, so membership is marked there too: the group
+   * code you joined with (its rules compare it with config/code). Written at sign-up, and at sign-in
+   * for anyone who joined before the live data moved there. Reading and writing live data waits
+   * for it.
+   */
+  let rtMember: Promise<void> = Promise.resolve();
+  const markMember = (uid: string, code: string | undefined) => {
+    rtMember = code ? rtSet(ref(rtdb, `members/${uid}`), { code }).catch((e) => console.warn('Mami: could not join the live map', e)) : Promise.resolve();
+    return rtMember;
+  };
+  /** A live listener on the Realtime Database, started once membership is marked. */
+  const listen = (path: string, onData: (v: unknown) => void, what: string) => {
+    let off: (() => void) | null = null;
+    let stopped = false;
+    void rtMember.then(() => {
+      if (!stopped) off = onValue(ref(rtdb, path), (snap) => onData(snap.val()), logErr(what));
+    });
+    return () => {
+      stopped = true;
+      off?.();
+    };
+  };
+  // what was last sent of your stats: later sends only carry what changed, so the crew downloads
+  // a few hundred bytes instead of the whole record
+  let sentStats: Record<string, string> | null = null;
   const toMember = (u: User, d: Partial<Member> | undefined): Member => ({
     uid: u.uid,
     name: d?.name ?? u.displayName ?? 'Skier',
@@ -104,7 +140,9 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
   /** Your own profile, or null when you have an account but never got into the group. */
   const loadMember = async (u: User): Promise<Member | null> => {
     const snap = await getDoc(memberRef(u.uid));
-    return snap.exists() ? toMember(u, snap.data() as Partial<Member>) : null;
+    if (!snap.exists()) return null;
+    void markMember(u.uid, (snap.data() as { code?: string }).code);
+    return toMember(u, snap.data() as Partial<Member>);
   };
 
   return {
@@ -165,6 +203,7 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
           throw e;
         }
         await fbUpdateProfile(user, { displayName: clean }).catch(() => {});
+        await markMember(user.uid, code.trim().toUpperCase());
         me = { uid: user.uid, name: clean, color, birthYear };
       } finally {
         signingUp = false;
@@ -173,7 +212,8 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
     },
     async signOut() {
       // nobody should stay on the map after signing out
-      if (me) await deleteDoc(doc(db, 'live', me.uid)).catch(() => {});
+      if (me) await remove(ref(rtdb, `live/${me.uid}`)).catch(() => {});
+      sentStats = null;
       await fbSignOut(auth);
     },
     async updateProfile(p) {
@@ -189,22 +229,37 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
     },
     async publishLocation(loc) {
       const u = requireMe();
-      if (loc) await setDoc(doc(db, 'live', u.uid), loc);
-      else await deleteDoc(doc(db, 'live', u.uid));
+      await rtMember;
+      if (loc) await rtSet(ref(rtdb, `live/${u.uid}`), plain(loc));
+      else await remove(ref(rtdb, `live/${u.uid}`));
     },
     onLocations(cb) {
-      return onSnapshot(collection(db, 'live'), (s) => {
+      return listen('live', (v) => {
         // hide anyone whose last update is older than 30 min — they've gone home
         const cutoff = Date.now() - 30 * 60_000;
-        // who it is comes from the document's id, never from what's written inside
-        cb(s.docs.map((d) => ({ ...(d.data() as LiveLocation), uid: d.id })).filter((l) => l.t > cutoff));
-      }, logErr('locations'));
+        // who it is comes from the key, never from what's written inside
+        const all = Object.entries((v ?? {}) as Record<string, LiveLocation>).map(([uid, l]) => ({ ...l, uid }));
+        cb(all.filter((l) => l.t > cutoff));
+      }, 'locations');
     },
     async publishStats(s: MemberStats) {
-      await setDoc(doc(db, 'stats', requireMe().uid), s);
+      const uid = requireMe().uid;
+      await rtMember;
+      const next = plain(s) as unknown as Record<string, unknown>;
+      const now: Record<string, string> = {};
+      for (const [k, v] of Object.entries(next)) now[k] = JSON.stringify(v);
+      if (!sentStats) {
+        await rtSet(ref(rtdb, `stats/${uid}`), next);
+      } else {
+        const patch: Record<string, unknown> = {};
+        for (const k of new Set([...Object.keys(now), ...Object.keys(sentStats)])) if (now[k] !== sentStats[k]) patch[k] = k in next ? next[k] : null;
+        if (!Object.keys(patch).length) return;
+        await rtUpdate(ref(rtdb, `stats/${uid}`), patch);
+      }
+      sentStats = now;
     },
     onStats(cb) {
-      return onSnapshot(collection(db, 'stats'), (s) => cb(s.docs.map((d) => ({ ...(d.data() as MemberStats), uid: d.id }))), logErr('stats'));
+      return listen('stats', (v) => cb(Object.entries((v ?? {}) as Record<string, MemberStats>).map(([uid, s]) => fromLive(s, uid))), 'stats');
     },
     async createMeetup(m) {
       const u = requireMe();
@@ -263,6 +318,11 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
     async deleteMyData() {
       const u = requireMe();
       const mine = async (col: string, field: string) => (await getDocs(query(collection(db, col), where(field, '==', u.uid)))).docs.map((d) => d.ref);
+      // the live map and the rankings first, the membership mark last (the others need it)
+      await remove(ref(rtdb, `live/${u.uid}`)).catch(() => {});
+      await remove(ref(rtdb, `stats/${u.uid}`)).catch(() => {});
+      await remove(ref(rtdb, `members/${u.uid}`)).catch(() => {});
+      sentStats = null;
       const refs = [doc(db, 'live', u.uid), doc(db, 'stats', u.uid), ...(await mine('tracks', 'uid')), ...(await mine('jumps', 'by')), ...(await mine('photos', 'by')), ...(await mine('votes', 'voter')), ...(await mine('meetups', 'by'))];
       for (const r of refs) await deleteDoc(r);
       await deleteDoc(memberRef(u.uid));
@@ -287,5 +347,25 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
       }
       return true;
     }
+  };
+}
+
+/** Without undefined values (the Realtime Database refuses them). */
+const plain = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+
+/** The Realtime Database drops empty maps and lists and may hand lists back as objects. */
+const list = <T,>(v: unknown): T[] => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v as Record<string, T>) : []);
+function fromLive(s: MemberStats, uid: string): MemberStats {
+  return {
+    ...s,
+    uid,
+    pisteCounts: s.pisteCounts ?? {},
+    liftCounts: s.liftCounts ?? {},
+    bestByPiste: s.bestByPiste ?? {},
+    bestTimeByPiste: s.bestTimeByPiste ?? {},
+    achievements: list<string>(s.achievements),
+    rides: list<{ l: string; s: number }>(s.rides),
+    huts: s.huts ?? {},
+    ...(s.today ? { today: { ...s.today, liftCounts: s.today.liftCounts ?? {}, huts: list<string>(s.today.huts), waits: list<{ l: string; t: number; s: number }>(s.today.waits) } } : {})
   };
 }

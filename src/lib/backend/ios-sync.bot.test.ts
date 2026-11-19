@@ -20,7 +20,9 @@ run('a second crew member for the iPhone', () => {
       body: JSON.stringify({ fields: { code: { stringValue: 'SNOWHAPPY' } } })
     });
     expect(seed.ok).toBe(true);
-    const b = createFirebaseBackend({ config: { apiKey: 'fake-key', authDomain: `${PROJECT}.firebaseapp.com`, projectId: PROJECT, appId: '1:1:web:1' }, emulator: { host: '127.0.0.1', firestore: 8080, auth: 9099 }, memory: true, name: 'bot' });
+    const rtSeed = await fetch(`http://127.0.0.1:9000/config/code.json?ns=${PROJECT}-default-rtdb`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify('SNOWHAPPY') });
+    expect(rtSeed.ok).toBe(true);
+    const b = createFirebaseBackend({ config: { apiKey: 'fake-key', authDomain: `${PROJECT}.firebaseapp.com`, projectId: PROJECT, appId: '1:1:web:1' }, emulator: { host: '127.0.0.1', firestore: 8080, auth: 9099, database: 9000 }, memory: true, name: 'bot' });
     let me: Member | null = null;
     b.onAuth((m) => (me = m));
     await b.signUp(`bot-${Date.now()}@test.mami`, 'secret123', 'Bot Skier', 'SNOWHAPPY', 1999);

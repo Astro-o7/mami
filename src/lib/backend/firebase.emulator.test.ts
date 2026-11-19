@@ -4,6 +4,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { getApp } from 'firebase/app';
 import { deleteDoc, doc, getDoc, getFirestore, setDoc, updateDoc } from 'firebase/firestore';
+import { get, getDatabase, ref, remove, set } from 'firebase/database';
 import { createFirebaseBackend } from './firebase';
 import { WRONG_CODE } from './codes';
 import type { Backend, LiveLocation, Member, MemberStats } from './types';
@@ -18,7 +19,7 @@ let n = 0;
 /** A person with their own app instance and signed-in session. */
 async function person(name: string, code = CODE): Promise<{ b: Backend; me: Member; app: string }> {
   const app = `p${++n}-${Date.now()}`;
-  const b = createFirebaseBackend({ config, emulator: { host: '127.0.0.1', firestore: 8080, auth: 9099 }, memory: true, name: app });
+  const b = createFirebaseBackend({ config, emulator: { host: '127.0.0.1', firestore: 8080, auth: 9099, database: 9000 }, memory: true, name: app });
   let me: Member | null = null;
   b.onAuth((m) => (me = m));
   await b.signUp(`${app}@test.mami`, 'secret123', name, code, 2004);
@@ -26,6 +27,10 @@ async function person(name: string, code = CODE): Promise<{ b: Backend; me: Memb
   return { b, me: me!, app };
 }
 const db = (app: string) => getFirestore(getApp(app));
+// live positions and stats are in the Realtime Database (see database.rules.json)
+const rtdb = (app: string) => getDatabase(getApp(app));
+const rset = (app: string, path: string, v: unknown) => set(ref(rtdb(app), path), v);
+const rhas = async (app: string, path: string) => (await get(ref(rtdb(app), path))).exists();
 async function until(ok: () => boolean, ms = 5000) {
   const t0 = Date.now();
   while (!ok()) {
@@ -37,7 +42,8 @@ const denied = async (p: Promise<unknown>) => {
   try {
     await p;
   } catch (e) {
-    return (e as { code?: string }).code === 'permission-denied';
+    // Firestore says 'permission-denied', the Realtime Database 'PERMISSION_DENIED'
+    return /^permission[-_ ]denied$/i.test(String((e as { code?: string }).code ?? (e as Error).message?.split(':')[0]));
   }
   return false;
 };
@@ -57,11 +63,14 @@ run('Firebase backend with the real security rules', () => {
       body: JSON.stringify({ fields: { code: { stringValue: CODE } } })
     });
     expect(r.ok).toBe(true);
+    // the Realtime Database's own copy of the code (its rules can't look into Firestore)
+    const rt = await fetch(`http://127.0.0.1:9000/config/code.json?ns=${PROJECT}-default-rtdb`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify(CODE) });
+    expect(rt.ok).toBe(true);
   });
 
   it('joins with the right code, refuses a wrong one, and a retry with the right code works', async () => {
     const app = `wrong-${Date.now()}`;
-    const b = createFirebaseBackend({ config, emulator: { host: '127.0.0.1', firestore: 8080, auth: 9099 }, memory: true, name: app });
+    const b = createFirebaseBackend({ config, emulator: { host: '127.0.0.1', firestore: 8080, auth: 9099, database: 9000 }, memory: true, name: app });
     let me: Member | null = null;
     b.onAuth((m) => (me = m));
     await expect(b.signUp(`${app}@test.mami`, 'secret123', 'Mallory', 'GUESS', 2000)).rejects.toThrow(WRONG_CODE);
@@ -86,9 +95,11 @@ run('Firebase backend with the real security rules', () => {
     const bo = await person('Dewi');
     await a.b.publishLocation(loc(a.me));
     // Dewi tries to post a position as Cas, and to move Cas's dot
-    expect(await denied(setDoc(doc(db(bo.app), 'live', a.me.uid), loc(a.me, { lat: 46.0 })))).toBe(true);
-    // and to put his own position under Cas's name and uid inside his document
-    expect(await denied(setDoc(doc(db(bo.app), 'live', bo.me.uid), loc(a.me)))).toBe(true);
+    expect(await denied(rset(bo.app, `live/${a.me.uid}`, loc(a.me, { lat: 46.0 })))).toBe(true);
+    // and to put his own position under Cas's name and uid inside his entry
+    expect(await denied(rset(bo.app, `live/${bo.me.uid}`, loc(a.me)))).toBe(true);
+    // and to slip something else in
+    expect(await denied(rset(bo.app, `live/${bo.me.uid}`, { ...loc(bo.me), html: '<img onerror=x>' }))).toBe(true);
     // nonsense is refused: a speed nobody skis, a time far in the future
     expect(await denied(bo.b.publishLocation(loc(bo.me, { speed: 120 })))).toBe(true);
     expect(await denied(bo.b.publishLocation(loc(bo.me, { t: Date.now() + 3600_000 })))).toBe(true);
@@ -99,7 +110,7 @@ run('Firebase backend with the real security rules', () => {
     off();
     // switching sharing off takes the dot away
     await a.b.publishLocation(null);
-    expect((await getDoc(doc(db(bo.app), 'live', a.me.uid))).exists()).toBe(false);
+    expect(await rhas(bo.app, `live/${a.me.uid}`)).toBe(false);
   });
 
   it('keeps the rankings honest: no records for someone else, no impossible speeds', async () => {
@@ -107,16 +118,25 @@ run('Firebase backend with the real security rules', () => {
     const bo = await person('Fenna');
     await a.b.publishStats(stats(a.me));
     expect(await denied(bo.b.publishStats(stats(a.me)))).toBe(true); // writing Eef's stats
-    expect(await denied(setDoc(doc(db(bo.app), 'stats', bo.me.uid), stats(a.me)))).toBe(true); // Eef's uid in Fenna's doc
+    expect(await denied(rset(bo.app, `stats/${bo.me.uid}`, stats(a.me)))).toBe(true); // Eef's uid in Fenna's entry
     expect(await denied(bo.b.publishStats(stats(bo.me, { maxSpeed: 55 })))).toBe(true); // 198 km/h
     await bo.b.publishStats(stats(bo.me, { maxSpeed: 44 })); // a slope-corrected 158 km/h is still let through by the rules
     expect(await denied(bo.b.publishStats(stats(bo.me, { today: { date: '2027-01-12', skiDistance: 900_000, vertical: 1000, maxSpeed: 20, runs: 10 } })))).toBe(true);
     await bo.b.publishStats(stats(bo.me, { maxSpeed: 26 }));
     let all: MemberStats[] = [];
     const off = a.b.onStats((s) => (all = s));
-    await until(() => all.length >= 2);
+    await until(() => all.find((s) => s.uid === bo.me.uid)?.maxSpeed === 26);
+    // later sends carry only what changed; the crew sees the whole record, empty lists included
+    await bo.b.publishStats(stats(bo.me, { maxSpeed: 26, runs: 21, pisteCounts: { blue1: 3 } }));
+    await until(() => all.find((s) => s.uid === bo.me.uid)?.runs === 21);
     off();
-    expect(all.find((s) => s.uid === bo.me.uid)?.maxSpeed).toBe(26);
+    const fenna = all.find((s) => s.uid === bo.me.uid)!;
+    expect(fenna.maxSpeed).toBe(26);
+    expect(fenna.pisteCounts).toEqual({ blue1: 3 });
+    expect(fenna.achievements).toEqual([]);
+    expect(fenna.liftCounts).toEqual({});
+    // a change that breaks the rules is refused as a change too
+    expect(await denied(bo.b.publishStats(stats(bo.me, { maxSpeed: 99, runs: 21, pisteCounts: { blue1: 3 } })))).toBe(true);
   });
 
   it('meetups: made in your own name, and you can only answer for yourself', async () => {
@@ -149,12 +169,17 @@ run('Firebase backend with the real security rules', () => {
 
   it('an account that never joined the group sees nothing', async () => {
     const app = `outsider-${Date.now()}`;
-    const b = createFirebaseBackend({ config, emulator: { host: '127.0.0.1', firestore: 8080, auth: 9099 }, memory: true, name: app });
+    const b = createFirebaseBackend({ config, emulator: { host: '127.0.0.1', firestore: 8080, auth: 9099, database: 9000 }, memory: true, name: app });
     await expect(b.signUp(`${app}@test.mami`, 'secret123', 'Outsider', 'NOPE')).rejects.toThrow(WRONG_CODE);
     // sign in to the account the failed sign-up left behind, without a profile
     const { getAuth, signInWithEmailAndPassword } = await import('firebase/auth');
     await signInWithEmailAndPassword(getAuth(getApp(app)), `${app}@test.mami`, 'secret123');
-    expect(await denied(getDoc(doc(db(app), 'live', 'anyone')))).toBe(true);
+    expect(await denied(get(ref(rtdb(app), 'live')))).toBe(true);
+    expect(await denied(get(ref(rtdb(app), 'stats')))).toBe(true);
+    // and can't mark itself a member of the live map with a guessed code
+    const { getAuth: ga } = await import('firebase/auth');
+    expect(await denied(rset(app, `members/${ga(getApp(app)).currentUser!.uid}`, { code: 'GUESS' }))).toBe(true);
+    expect(await denied(get(ref(rtdb(app), 'config/code')))).toBe(true);
     expect(await denied(getDoc(doc(db(app), 'config', 'group')))).toBe(true);
   });
 
@@ -163,7 +188,22 @@ run('Firebase backend with the real security rules', () => {
     const bo = await person('Kees');
     await a.b.publishLocation(loc(a.me));
     await a.b.signOut();
-    expect((await getDoc(doc(db(bo.app), 'live', a.me.uid))).exists()).toBe(false);
+    expect(await rhas(bo.app, `live/${a.me.uid}`)).toBe(false);
+  });
+
+  it('someone who joined before the live map moved is put on it when signing in', async () => {
+    const a = await person('Nina');
+    const email = `${a.app}@test.mami`;
+    await remove(ref(rtdb(a.app), `members/${a.me.uid}`)); // as before the move
+    await a.b.signOut();
+    const again = createFirebaseBackend({ config, emulator: { host: '127.0.0.1', firestore: 8080, auth: 9099, database: 9000 }, memory: true, name: `${a.app}-again` });
+    let me: Member | null = null;
+    again.onAuth((m) => (me = m));
+    await again.signIn(email, 'secret123');
+    await until(() => !!me);
+    await again.publishLocation(loc(me!));
+    const bo = await person('Olaf');
+    expect(await rhas(bo.app, `live/${me!.uid}`)).toBe(true);
   });
 
   it('deletes everything you put in when you ask, and only yours', async () => {
@@ -181,13 +221,13 @@ run('Firebase backend with the real security rules', () => {
     await a.b.deleteMyData();
     const { getDocs, query, collection, where } = await import('firebase/firestore');
     const left = async (col: string, field: string) => (await getDocs(query(collection(db(bo.app), col), where(field, '==', uid)))).size;
-    expect((await getDoc(doc(db(bo.app), 'live', uid))).exists()).toBe(false);
-    expect((await getDoc(doc(db(bo.app), 'stats', uid))).exists()).toBe(false);
+    expect(await rhas(bo.app, `live/${uid}`)).toBe(false);
+    expect(await rhas(bo.app, `stats/${uid}`)).toBe(false);
     expect(await left('photos', 'by')).toBe(0);
     expect(await left('jumps', 'by')).toBe(0);
     expect(await left('votes', 'voter')).toBe(0);
     expect(await left('tracks', 'uid')).toBe(0);
     expect(await left('meetups', 'by')).toBe(0);
-    expect((await getDoc(doc(db(bo.app), 'stats', bo.me.uid))).exists()).toBe(true); // Mees keeps his
+    expect(await rhas(bo.app, `stats/${bo.me.uid}`)).toBe(true); // Mees keeps his
   });
 });
