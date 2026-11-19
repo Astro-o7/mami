@@ -297,7 +297,11 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
     // MARK: notifications
 
     @objc func requestNotifications(_ call: CAPPluginCall) {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+        // in the simulator self-test nobody can tap "Allow": ask provisionally (granted without a
+        // question, delivered quietly), so the screenshots show the app and not the question
+        let testing = FileManager.default.fileExists(atPath: documents.appendingPathComponent("selftest-request").path)
+        let options: UNAuthorizationOptions = testing ? [.provisional, .alert, .sound] : [.alert, .sound, .badge]
+        UNUserNotificationCenter.current().requestAuthorization(options: options) { granted, _ in
             call.resolve(["granted": granted])
         }
     }

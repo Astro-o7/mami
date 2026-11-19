@@ -8,11 +8,11 @@ import { jumpDetector } from './airtime';
 import { simulateDay, startTracking, stopTracking } from './services';
 import { store } from './store';
 
-type Phase = 'start' | 'background' | 'restart';
+type Phase = 'start' | 'background' | 'restart' | 'tour';
 
 const P = registerPlugin<{
   selfTest(): Promise<{ phase: string }>;
-  selfTestReport(o: { text: string }): Promise<void>;
+  selfTestReport(o: { text: string; name?: string }): Promise<void>;
   testJumps(o: { samples: number[][] }): Promise<{ jumps: number[] }>;
   status(): Promise<Record<string, unknown>>;
 }>('MamiPower');
@@ -78,10 +78,9 @@ function jumpSequences(n: number) {
   return out;
 }
 
-async function phaseStart(): Promise<Check[]> {
-  const checks: Check[] = [];
-  // sign up in the demo, the way a person does
-  const name = await waitFor(() => document.querySelector<HTMLInputElement>('input[autocomplete=name]'));
+/** Signs up in the demo the way a person does (when not signed in yet) and clears the welcome. */
+async function signIn() {
+  const name = await waitFor(() => !store.get().me && document.querySelector<HTMLInputElement>('input[autocomplete=name]'), store.get().me ? 1 : 20_000);
   if (name) {
     setInput(name, 'iPhone Test');
     setInput(document.querySelector<HTMLInputElement>('input[type=email]')!, 'ios@test.mami');
@@ -90,11 +89,16 @@ async function phaseStart(): Promise<Check[]> {
     document.querySelector<HTMLButtonElement>('button.btn.primary')!.click();
   }
   const me = await waitFor(() => store.get().me);
-  checks.push({ name: 'sign up (demo)', ok: !!me });
   for (let i = 0; i < 6; i++) {
     (await waitFor(() => byText('.tour button, .modal-bg button', 'Skip', 'Overslaan', 'Later'), 3000))?.click();
     await sleep(600);
   }
+  return me;
+}
+
+async function phaseStart(): Promise<Check[]> {
+  const checks: Check[] = [];
+  checks.push({ name: 'sign up (demo)', ok: !!(await signIn()) });
 
   const st = await P.status();
   const keys = ['exempt', 'saver', 'notifications', 'location', 'always', 'precise', 'charging'];
@@ -174,6 +178,38 @@ async function phaseRestart(log: Log): Promise<Check[]> {
   return checks;
 }
 
+/**
+ * Every screen for the runner's screenshots, 6 s each, in a fixed order (ios/selftest/run.sh
+ * takes them on the same clock): Ski, Map in 3D, Map in 2D, Crew, Crew rankings, Me, Settings.
+ */
+export const TOUR = ['ski', 'map-3d', 'map-2d', 'crew', 'ranks', 'me', 'settings'] as const;
+async function phaseTour(): Promise<Check[]> {
+  const ok = !!(await signIn());
+  // whatever is still open (a celebration, a page) goes first
+  for (let i = 0; i < 10; i++) {
+    const b = document.querySelector<HTMLElement>('.celebrate button') ?? document.querySelector<HTMLElement>('.page .page-head button');
+    if (!b) break;
+    b.click();
+    await sleep(700);
+  }
+  const tab = (...names: string[]) => byText('nav button', ...names)?.click();
+  const steps: Record<(typeof TOUR)[number], () => void> = {
+    ski: () => tab('Ski'),
+    'map-3d': () => (tab('Map', 'Kaart'), setTimeout(() => byText('.view-toggle button', '3D')?.click(), 300)),
+    'map-2d': () => byText('.view-toggle button', '2D')?.click(),
+    crew: () => tab('Crew'),
+    ranks: () => byText('button', 'Rankings', 'Ranglijst')?.click(),
+    me: () => tab('Me', 'Ik'),
+    settings: () => document.querySelector<HTMLElement>('button[aria-label="Settings"], button[aria-label="Instellingen"]')?.click()
+  };
+  await P.selfTestReport({ text: JSON.stringify({ tourStart: Date.now() }), name: 'selftest-tour.json' }).catch(() => {});
+  for (const step of TOUR) {
+    steps[step]();
+    await sleep(6000);
+  }
+  return [{ name: 'tour of every screen', ok }];
+}
+
 /** Runs the phase the test runner asks for, once each, and keeps the report up to date. */
 export async function maybeRunSelfTest() {
   let phase = '';
@@ -190,10 +226,10 @@ export async function maybeRunSelfTest() {
   };
   for (;;) {
     const p = (await P.selfTest()).phase as Phase;
-    if ((p === 'start' || p === 'background' || p === 'restart') && !log[p]?.done) {
+    if ((p === 'start' || p === 'background' || p === 'restart' || p === 'tour') && !log[p]?.done) {
       let checks: Check[];
       try {
-        checks = p === 'start' ? await phaseStart() : p === 'background' ? await phaseBackground(log) : await phaseRestart(log);
+        checks = p === 'start' ? await phaseStart() : p === 'background' ? await phaseBackground(log) : p === 'restart' ? await phaseRestart(log) : await phaseTour();
       } catch (e) {
         checks = [{ name: 'phase ran without an error', ok: false, detail: String((e as Error)?.stack ?? e) }];
       }
