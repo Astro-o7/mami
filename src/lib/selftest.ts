@@ -229,6 +229,9 @@ async function phaseSync(): Promise<Check[]> {
   const me = await signIn();
   checks.push({ name: 'signed up with the group code (Firebase Auth in the iOS web view)', ok: !!me, detail: { backend: store.get().backend?.mode } });
   if (!me) return checks;
+  // in ski hours the app is already waiting for the first lift (standby), which shares nothing:
+  // end that and record, as when someone taps 'Start ski day'
+  if (store.get().tracking) await stopTracking();
   await startTracking();
   const bot = await waitFor(() => store.get().locations.find((l) => l.name === 'Bot Skier'), 120_000);
   checks.push({ name: 'sees the other crew member live on the mountain', ok: !!bot, detail: bot ? { lat: bot.lat, activity: bot.activity } : { seen: store.get().locations.map((l) => l.name) } });
