@@ -52,8 +52,13 @@ async function run(withWakeLock) {
   await page.fill('input[type=password]', 'secret123');
   await page.fill('input[autocomplete=bday-year]', '2008');
   await page.click('button.btn.primary');
-  await page.waitForTimeout(1500);
-  for (const label of ['Overslaan', 'Later']) await page.click(`button:has-text("${label}")`, { timeout: 2500 }).catch(() => {});
+  // the welcome tour and the "ready for your pocket" sheet come one after the other, at their own pace
+  for (let k = 0; k < 20; k++) {
+    const b = page.locator('.tour button:has-text("Overslaan"), .modal-bg button:has-text("Later")').first();
+    if (await b.isVisible().catch(() => false)) await b.click().catch(() => {});
+    else if (k > 6) break;
+    await page.waitForTimeout(500);
+  }
 
   // the GPS skis down the piste: a fix a second
   let i = 0;
