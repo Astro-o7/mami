@@ -754,7 +754,14 @@ async function keepAwakeVideo(on: boolean): Promise<boolean> {
   if (typeof document === 'undefined') return false;
   if (!awakeVideo) {
     const v = document.createElement('video');
-    v.src = `${import.meta.env.BASE_URL}keepawake.mp4`;
+    // MP4 for Safari, WebM for browsers without H.264; each picks the first it can play
+    for (const [file, type] of [['keepawake.mp4', 'video/mp4'], ['keepawake.webm', 'video/webm']]) {
+      const src = document.createElement('source');
+      src.src = `${import.meta.env.BASE_URL}${file}`;
+      src.type = type;
+      v.append(src);
+    }
+    v.dataset.keepawake = '1';
     v.muted = true;
     v.loop = true;
     v.playsInline = true;

@@ -90,8 +90,8 @@ async function run(withWakeLock) {
   if (withWakeLock) check('asked to keep the screen on', (await page.evaluate(() => window.__locks)) >= 1, { asks: await page.evaluate(() => window.__locks) });
   else {
     const video = await page.evaluate(() => {
-      const v = document.querySelector('video[src*="keepawake"]');
-      return v ? { playing: !v.paused, muted: v.muted, inline: v.playsInline } : null;
+      const v = document.querySelector('video[data-keepawake]');
+      return v ? { playing: !v.paused, muted: v.muted, inline: v.playsInline, file: v.currentSrc.split('/').pop() } : null;
     });
     check('without a wake lock: the silent video keeps the screen on', !!video && video.playing && video.muted && video.inline, video);
   }
