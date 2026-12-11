@@ -37,7 +37,30 @@ async function run(withWakeLock) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript((withLock) => {
+  await page.addInitScript(({ withLock, route }) => {
+    // the GPS: a skier at 12 m/s down the piste, a fix a second, the same in every browser (the
+    // browsers' own emulated GPS doesn't move in all of them)
+    let i = 0;
+    const fix = () => ({ timestamp: Date.now(), coords: { latitude: route[i][0], longitude: route[i][1], accuracy: 5, altitude: null, altitudeAccuracy: null, heading: null, speed: null } });
+    const watchers = new Map();
+    let next = 1;
+    setInterval(() => {
+      i = (i + 1) % route.length;
+      for (const cb of watchers.values()) cb(fix());
+    }, 1000);
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (ok) => setTimeout(() => ok(fix()), 50),
+        watchPosition: (ok) => {
+          const id = next++;
+          watchers.set(id, ok);
+          setTimeout(() => ok(fix()), 50);
+          return id;
+        },
+        clearWatch: (id) => watchers.delete(id)
+      }
+    });
     window.__locks = 0;
     if (withLock) {
       // a Screen Wake Lock that counts the asks (headless browsers have none of their own)
@@ -45,7 +68,7 @@ async function run(withWakeLock) {
     } else {
       Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: undefined });
     }
-  }, withWakeLock);
+  }, { withLock: withWakeLock, route });
   await page.goto(url);
   await page.fill('input[autocomplete=name]', 'Zak Test');
   await page.fill('input[type=email]', `zak${Date.now()}@test.mami`);
@@ -59,13 +82,6 @@ async function run(withWakeLock) {
     else if (k > 6) break;
     await page.waitForTimeout(500);
   }
-
-  // the GPS skis down the piste: a fix a second
-  let i = 0;
-  const gps = setInterval(() => {
-    i = (i + 1) % route.length;
-    ctx.setGeolocation({ latitude: route[i][0], longitude: route[i][1], accuracy: 5 }).catch(() => {});
-  }, 1000);
 
   await page.click('button:has-text("Zakmodus")');
   await page.waitForTimeout(1000);
@@ -122,7 +138,6 @@ async function run(withWakeLock) {
   check('recorded the run while the screen was black', /Opnemen/.test(screen) && top >= 35 && top <= 60 && vert > 50, { recording: /Opnemen/.test(screen), topKmh: top, verticalM: vert });
   check('no errors on the page', errors.length === 0, errors.slice(0, 3));
 
-  clearInterval(gps);
   await browser.close();
 }
 
