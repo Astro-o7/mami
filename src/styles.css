@@ -873,3 +873,11 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .lowbat-tip > svg { color: var(--warn, #f5a524); flex: none; }
 .lowbat-tip .btn { min-height: 40px; white-space: nowrap; }
 .lowbat-tip.below { top: calc(110px + var(--safe-t)); }
+
+/* ---------- pocket mode: black, on, untouchable ---------- */
+.pocket { position: fixed; inset: 0; z-index: 10000; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: default; }
+.pocket-info { position: absolute; transform: translate(-50%, -50%); color: #3a3a3a; font: 500 13px/1.5 var(--font-ui); text-align: center; white-space: nowrap; transition: left 2s, top 2s; }
+.pocket-hint { margin-top: 6px; font-size: 11px; color: #2a2a2a; }
+.pocket-ring { position: absolute; left: 50%; top: 50%; width: 140px; height: 140px; transform: translate(-50%, -50%) rotate(-90deg); }
+.pocket-ring circle { fill: none; stroke: #4a4a4a; stroke-width: 6; stroke-linecap: round; }
+.pocket-card { margin-top: 12px; padding: 12px 14px; }

@@ -26,6 +26,7 @@
 | **⏱️ Race timer, recap, Wrapped** | Top-to-bottom times per piste, a daily challenge, the 17:00 evening recap with crew awards and votes, and a holiday Wrapped story. |
 | **🎬 3D replay & photos** | Replay a day on the 3D mountain with the crew; photos pinned on the map where you took them. |
 | **🔒 Privacy** | Stop sharing your location at any time (ghost mode); signing out removes your dot at once. Settings → Delete my data removes everything you shared. Profiles are private to their owner. |
+| **🌙 Pocket mode** | For iPhones without the app: in the web app the screen goes black and stays on (Screen Wake Lock, or a silent looping video on older iOS), so Mami keeps sharing your position live and recording your day in your pocket. Touches do nothing; hold a finger on it for 1.5 s to unlock. Tested in WebKit and Chromium (`scripts/pocket-test.mjs`, run in CI). |
 | **🧓 Speed optional** | Over 25, km/h and speed rankings are off by default and no speed data is shared. Anyone can switch it on. |
 | **🔋 Battery** | Still mode after 5 min standing, batched saves, no crew streaming in your pocket, a 3D map that only draws on change. `battery.test.ts` enforces the budget over a simulated day. |
 | **🇳🇱 Dutch & English**, light/dark theme (light on the slopes, dark in the evening), installable PWA with cached map tiles. | |

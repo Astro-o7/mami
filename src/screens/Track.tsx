@@ -1,3 +1,5 @@
+import { PocketButton } from '../components/PocketMode';
+import { isNative } from '../lib/power';
 import { useEffect, useState } from 'react';
 import { PocketCheck } from '../components/PocketCheck';
 import { t, locale, kmh } from '../lib/i18n';
@@ -154,6 +156,9 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
           </div>
         </div>
       )}
+
+      {/* the web app on a phone without Mami's app: a black screen in the pocket keeps it sharing */}
+      {!isNative() && !demo && <PocketButton />}
 
       {!onLift && new Date().getHours() >= EVENING_HOUR && (
         <button className="card next-up evening-card" style={{ marginTop: 12 }} onClick={() => store.set({ overlay: { kind: 'evening', date: todayKey } })}>

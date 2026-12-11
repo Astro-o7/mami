@@ -65,6 +65,8 @@ export interface State {
   jumpsLive?: boolean;
   /** on the Speeltuin right now (jump detection on) */
   onPark?: boolean;
+  /** pocket mode (web): screen black and kept on, sharing your position */
+  pocket?: boolean;
   /** achievements just unlocked, to celebrate one by one */
   celebrate?: string[];
   /** asking to switch battery saver off (day start) or back on (day end) */

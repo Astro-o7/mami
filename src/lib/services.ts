@@ -39,7 +39,10 @@ const STATS_MS = 15 * 60_000;
 const STILL_AFTER_MS = 5 * 60_000; // standing within STILL_RADIUS this long → GPS still mode
 const STILL_RADIUS = 30;
 
-const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+/** Nobody is looking: the page is in the background, or the screen is black in pocket mode. */
+const isHidden = () => (typeof document !== 'undefined' && document.visibilityState === 'hidden') || !!store.get().pocket;
+/** Starts or stops the crew's live data to match what's on screen (set up in boot). */
+let rewatch = () => {};
 
 let recorder = new Recorder();
 // the terrain under the pistes turns GPS speed (over the map) into speed along the snow
@@ -99,6 +102,7 @@ export async function boot() {
       screenSubs = [];
     }
   };
+  rewatch = watchScreen;
   backend.onAuth((me) => {
     store.set({ me, authChecked: true });
     subs.forEach((u) => u());
@@ -128,6 +132,8 @@ export async function boot() {
   document.addEventListener('visibilitychange', () => {
     watchScreen();
     if (document.visibilityState !== 'visible') return;
+    // the screen lock was let go when the page went away: take it again
+    if (store.get().pocket || (store.get().tracking && store.get().settings.keepAwake)) void requestWakeLock();
     void catchUp();
     // catch the screen up on what happened in the pocket
     const s = store.get();
@@ -135,7 +141,6 @@ export async function boot() {
       lastAnalyze = 0;
       store.set({ live: s.todayPoints[s.todayPoints.length - 1], todayPoints: s.todayPoints });
     }
-    if (store.get().tracking && store.get().settings.keepAwake) void requestWakeLock();
     maybeAutoStart();
   });
 }
@@ -726,13 +731,80 @@ function demoSource(onFix: (f: RawFix) => void): FixSource {
   return { stop: () => clearInterval(id), setMode() {} };
 }
 
-async function requestWakeLock() {
+/** Keeps the screen on: the Screen Wake Lock, or on older iPhones a tiny silent video in a loop. */
+async function requestWakeLock(): Promise<'lock' | 'video' | null> {
   try {
     const nav = navigator as unknown as { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } };
     wakeLock = (await nav.wakeLock?.request('screen')) ?? null;
   } catch {
     wakeLock = null;
   }
+  if (wakeLock) return 'lock';
+  return (await keepAwakeVideo(true)) ? 'video' : null;
+}
+
+let awakeVideo: HTMLVideoElement | null = null;
+async function keepAwakeVideo(on: boolean): Promise<boolean> {
+  if (!on) {
+    awakeVideo?.pause();
+    awakeVideo?.remove();
+    awakeVideo = null;
+    return false;
+  }
+  if (typeof document === 'undefined') return false;
+  if (!awakeVideo) {
+    const v = document.createElement('video');
+    v.src = `${import.meta.env.BASE_URL}keepawake.mp4`;
+    v.muted = true;
+    v.loop = true;
+    v.playsInline = true;
+    v.setAttribute('playsinline', '');
+    v.setAttribute('aria-hidden', 'true');
+    v.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;left:0';
+    document.body.append(v);
+    awakeVideo = v;
+  }
+  try {
+    await awakeVideo.play();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Pocket mode for the web app (iPhones without the app): the screen goes black and stays on, so the
+ * page keeps running and shares your position; the crew's data and screen updates pause, as when
+ * the app is in the background. Starts recording if it wasn't.
+ */
+export async function setPocket(on: boolean): Promise<'lock' | 'video' | null> {
+  if (on) {
+    const s = store.get();
+    if (!s.tracking) await startTracking();
+    else if (s.standby) {
+      // waiting for the first lift shares nothing: in pocket mode you want to be on the map
+      await stopTracking();
+      await startTracking();
+    }
+    if (!store.get().settings.shareLocation) store.set((st) => ({ settings: { ...st.settings, shareLocation: true } }));
+    store.set({ pocket: true });
+    rewatch();
+    return requestWakeLock();
+  }
+  store.set({ pocket: false });
+  rewatch();
+  // catch the screen up on the time in the pocket, as when coming back to the app
+  const s = store.get();
+  if (s.tracking && s.todayPoints.length) {
+    lastAnalyze = 0;
+    store.set({ live: s.todayPoints[s.todayPoints.length - 1], todayPoints: s.todayPoints });
+  }
+  if (!store.get().settings.keepAwake) {
+    await wakeLock?.release().catch(() => {});
+    wakeLock = null;
+  }
+  await keepAwakeVideo(false);
+  return null;
 }
 
 // ---------- stats & achievements ----------
