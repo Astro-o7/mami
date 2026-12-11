@@ -97,6 +97,7 @@ Battery: a full day of GPS uses roughly 25–40% on a modern phone. Each day's o
 
 The **Mami iOS app** GitHub workflow builds an unsigned `Mami.ipa`. Started by hand (Actions → Mami iOS app → Run workflow) it also puts it on the `mami-ios` release.
 
+- **Step by step in Dutch, for the group:** [docs/iphone-installeren.md](docs/iphone-installeren.md).
 - **Without a paid Apple account:** install [Sideloadly](https://sideloadly.io) (Windows or Mac) or AltStore, connect the iPhone with a cable, drop `Mami.ipa` on it and sign in with your Apple ID. On the iPhone: Settings → General → VPN & Device Management → trust your Apple ID, and turn on Developer Mode (Settings → Privacy & Security) when iOS asks. A free Apple ID signs for 7 days: re-sign (Sideloadly/AltStore can do it automatically) before it expires; your data stays.
 - **With an Apple Developer account (€99/year):** open `ios/App/App.xcworkspace` in Xcode, choose your team under Signing, and run it on the phone or upload it to TestFlight for the whole group (builds last 90 days, installs like a normal app).
 
