@@ -216,6 +216,12 @@ describe('recording while the screen is off', () => {
     expect(services.resumeMode(at(9, 0, 21))).toBeNull(); // the next morning
     ls.set('mami.tracking', '1'); // written by an older version
     expect(services.resumeMode(at(11))).toBe('record');
+    // started by hand after the stop time (an evening run): a restart picks it up again
+    ls.set('mami.tracking', `record:2027-01-20:${at(17, 30).getTime()}`);
+    expect(services.resumeMode(at(17, 50))).toBe('record');
+    // started in the morning: past 16:15 the day is still over
+    ls.set('mami.tracking', `record:2027-01-20:${at(9).getTime()}`);
+    expect(services.resumeMode(at(17, 50))).toBeNull();
   });
 
   it('measures jumps on the Speeltuin only: on when you get there, off 90 s after you leave', async () => {

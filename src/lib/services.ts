@@ -164,14 +164,18 @@ function maybeAutoStart() {
 export function resumeMode(now = new Date()): 'record' | 'standby' | null {
   const k = ls.get(TRACKING_KEY);
   if (!k) return null;
-  const [mode, day] = k.includes(':') ? k.split(':') : ['record', dateKey(now.getTime())]; // '1' from older versions
+  // 'mode:day:started'; older versions wrote 'mode:day' or just '1'
+  const [mode, day, startedText] = k.includes(':') ? k.split(':') : ['record', dateKey(now.getTime())];
+  const started = Number(startedText) || 0;
   const stop = store.get().settings.autoStop;
   const end = new Date(now);
   if (stop) {
     const [h, m] = stop.split(':').map(Number);
     end.setHours(h, m, 0, 0);
   }
-  if (day !== dateKey(now.getTime()) || (stop && now >= end)) {
+  // past the stop time ends a day that began before it; a recording started later by hand (an
+  // evening run) goes on after a restart, as the auto-stop itself leaves it alone
+  if (day !== dateKey(now.getTime()) || (stop && now >= end && started < end.getTime())) {
     ls.remove(TRACKING_KEY);
     return null;
   }
@@ -198,7 +202,7 @@ export async function startTracking(opts: { demo?: boolean; standby?: boolean; r
   lastFixT = resuming ? (s.todayPoints[s.todayPoints.length - 1]?.t ?? 0) : 0;
   onPark = false;
   leftParkAt = 0;
-  if (!opts.demo) ls.set(TRACKING_KEY, `${opts.standby ? 'standby' : 'record'}:${dateKey()}`);
+  if (!opts.demo && !resuming) ls.set(TRACKING_KEY, `${opts.standby ? 'standby' : 'record'}:${dateKey()}:${Date.now()}`);
   store.set({ gpsStill: false, tracking: true, demo: !!opts.demo, standby: !!opts.standby && !opts.demo, trackingSince: Date.now(), gpsError: undefined });
   source = opts.demo ? demoSource(onPoint) : await startFixSource(feed, (msg) => store.set({ gpsError: msg }));
   if (s.settings.keepAwake) void requestWakeLock();
@@ -571,7 +575,7 @@ function onStandbyPoint(p: TrackPoint, now: number) {
   const s = store.get();
   s.todayPoints.push(...standbyBuf.slice(Math.max(0, ride.i0 - 5)));
   standbyBuf = [];
-  ls.set(TRACKING_KEY, `record:${dateKey()}`);
+  ls.set(TRACKING_KEY, `record:${dateKey()}:${Date.now()}`);
   store.set({ standby: false, trackingSince: ride.start, todayPoints: s.todayPoints });
   void syncJumps();
   void saverDayStart(dateKey());
