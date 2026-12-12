@@ -46,11 +46,30 @@ Go to **Me → Simulate a ski day** to fill in a realistic day, then explore the
 
 Everything fits in Firebase's free **Spark** plan for a group of 50: live positions and the stats behind the rankings go to the **Realtime Database**, which only counts bytes (10 GB a month free; a ski week with 50 people uses roughly 1–6 GB), not reads. In Firestore every position update would be read by everyone else: millions of reads a day, far over the free 50,000. Logins, meetups, photos, votes and jumps stay in Firestore, well inside its free limits.
 
+### Automatic setup (recommended)
+
+The **Mami Firebase setup** workflow does steps 2–7 below by itself from one key:
+
+1. Firebase console → ⚙️ **Project settings → Service accounts → Generate new private key** (a JSON file).
+2. GitHub → **Settings → Secrets and variables → Actions → Secrets → New repository secret**:
+   - `FIREBASE_SERVICE_ACCOUNT`: the whole content of that JSON file
+   - `MAMI_GROUP_CODE`: the code friends join with, e.g. `ZETTERSFELD27`
+3. **Actions → Mami Firebase setup → Run workflow.** It fetches the web-app configuration, switches on
+   Email/Password sign-in, checks Firestore, publishes both rules files, puts the group code in both
+   databases, checks from outside that nobody without the code reads anything, and commits the
+   configuration as `mami/.env.production`. Every Android, iPhone and web build after that is live.
+
+The Realtime Database must exist first (Build → Realtime Database, `europe-west1`, locked mode). The
+key can do a lot: once the setup has run, you can delete the secret (and the key under Service
+accounts); run it again only to change the code or the rules.
+
+### By hand
+
 1. Create a project at <https://console.firebase.google.com> (Spark plan) and add a **Web app**.
 2. Under **Authentication**, enable **Email/Password**.
 3. Create a **Firestore** database (region `europe-west`).
 4. Create a **Realtime Database** (Build → Realtime Database, location `europe-west1`, *locked mode*).
-5. Copy `.env.example` to `.env` and fill in the web-app config, including `VITE_FIREBASE_DATABASE_URL` (shown at the top of the Realtime Database page, e.g. `https://mami-ski-default-rtdb.europe-west1.firebasedatabase.app`).
+5. Copy `.env.example` to `.env.production` and fill in the web-app config, including `VITE_FIREBASE_DATABASE_URL` (shown at the top of the Realtime Database page, e.g. `https://mami-ski-default-rtdb.europe-west1.firebasedatabase.app`).
 6. **Set the group code in both databases** (without it nobody can join, and nobody sees the live map):
    - Firestore: collection `config`, document `group`, string field `code`, e.g. `ZETTERSFELD27`.
    - Realtime Database: in the data view, add `config` → `code` with the same text.
