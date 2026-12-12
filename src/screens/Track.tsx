@@ -1,4 +1,5 @@
 import { PocketButton } from '../components/PocketMode';
+import { InstallTip } from '../components/InstallTip';
 import { isNative } from '../lib/power';
 import { useEffect, useState } from 'react';
 import { PocketCheck } from '../components/PocketCheck';
@@ -158,6 +159,7 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
       )}
 
       {/* the web app on a phone without Mami's app: a black screen in the pocket keeps it sharing */}
+      <InstallTip />
       {!isNative() && !demo && <PocketButton />}
 
       {!onLift && new Date().getHours() >= EVENING_HOUR && (

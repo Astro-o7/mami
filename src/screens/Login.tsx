@@ -1,3 +1,4 @@
+import { InstallTip } from '../components/InstallTip';
 import { useMemo, useState } from 'react';
 import { Seg, Words } from '../components/motion';
 import { m } from 'motion/react';
@@ -83,6 +84,7 @@ export function Login() {
             {t('Sign in', 'Inloggen')}
           </button>
         </Seg>
+        <InstallTip compact />
         <form onSubmit={submit}>
           {mode === 'up' && (
             <label className="field">

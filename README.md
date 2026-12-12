@@ -147,6 +147,18 @@ Every run of the workflow tests the real app in the iOS Simulator (`ios/selftest
 
 The report and the screenshots are kept with each run (and with the `mami-ios` release).
 
+## The website (Vercel, free)
+
+The same app as a website, for iPhones (Safari → Share → **Add to Home Screen**) and for anyone who doesn't want to install anything. The **Mami website** GitHub workflow builds it and puts it on [Vercel](https://vercel.com) (Hobby plan, free):
+
+1. On vercel.com: sign in (GitHub works), then Account Settings → **Tokens** → create one.
+2. On GitHub: Settings → Secrets and variables → Actions → **New repository secret** `VERCEL_TOKEN` with that token.
+3. Actions → **Mami website** → Run workflow. The first run creates the Vercel project `mami`; the address (e.g. `https://mami-….vercel.app`) is in the run's summary.
+
+After that the site updates by itself on every push that changes the app, and after every new Android release. The latest `Mami.apk` is on the site as `/mami.apk`: Android visitors get a card "Haal de Android-app" with a download button (the app tracks with the screen off, the website can't), iPhone visitors in Safari get a tip to put Mami on their home screen. Both can be closed and stay away.
+
+On an iPhone the website tracks only while Mami is on screen. Use **pocket mode** (the button on the Ski screen): it keeps the screen on but nearly black, so Mami keeps sharing your position and recording your day with the phone in your pocket.
+
 ## The Zettersfeld piste map
 
 Lifts use the crew's own names: **Peppo** (Steinermandl), **Bidner** (Wartschenbrunn), **Fasching** (Faschingalm), **Anker** (Schoberköpfl T-bar), **Pannenkoeken** (Bidner button lift) and the Gondola. Pistes are shown only by colour and number, like the piste map; set piste-map numbers that differ from OSM in `PISTE_LABELS` in `src/data/resort.ts` (Osthang-Umfahrung is 2a). Map styles Snow, Terrain and Satellite are bundled under `public/tiles/` by the **Mami map data** GitHub workflow, which also refreshes the OSM data.

@@ -881,3 +881,8 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .pocket-ring { position: absolute; left: 50%; top: 50%; width: 140px; height: 140px; transform: translate(-50%, -50%) rotate(-90deg); }
 .pocket-ring circle { fill: none; stroke: #4a4a4a; stroke-width: 6; stroke-linecap: round; }
 .pocket-card { margin-top: 12px; padding: 12px 14px; }
+
+/* ---------- the website on a phone: get the app / add to home screen ---------- */
+.install-tip { margin-top: 12px; padding: 14px; border: 1px solid var(--accent); }
+.install-tip.compact { margin: 0 0 14px; }
+.install-tip a.btn { text-decoration: none; display: flex; justify-content: center; }

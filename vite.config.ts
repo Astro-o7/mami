@@ -35,6 +35,8 @@ export default defineConfig({
         // terrain tiles are cached as they're viewed instead of all up front
         globIgnores: ['tiles/**'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        // the Android app and the keep-awake videos are files, never the page
+        navigateFallbackDenylist: [/\.apk$/, /\.(mp4|webm)$/],
         runtimeCaching: [
           {
             urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith('/tiles/'),
