@@ -8,7 +8,7 @@ import { PNG } from 'pngjs';
 const [S, W, N, E] = [46.832, 12.738, 46.89, 12.822];
 const Z = 14; // ~9.5 m per pixel here
 const SIZE = 384; // output grid (≈ 17 m per cell)
-const UA = { 'User-Agent': 'MamiSkiApp/1.0 (personal group ski app; github.com/Astro-o7/Claude-Code)' };
+const UA = { 'User-Agent': 'MamiSkiApp/1.0 (personal group ski app; github.com/Astro-o7/mami)' };
 
 const lon2x = (lon) => ((lon + 180) / 360) * 2 ** Z * 256;
 const lat2y = (lat) => ((1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** Z * 256;

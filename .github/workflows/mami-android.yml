@@ -1,0 +1,95 @@
+name: Mami Android app
+
+# Builds the Mami APK on every change (so a broken build shows up straight away), and puts it on
+# the "mami-apk" release only when asked: run it by hand, or push a commit whose message contains
+# [release]. Work in progress never reaches the download page.
+#
+# Live crew data: add the Firebase web config as repository variables (Settings → Secrets and
+# variables → Actions → Variables), named like in .env.example. Without them the APK runs
+# in demo mode, with a simulated crew.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/mami-android.yml
+      - '**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mami-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    env:
+      VITE_FIREBASE_VAPID_KEY: ${{ vars.VITE_FIREBASE_VAPID_KEY }}
+      MAMI_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Build the web app
+        run: npm run build
+      - name: Copy it into the Android project
+        run: npx cap sync android
+      - name: Signing key
+        working-directory: android/app
+        env:
+          KEY_B64: ${{ secrets.MAMI_KEYSTORE_B64 }}
+          KEY_PASS: ${{ secrets.MAMI_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEY_B64" ]; then
+            echo "$KEY_B64" | base64 -d > mami.keystore
+            echo "MAMI_KEYSTORE_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+          else
+            # no saved key yet: a one-off key, so this APK won't install over an earlier one
+            pass=$(openssl rand -hex 16)
+            echo "::add-mask::$pass"
+            keytool -genkeypair -keystore mami.keystore -storetype PKCS12 -alias mami -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass "$pass" -keypass "$pass" -dname "CN=Mami"
+            echo "MAMI_KEYSTORE_PASSWORD=$pass" >> "$GITHUB_ENV"
+          fi
+      - name: Java unit tests (the background jump detector)
+        working-directory: android
+        run: ./gradlew testDebugUnitTest --no-daemon
+      - name: Build the APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Name it
+        run: cp android/app/build/outputs/apk/release/app-release.apk Mami.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mami-apk
+          path: Mami.apk
+      - name: Put it on the download page
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_KEY: ${{ secrets.MAMI_KEYSTORE_B64 != '' }}
+        run: |
+          if [ "$HAS_KEY" = "true" ]; then over="A newer build installs over the old one."; else over="This build has its own signing key: uninstall the previous Mami first (days not shared with the crew are lost)."; fi
+          gh release delete mami-apk --yes --cleanup-tag 2>/dev/null || true
+          # the Firebase configuration comes from .env.production (written by the setup workflow)
+          pid=$(grep -s '^VITE_FIREBASE_PROJECT_ID=' .env.production | cut -d= -f2)
+          mode=$([ -n "$pid" ] && echo "live crew (Firebase project $pid)" || echo "demo mode")
+          gh release create mami-apk Mami.apk \
+            --target "$GITHUB_SHA" \
+            --title "Mami for Android (build ${MAMI_VERSION_CODE})" \
+            --notes "Open this page on your Android phone, tap **Mami.apk** and install it (allow installs from your browser when asked). ${over} Build ${MAMI_VERSION_CODE}, ${mode}." \
+            --prerelease

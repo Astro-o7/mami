@@ -26,7 +26,7 @@ for (const url of OFFLINE ? [] : MIRRORS) {
   try {
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'User-Agent': 'MamiSkiApp/1.0 (personal group ski app; github.com/Astro-o7/Claude-Code)', Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: { 'User-Agent': 'MamiSkiApp/1.0 (personal group ski app; github.com/Astro-o7/mami)', Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ data: query })
     });
     if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 200)}`);

@@ -1,0 +1,156 @@
+name: Mami iOS app
+
+# Builds the iPhone app, runs the self-test in the iOS Simulator (GPS, background, restart, the jump
+# detector, the 3D map) and makes an installable IPA. macOS minutes are expensive, so it runs on
+# changes to the native side and when started by hand; web-only changes are tested by
+# 'Mami checks' and reach the iPhone through live reload or the next build.
+on:
+  workflow_dispatch:
+    inputs:
+      dev_url:
+        description: 'Live reload: your computer''s dev server, e.g. http://192.168.1.20:5173 (leave empty for a normal build)'
+        required: false
+        default: ''
+  push:
+    paths:
+      - 'ios/**'
+      - 'native/**'
+      - 'capacitor.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/lib/power.ts'
+      - 'src/lib/selftest.ts'
+      - 'src/lib/tracker/source.ts'
+      - 'src/lib/backend/**'
+      - 'database.rules.json'
+      - 'firestore.rules'
+      - '.github/workflows/mami-ios.yml'
+
+concurrency:
+  group: mami-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: .
+    env:
+      MAMI_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: ios/App/Pods
+          key: pods-${{ hashFiles('ios/App/Podfile', 'package-lock.json', 'native/ios-power/**') }}
+      - name: Build the web app and copy it into the iOS project
+        env:
+          MAMI_DEV_URL: ${{ inputs.dev_url }}
+        run: |
+          npm run build
+          npx cap sync ios
+      - name: Build for the iOS Simulator
+        run: |
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=1.0.${{ github.run_number }} \
+            build -quiet
+      - name: Helper for the notification permission in the simulator
+        run: brew tap wix/brew >/dev/null && brew install applesimutils >/dev/null || echo "applesimutils not installed"
+      - name: Self-test in the iOS Simulator
+        if: ${{ !inputs.dev_url }}
+        # on the demo version of the web part: with the real Firebase in the build, the test would
+        # sign up on the group's own project (the IPA keeps the real one)
+        env:
+          VITE_FIREBASE_API_KEY: ''
+          VITE_FIREBASE_PROJECT_ID: ''
+        run: |
+          npx vite build --outDir dist-demo
+          rm -rf build/App-demo.app && cp -R build/sim/Build/Products/Debug-iphonesimulator/App.app build/App-demo.app
+          rm -rf build/App-demo.app/public && cp -R dist-demo build/App-demo.app/public
+          bash ios/selftest/run.sh build/App-demo.app selftest-out
+      - name: Multiplayer test (Firebase emulator, a second crew member)
+        if: ${{ !inputs.dev_url }}
+        run: |
+          npx -y firebase-tools@13 emulators:start --only firestore,auth,database --project demo-mami > selftest-out/emulator.log 2>&1 &
+          for i in $(seq 1 90); do curl -s -o /dev/null http://127.0.0.1:8080 && curl -s -o /dev/null http://127.0.0.1:9099 && curl -s -o /dev/null http://127.0.0.1:9000 && break; sleep 2; done
+          # the same app with its web part pointed at the emulator, put into the built simulator app
+          VITE_FIREBASE_API_KEY=fake-key VITE_FIREBASE_PROJECT_ID=demo-mami VITE_FIREBASE_AUTH_DOMAIN=demo-mami.firebaseapp.com \
+            VITE_FIREBASE_APP_ID=1:1:web:1 VITE_FIREBASE_DATABASE_URL= VITE_FIREBASE_EMULATOR=1 npx vite build --outDir dist-sync
+          rm -rf build/App-sync.app && cp -R build/sim/Build/Products/Debug-iphonesimulator/App.app build/App-sync.app
+          rm -rf build/App-sync.app/public && cp -R dist-sync build/App-sync.app/public
+          bash ios/selftest/sync.sh build/App-sync.app selftest-out
+      - name: Keep the report and screenshots
+        if: ${{ always() && !inputs.dev_url }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-selftest
+          path: selftest-out
+      - name: Build for iPhone (unsigned IPA)
+        run: |
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=1.0.${{ github.run_number }} \
+            build -quiet
+          rm -rf Payload && mkdir Payload
+          cp -R build/device/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry Mami.ipa Payload
+          ls -la Mami.ipa
+      - name: Check the IPA
+        run: |
+          A=Payload/App.app
+          plutil -p $A/Info.plist | grep -E '"CFBundleIdentifier"|"CFBundleShortVersionString"|"MinimumOSVersion"|"UIBackgroundModes"|location|"NSLocation'
+          test "$(plutil -extract CFBundleIdentifier raw $A/Info.plist)" = app.mami.ski
+          lipo -info $A/App | grep -q arm64
+          for f in Capacitor Cordova CapacitorCommunityBackgroundGeolocation MamiPowerIos; do test -d $A/Frameworks/$f.framework || { echo "missing $f.framework"; exit 1; }; done
+          test -f $A/public/index.html && test -f $A/capacitor.config.json
+          grep -q MamiPowerPlugin $A/capacitor.config.json
+          # the Firebase configuration comes from .env.production (written by the setup workflow)
+          pid=$(grep -s '^VITE_FIREBASE_PROJECT_ID=' .env.production | cut -d= -f2)
+          db=$(grep -s '^VITE_FIREBASE_DATABASE_URL=' .env.production | cut -d= -f2)
+          if [ -n "$pid" ]; then
+            grep -rqF "$pid" $A/public/assets/ || { echo "::error::.env.production names project $pid, but it is not in the app"; exit 1; }
+            grep -rqF "$db" $A/public/assets/ || { echo "::error::the Realtime Database address is not in the app"; exit 1; }
+            echo "Firebase project $pid and its Realtime Database are in the app"
+          else
+            echo "::notice::No Firebase variables: this IPA runs in demo mode"
+          fi
+          echo "IPA looks complete"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.dev_url && 'Mami-ipa-live-reload' || 'Mami-ipa' }}
+          path: Mami.ipa
+      - name: Put it on the download page
+        if: ${{ !inputs.dev_url && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete mami-ios --yes --cleanup-tag 2>/dev/null || true
+          pid=$(grep -s '^VITE_FIREBASE_PROJECT_ID=' .env.production | cut -d= -f2)
+          mode=$([ -n "$pid" ] && echo "live crew (Firebase project $pid)" || echo "demo mode")
+          gh release create mami-ios Mami.ipa selftest-out/*.png \
+            --target "$GITHUB_SHA" \
+            --title "Mami for iPhone (build ${MAMI_VERSION_CODE})" \
+            --notes "Unsigned IPA: install it with Sideloadly or AltStore and your Apple ID (see README.md, 'iPhone'). It passed the self-test in the iOS Simulator (report and screenshots in the workflow run). Build ${MAMI_VERSION_CODE}, ${mode}." \
+            --prerelease

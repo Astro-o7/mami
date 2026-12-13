@@ -1,0 +1,46 @@
+name: Mami map data
+
+# Pulls exact Zettersfeld pistes/lifts from OpenStreetMap and terrain tiles for the map,
+# then commits them to the branch. Runs on demand or when this file changes.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/mami-map-data.yml
+      - scripts/fetch-osm.mjs
+      - scripts/fetch-tiles.mjs
+      - scripts/fetch-dem.mjs
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        working-directory: .
+        run: npm ci --no-audit --no-fund
+      - name: OpenStreetMap pistes and lifts
+        working-directory: .
+        run: node scripts/fetch-osm.mjs
+      - name: Elevation grid
+        working-directory: .
+        run: node scripts/fetch-dem.mjs
+      - name: Terrain tiles
+        working-directory: .
+        continue-on-error: true
+        run: node scripts/fetch-tiles.mjs
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add src/data/resort.osm.json src/data/osm-raw.json public/dem
+          git add public/tiles 2>/dev/null || true
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git commit -m "Update Zettersfeld map data from OpenStreetMap"
+          git push

@@ -1,0 +1,191 @@
+name: Mami Firebase setup
+
+# Connects Mami to the group's Firebase project, all of it from one service-account key:
+#   1. the web-app configuration (made if there is no web app yet) and the Realtime Database address
+#   2. Email/Password sign-in on, Firestore there
+#   3. the security rules of Firestore and the Realtime Database published
+#   4. the group code in both databases (from the MAMI_GROUP_CODE secret, never printed)
+#   5. the configuration written to .env.production and committed: every build after this is live
+#   6. a check from outside: nobody without the code reads anything
+# Safe to run again. Needs the repository secrets FIREBASE_SERVICE_ACCOUNT (the key's JSON) and, the
+# first time, MAMI_GROUP_CODE. It only runs when started by hand.
+on:
+  workflow_dispatch:
+  # only so GitHub lists the workflow while it lives on a branch; the job itself runs by hand only
+  push:
+    paths:
+      - '.github/workflows/mami-firebase-setup.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  setup:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Sign in with the service account
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::error::The repository secret FIREBASE_SERVICE_ACCOUNT is missing (see README.md, 'Automatic setup')."
+            exit 1
+          fi
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          P=$(jq -r .project_id "$RUNNER_TEMP/sa.json")
+          [ -n "$P" ] && [ "$P" != null ] || { echo "::error::FIREBASE_SERVICE_ACCOUNT is not a service-account key (no project_id)."; exit 1; }
+          echo "PROJECT=$P" >> "$GITHUB_ENV"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+          gcloud auth activate-service-account --key-file "$RUNNER_TEMP/sa.json" --quiet
+          echo "### Firebase project \`$P\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 1. The web-app configuration and the Realtime Database
+        run: |
+          fb() { npx -y firebase-tools@13 "$@" --project "$PROJECT" --non-interactive; }
+          APP=$(fb apps:list WEB --json | jq -r '.result[0].appId // empty')
+          if [ -z "$APP" ]; then
+            APP=$(fb apps:create WEB Mami --json | jq -r '.result.appId')
+            echo "- made a web app" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          fb apps:sdkconfig WEB "$APP" --json | jq '.result.sdkConfig' > "$RUNNER_TEMP/sdk.json"
+          if [ -z "$(jq -r '.apiKey // empty' "$RUNNER_TEMP/sdk.json")" ] || [ -z "$(jq -r '.projectId // empty' "$RUNNER_TEMP/sdk.json")" ]; then
+            echo "::error::Firebase returned no web configuration for app $APP."
+            exit 1
+          fi
+          DB=$(jq -r '.databaseURL // empty' "$RUNNER_TEMP/sdk.json")
+          if [ -z "$DB" ]; then
+            DB=$(fb database:instances:list --json 2>/dev/null | grep -oE 'https://[a-z0-9-]+(\.[a-z0-9-]+)*\.(firebasedatabase\.app|firebaseio\.com)' | head -1)
+          fi
+          if [ -z "$DB" ]; then
+            echo "::error::No Realtime Database found: create it in the Firebase console (Build > Realtime Database, location europe-west1, locked mode) and run this again."
+            exit 1
+          fi
+          echo "DB=$DB" >> "$GITHUB_ENV"
+          {
+            echo "# Made by the 'Mami Firebase setup' workflow. The web-app configuration is not secret:"
+            echo "# it is in every copy of the app. The group code is not here (it is checked on the server)."
+            for k in apiKey:API_KEY authDomain:AUTH_DOMAIN projectId:PROJECT_ID storageBucket:STORAGE_BUCKET messagingSenderId:MESSAGING_SENDER_ID appId:APP_ID; do
+              echo "VITE_FIREBASE_${k#*:}=$(jq -r ".${k%%:*} // empty" "$RUNNER_TEMP/sdk.json")"
+            done
+            echo "VITE_FIREBASE_DATABASE_URL=$DB"
+          } > .env.production
+          grep -c '=.\+' .env.production
+          echo "- web app \`$APP\`, Realtime Database $DB" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 2. Email/Password sign-in and Firestore
+        run: |
+          T=$(gcloud auth print-access-token)
+          H=(-H "Authorization: Bearer $T" -H "X-Goog-User-Project: $PROJECT" -H "Content-Type: application/json")
+          cfg=$(curl -sS "${H[@]}" "https://identitytoolkit.googleapis.com/admin/v2/projects/$PROJECT/config")
+          if [ "$(echo "$cfg" | jq -r '.signIn.email.enabled // false')" = true ]; then
+            echo "- Email/Password sign-in was already on" >> "$GITHUB_STEP_SUMMARY"
+          else
+            r=$(curl -sS -X PATCH "${H[@]}" "https://identitytoolkit.googleapis.com/admin/v2/projects/$PROJECT/config?updateMask=signIn.email.enabled,signIn.email.passwordRequired" -d '{"signIn":{"email":{"enabled":true,"passwordRequired":true}}}')
+            if [ "$(echo "$r" | jq -r '.signIn.email.enabled // false')" = true ]; then
+              echo "- switched Email/Password sign-in on" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::error::Could not switch on Email/Password sign-in: $(echo "$r" | jq -c '.error // .' | cut -c1-300). Do it in the console (Authentication > Sign-in method) or give the service account the 'Firebase Admin' role."
+              exit 1
+            fi
+          fi
+          code=$(curl -sS -o /dev/null -w '%{http_code}' "${H[@]}" "https://firestore.googleapis.com/v1/projects/$PROJECT/databases/(default)")
+          if [ "$code" = 200 ]; then
+            echo "- Firestore is there" >> "$GITHUB_STEP_SUMMARY"
+          else
+            r=$(curl -sS -X POST "${H[@]}" "https://firestore.googleapis.com/v1/projects/$PROJECT/databases?databaseId=(default)" -d '{"type":"FIRESTORE_NATIVE","locationId":"europe-west1"}')
+            if echo "$r" | jq -e '.name' >/dev/null; then
+              echo "- created Firestore (europe-west1)" >> "$GITHUB_STEP_SUMMARY"
+              sleep 30
+            else
+              echo "::error::No Firestore, and could not create it: $(echo "$r" | jq -c '.error // .' | cut -c1-300). Create it in the console (Build > Firestore Database, europe-west1)."
+              exit 1
+            fi
+          fi
+
+      - name: 3. Publish the security rules
+        run: |
+          npx -y firebase-tools@13 deploy --only firestore:rules,database --project "$PROJECT" --non-interactive
+          echo "- published firestore.rules and database.rules.json" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 4. The group code in both databases
+        env:
+          CODE: ${{ secrets.MAMI_GROUP_CODE }}
+        run: |
+          T=$(gcloud auth print-access-token --scopes=https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/userinfo.email,https://www.googleapis.com/auth/firebase.database)
+          echo "::add-mask::$T"
+          H=(-H "Authorization: Bearer $T" -H "Content-Type: application/json")
+          FS="https://firestore.googleapis.com/v1/projects/$PROJECT/databases/(default)/documents/config/group"
+          if [ -n "$CODE" ]; then
+            echo "::add-mask::$CODE"
+            body=$(jq -cn --arg c "$CODE" '{fields:{code:{stringValue:$c}}}')
+            curl -sSf -o /dev/null -X PATCH "${H[@]}" "$FS?updateMask.fieldPaths=code" -d "$body"
+            curl -sSf -o /dev/null -X PUT "${H[@]}" "$DB/config/code.json" -d "$(jq -cn --arg c "$CODE" '$c')"
+            echo "- set the group code (from MAMI_GROUP_CODE) in Firestore and the Realtime Database" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # both must hold the same code, or nobody can join the live map
+          a=$(curl -sS "${H[@]}" "$FS" | jq -r '.fields.code.stringValue // empty')
+          b=$(curl -sS "${H[@]}" "$DB/config/code.json" | jq -r '. // empty')
+          if [ -z "$a" ] || [ -z "$b" ]; then
+            echo "::error::The group code is missing in $([ -z "$a" ] && echo Firestore) $([ -z "$b" ] && echo 'the Realtime Database'): add the repository secret MAMI_GROUP_CODE and run this again."
+            exit 1
+          fi
+          if [ "${a^^}" != "${b^^}" ]; then
+            echo "::error::The group code differs between Firestore and the Realtime Database: set MAMI_GROUP_CODE and run this again."
+            exit 1
+          fi
+          echo "- the group code is the same in both databases" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 5. Check from outside (no account, no code)
+        run: |
+          set -a; . ./.env.production; set +a
+          live=$(curl -s -o /dev/null -w '%{http_code}' "$VITE_FIREBASE_DATABASE_URL/live.json")
+          cfg=$(curl -s -o /dev/null -w '%{http_code}' "$VITE_FIREBASE_DATABASE_URL/config.json")
+          fs=$(curl -s -o /dev/null -w '%{http_code}' "https://firestore.googleapis.com/v1/projects/$PROJECT/databases/(default)/documents/config/group?key=$VITE_FIREBASE_API_KEY")
+          # a sign-up with the web key works (Email/Password on); the account is removed again
+          r=$(curl -sS "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$VITE_FIREBASE_API_KEY" -H 'Content-Type: application/json' -d "{\"email\":\"setup-check-$GITHUB_RUN_ID@example.com\",\"password\":\"check-$GITHUB_RUN_ID-pw\",\"returnSecureToken\":true}")
+          tok=$(echo "$r" | jq -r '.idToken // empty')
+          if [ -n "$tok" ]; then
+            echo "::add-mask::$tok"
+            # signed in, but never joined with the code: still sees nothing
+            live2=$(curl -s -o /dev/null -w '%{http_code}' "$VITE_FIREBASE_DATABASE_URL/live.json?auth=$tok")
+            curl -sS -o /dev/null "https://identitytoolkit.googleapis.com/v1/accounts:delete?key=$VITE_FIREBASE_API_KEY" -H 'Content-Type: application/json' -d "{\"idToken\":\"$tok\"}"
+          fi
+          echo "live map without an account: $live, config: $cfg, Firestore config: $fs, signed in without the code: ${live2:-no sign-up ($(echo "$r" | jq -r '.error.message // "?"'))}"
+          ok=true
+          [ "$live" = 401 ] || ok=false
+          [ "$cfg" = 401 ] || ok=false
+          [ "$fs" = 403 ] || ok=false
+          [ -n "$tok" ] && [ "$live2" = 401 ] || ok=false
+          if $ok; then
+            echo "- checked from outside: without the code nobody reads the live map, the code or Firestore; sign-up works" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::The check from outside failed (live $live, config $cfg, Firestore $fs, signed in without code ${live2:-none}): the rules are not as they should be."
+            exit 1
+          fi
+
+      - name: 6. Commit the configuration
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .env.production
+          if git diff --cached --quiet; then
+            echo "- .env.production was already up to date" >> "$GITHUB_STEP_SUMMARY"
+          else
+            git commit -m "Mami: Firebase configuration for project $PROJECT (from the setup workflow)"
+            git push
+            echo "- committed .env.production: the next builds are live" >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -57,7 +57,7 @@ The **Mami Firebase setup** workflow does steps 2–7 below by itself from one k
 3. **Actions → Mami Firebase setup → Run workflow.** It fetches the web-app configuration, switches on
    Email/Password sign-in, checks Firestore, publishes both rules files, puts the group code in both
    databases, checks from outside that nobody without the code reads anything, and commits the
-   configuration as `mami/.env.production`. Every Android, iPhone and web build after that is live.
+   configuration as `.env.production`. Every Android, iPhone and web build after that is live.
 
 The Realtime Database must exist first (Build → Realtime Database, `europe-west1`, locked mode). The
 key can do a lot: once the setup has run, you can delete the secret (and the key under Service

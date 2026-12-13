@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
 
 const [S, W, N, E] = [46.832, 12.73, 46.892, 12.812];
 const ZOOMS = [12, 13, 14, 15, 16];
-const UA = { 'User-Agent': 'MamiSkiApp/1.0 (personal group ski app; github.com/Astro-o7/Claude-Code)' };
+const UA = { 'User-Agent': 'MamiSkiApp/1.0 (personal group ski app; github.com/Astro-o7/mami)' };
 const STYLES = {
   // clean white relief, like a printed piste map
   snow: { ext: 'jpg', url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/${z}/${y}/${x}` },
