@@ -1,0 +1,190 @@
+// Test mode: the location test shares like a ski day (but records none), measures the gaps, and
+// the battery test works out a ski day's cost. Simulated days never reach the crew's rankings.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RawFix } from './tracker/types';
+import type { LiveLocation, MemberStats } from './backend/types';
+
+const h = vi.hoisted(() => ({
+  feed: null as null | ((f: RawFix) => void),
+  stopped: 0,
+  journal: [] as RawFix[],
+  native: false
+}));
+
+vi.mock('./tracker/source', () => ({
+  STILL_DISTANCE: 40,
+  startFixSource: async (onFix: (f: RawFix) => void) => {
+    h.feed = onFix;
+    return { stop: () => void h.stopped++, setMode() {} };
+  }
+}));
+vi.mock('./power', () => ({
+  drainJumps: async () => [],
+  startJumps: async () => false,
+  stopJumps: async () => {},
+  showOngoing: async () => {},
+  askNotifications: async () => false,
+  onStopTap() {},
+  isAndroidApp: () => false,
+  isIosApp: () => false,
+  hasNativePower: () => h.native,
+  showNotification: async () => 'none',
+  watchBattery: () => () => {},
+  drainBattery: async () => [],
+  hideOngoing: async () => {},
+  saverNudge: async () => {},
+  cancelSaverNudge: async () => {},
+  batteryStatus: async () => ({ exempt: 'ok', saver: 'ok', notifications: 'ok' }),
+  batteryNow: async () => ({ level: 81, charging: false }),
+  drainFixes: async () => {
+    const fixes = h.journal;
+    h.journal = [];
+    return { fixes, stopAt: 0 };
+  }
+}));
+
+const sent: (LiveLocation | null)[] = [];
+const backend = {
+  mode: 'firebase',
+  publishLocation: async (l: LiveLocation | null) => void sent.push(l),
+  publishTrack: async () => {},
+  publishStats: async () => {},
+  onJumps: () => () => {},
+  addJump: async () => {}
+};
+
+async function setup() {
+  const { store } = await import('./store');
+  store.set({ me: { uid: 'u1', name: 'Mo', color: '#7CC4FF' }, backend: backend as never, tracking: false, locTest: undefined });
+  store.set((s) => ({ settings: { ...s.settings, shareLocation: true } }));
+  return { store, tm: await import('./testmode') };
+}
+
+// walking north from Amersfoort station, 1.5 m/s, one fix a second
+const fix = (i: number, t0: number, o: Partial<RawFix> = {}): RawFix => ({ t: t0 + i * 1000, lat: 52.153 + i * 1.5 * 9e-6, lng: 5.373, alt: 5, acc: 8, speed: 1.5, heading: 0, ...o });
+
+describe('location test', () => {
+  beforeEach(() => {
+    sent.length = 0;
+    h.journal = [];
+    h.native = false;
+  });
+
+  it('shares like a ski day: the first fix, then after 20 s and 40 m, or 2 min standing', async () => {
+    const { store, tm } = await setup();
+    expect(await tm.startLocTest()).toBeNull();
+    const t0 = 1_700_000_000_000;
+    for (let i = 0; i <= 60; i++) h.feed!(fix(i, t0));
+    const lt = store.get().locTest!;
+    expect(lt.fixes).toHaveLength(61);
+    // 0 s (first), then 21 s (31.5 m moved: not yet 40 m)… 27 s (40.5 m), 54 s
+    expect(lt.sent.map((t) => (t - t0) / 1000)).toEqual([0, 27, 54]);
+    expect(sent).toHaveLength(3);
+    expect(sent[0]).toMatchObject({ uid: 'u1', name: 'Mo', activity: 'ski' });
+    // standing still: only the two-minute heartbeat
+    const still = { lat: 52.2, lng: 5.373, speed: 0 };
+    for (let i = 61; i <= 400; i++) h.feed!(fix(i, t0, still));
+    const after = store.get().locTest!.sent.slice(3).map((t) => (t - t0) / 1000);
+    // moved far (to 52.2) 7 s after the last send: out once the 20 s are up, then the heartbeat
+    expect(after).toEqual([75, 196, 317]);
+    expect(sent[3]).toMatchObject({ activity: 'idle' });
+    await tm.stopLocTest();
+    expect(store.get().locTest).toBeUndefined();
+    expect(sent[sent.length - 1]).toBeNull(); // the test dot leaves the map
+    expect(h.stopped).toBeGreaterThan(0);
+  });
+
+  it('measures the gaps and the top speed, and ignores inaccurate jumps for it', async () => {
+    const { store, tm } = await setup();
+    await tm.startLocTest();
+    const t0 = Date.now();
+    h.feed!(fix(0, t0));
+    h.feed!(fix(1, t0, { speed: 30 })); // 108 km/h on a train
+    h.feed!(fix(95, t0, { speed: null, acc: 200, lat: 52.3 })); // 95 s later, a wild jump
+    const lt = store.get().locTest!;
+    expect(lt.maxGap).toBe(94_000);
+    expect(lt.topSpeed).toBe(30);
+    expect(lt.fixes[2].v).toBeLessThanOrEqual(60); // capped at what the rules allow
+    expect(tm.longestSendGap({ ...lt, since: t0, sent: [t0, t0 + 95_000] }, t0 + 100_000)).toBe(95_000);
+    await tm.stopLocTest();
+  });
+
+  it('refuses while a ski day is recorded, and takes in the journal of the apps', async () => {
+    const { store, tm } = await setup();
+    store.set({ tracking: true });
+    expect(await tm.startLocTest()).toBe('tracking');
+    expect(store.get().locTest).toBeUndefined();
+    store.set({ tracking: false });
+    h.native = true;
+    await tm.startLocTest();
+    const t0 = Date.now();
+    h.feed!(fix(0, t0));
+    h.journal = [fix(1, t0), fix(2, t0), fix(0, t0)]; // the page slept; one already seen
+    await tm.catchUpLocTest();
+    expect(store.get().locTest!.fixes.map((f) => f.t - t0)).toEqual([0, 1000, 2000]);
+    await tm.stopLocTest();
+  });
+});
+
+describe('battery test', () => {
+  it('keeps start and end and works out a 7-hour day', async () => {
+    const { tm } = await setup();
+    const now = vi.spyOn(Date, 'now');
+    now.mockReturnValue(1_000_000);
+    tm.startBatteryTest(90, 'pocket-web');
+    expect(tm.batteryTests()[0]).toMatchObject({ startPct: 90, what: 'pocket-web' });
+    now.mockReturnValue(1_000_000 + 2 * 3_600_000);
+    tm.endBatteryTest(74);
+    const b = tm.batteryTests()[0];
+    expect(tm.drainPerHour(b)).toBe(8);
+    // a second one, too short to say
+    tm.startBatteryTest(74, 'normal');
+    now.mockReturnValue(1_000_000 + 2 * 3_600_000 + 5 * 60_000);
+    tm.endBatteryTest(74);
+    expect(tm.drainPerHour(tm.batteryTests()[1])).toBeNull();
+    tm.removeBatteryTest(b.start);
+    expect(tm.batteryTests()).toHaveLength(1);
+    now.mockRestore();
+    expect(await tm.phoneBattery()).toBe(81);
+  });
+});
+
+describe('the crew never sees a test', () => {
+  it('leaves simulated days out of the published stats, with the real group', async () => {
+    const { store } = await setup();
+    const services = await import('./services');
+    const published: MemberStats[] = [];
+    store.set({ backend: { ...backend, publishStats: async (s: MemberStats) => void published.push(s) } as never });
+    const { analyzeDay } = await import('./tracker/analyze');
+    await services.simulateDay();
+    expect(Object.values(store.get().days).some((d) => d.simulated)).toBe(true);
+    await services.publishStats();
+    const st = published[published.length - 1];
+    expect(st.days).toBe(0);
+    expect(st.skiDistance).toBe(0);
+    expect(st.dev).toBe('web');
+    // in demo mode (nobody else) they count, to explore the app
+    store.set({ backend: { ...backend, mode: 'demo', publishStats: async (s: MemberStats) => void published.push(s) } as never });
+    await services.publishStats();
+    expect(published[published.length - 1].days).toBe(1);
+    void analyzeDay;
+  });
+});
+
+describe('at home during ski hours', () => {
+  it('ends auto mode’s wait for a lift, and no auto start interrupts the test', async () => {
+    h.native = false; // the website at home
+    const { store, tm } = await setup();
+    const services = await import('./services');
+    store.set((s) => ({ settings: { ...s.settings, autoTrack: true, autoStop: '23:59' } }));
+    await services.startTracking({ standby: true });
+    expect(store.get()).toMatchObject({ tracking: true, standby: true });
+    expect(await tm.startLocTest()).toBeNull();
+    expect(store.get().tracking).toBe(false);
+    expect(store.get().locTest).toBeTruthy();
+    await tm.stopLocTest();
+    // after the test auto mode waits for the first lift again (before 7 in the morning it doesn't)
+    expect(store.get().tracking).toBe(new Date().getHours() >= 7);
+    if (store.get().tracking) await services.stopTracking();
+  });
+});

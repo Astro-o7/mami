@@ -109,9 +109,34 @@ export const hideOngoing = () => (hasNativePower() ? Power.untrack().catch(() =>
  * A notification while Mami isn't on screen: the phone's own in the apps (a web page inside an
  * app has no Notification API), the browser's on the web (only when allowed there).
  */
-export function showNotification(o: { id: string; title: string; body: string }) {
-  if (hasNativePower()) return void Power.notifyUser(o).catch(() => {});
-  if ('Notification' in window && Notification.permission === 'granted') new Notification(o.title, { body: o.body, icon: '/icon-192.png', tag: o.id });
+export async function showNotification(o: { id: string; title: string; body: string }): Promise<'app' | 'worker' | 'page' | 'blocked' | 'none'> {
+  if (hasNativePower()) {
+    try {
+      await Power.notifyUser(o);
+      return 'app';
+    } catch {
+      return 'none';
+    }
+  }
+  if (!('Notification' in window)) return 'none';
+  if (Notification.permission !== 'granted') return 'blocked';
+  const opts = { body: o.body, icon: '/icon-192.png', badge: '/icon-192.png', tag: o.id };
+  // phones only show notifications through the service worker (new Notification() throws there)
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) {
+      await reg.showNotification(o.title, opts);
+      return 'worker';
+    }
+  } catch {
+    /* try the page's own below */
+  }
+  try {
+    new Notification(o.title, opts);
+    return 'page';
+  } catch {
+    return 'none';
+  }
 }
 
 export const askNotifications = () => (hasNativePower() ? Power.requestNotifications().then((r) => r.granted).catch(() => false) : Promise.resolve(false));

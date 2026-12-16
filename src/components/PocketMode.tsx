@@ -14,22 +14,25 @@ export function PocketMode() {
   const on = useStore((s) => s.pocket);
   const live = useStore((s) => s.live);
   const gpsError = useStore((s) => s.gpsError);
+  if (!on) return null;
+  return <PocketScreen last={live?.t} error={gpsError} onUnlock={() => void setPocket(false)} />;
+}
+
+/** The black pocket screen itself; the location test uses it too. */
+export function PocketScreen({ last, error, onUnlock, label }: { last?: number; error?: string; onUnlock: () => void; label?: string }) {
   const [hold, setHold] = useState(0); // 0..1
   const [spot, setSpot] = useState({ x: 50, y: 45 });
   const [, tick] = useState(0);
   const timer = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!on) return;
     const drift = setInterval(() => setSpot({ x: 25 + Math.random() * 50, y: 25 + Math.random() * 50 }), 30_000);
     const clock = setInterval(() => tick((n) => n + 1), 5000);
     return () => {
       clearInterval(drift);
       clearInterval(clock);
     };
-  }, [on]);
-
-  if (!on) return null;
+  }, []);
 
   const stop = () => {
     if (timer.current != null) cancelAnimationFrame(timer.current);
@@ -43,7 +46,7 @@ export function PocketMode() {
       const p = (performance.now() - t0) / HOLD_MS;
       if (p >= 1) {
         stop();
-        void setPocket(false);
+        onUnlock();
         return;
       }
       setHold(p);
@@ -52,7 +55,7 @@ export function PocketMode() {
     timer.current = requestAnimationFrame(step);
   };
 
-  const age = live ? Math.max(0, Math.round((Date.now() - live.t) / 1000)) : null;
+  const age = last ? Math.max(0, Math.round((Date.now() - last) / 1000)) : null;
   const agoText = age == null ? t('waiting for GPS…', 'wacht op GPS…') : age < 60 ? t(`last position ${age} s ago`, `laatste positie ${age} s geleden`) : t(`last position ${Math.round(age / 60)} min ago`, `laatste positie ${Math.round(age / 60)} min geleden`);
 
   return (
@@ -68,8 +71,8 @@ export function PocketMode() {
       data-testid="pocket"
     >
       <div className="pocket-info" style={{ left: `${spot.x}%`, top: `${spot.y}%` }}>
-        <div>{t('Mami is sharing your location', 'Mami deelt je locatie')}</div>
-        <div>{gpsError && (age == null || age > 30) ? (gpsError === 'denied' ? t('Location not allowed', 'Locatie niet toegestaan') : t('No GPS signal', 'Geen GPS-signaal')) : agoText}</div>
+        <div>{label ?? t('Mami is sharing your location', 'Mami deelt je locatie')}</div>
+        <div>{error && (age == null || age > 30) ? (error === 'denied' ? t('Location not allowed', 'Locatie niet toegestaan') : t('No GPS signal', 'Geen GPS-signaal')) : agoText}</div>
         <div className="pocket-hint">{t('Hold your finger here to unlock', 'Houd je vinger op het scherm om te ontgrendelen')}</div>
       </div>
       {hold > 0 && (

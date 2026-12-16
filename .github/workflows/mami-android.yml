@@ -80,8 +80,19 @@ jobs:
           retention-days: 5
           name: Mami-apk
           path: Mami.apk
+      - name: Put it on the website
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          MAMI_SITE: https://mami-tracker.vercel.app
+        run: |
+          # dist/ is this build's web app (built above for the app); the APK goes next to it
+          cp Mami.apk dist/mami.apk
+          bash scripts/deploy-site.sh dist
       - name: Put it on the download page
         if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
+        # GitHub refuses this repository's token for releases (403); the website is the download
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           HAS_KEY: ${{ secrets.MAMI_KEYSTORE_B64 != '' }}

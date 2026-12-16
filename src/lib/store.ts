@@ -67,6 +67,12 @@ export interface State {
   onPark?: boolean;
   /** pocket mode (web): screen black and kept on, sharing your position */
   pocket?: boolean;
+  /** test mode: the location test at home (no ski day recorded) */
+  locTest?: import('./testmode').LocTest;
+  /** pocket mode for the location test */
+  pocketTest?: boolean;
+  /** asks the app to switch to a tab (from a page that isn't the tab bar) */
+  goTab?: 'ski' | 'map' | 'crew' | 'me';
   /** achievements just unlocked, to celebrate one by one */
   celebrate?: string[];
   /** asking to switch battery saver off (day start) or back on (day end) */
@@ -90,7 +96,7 @@ export interface State {
   /** jumps per day */
   air: Record<string, DayJump[]>;
   /** full-screen story pages */
-  overlay?: { kind: 'recap'; date: string } | { kind: 'wrapped' } | { kind: 'replay'; date: string } | { kind: 'settings' } | { kind: 'park' } | { kind: 'evening'; date: string } | { kind: 'jumps' } | { kind: 'compare'; uid: string };
+  overlay?: { kind: 'recap'; date: string } | { kind: 'wrapped' } | { kind: 'replay'; date: string } | { kind: 'settings' } | { kind: 'park' } | { kind: 'evening'; date: string } | { kind: 'jumps' } | { kind: 'compare'; uid: string } | { kind: 'test' };
   /** photo open in the full-screen viewer (on top of any page) */
   viewPhoto?: string;
 }

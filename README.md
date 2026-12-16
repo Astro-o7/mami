@@ -157,9 +157,23 @@ The same app as a website, for iPhones (Safari → Share → **Add to Home Scree
 
 The group's address is **https://mami-tracker.vercel.app** (added under Vercel → project mami → Settings → Domains; the workflow checks that one after each deploy).
 
-After that the site updates by itself on every push that changes the app, and after every new Android release. The latest `Mami.apk` is on the site as `/mami.apk`: Android visitors get a card "Haal de Android-app" with a download button (the app tracks with the screen off, the website can't), iPhone visitors in Safari get a tip to put Mami on their home screen. Both can be closed and stay away.
+After that the site updates by itself on every push that changes the app. A new Android build started by hand (Actions → Mami Android app → Run workflow) puts itself on the site as `/mami.apk`: Android visitors get a card "Haal de Android-app" with a download button (the app tracks with the screen off, the website can't), iPhone visitors in Safari get a tip to put Mami on their home screen. Both can be closed and stay away.
 
 On an iPhone the website tracks only while Mami is on screen. Use **pocket mode** (the button on the Ski screen): it keeps the screen on but nearly black, so Mami keeps sharing your position and recording your day with the phone in your pocket.
+
+## Test mode (at home, before the trip)
+
+Settings › Try out › **Test mode**: try everything far from Zettersfeld. Nothing in it counts for your ski days, records or the crew's rankings (simulated days and demo rides stay on the phone; with the real group they're left out of the stats the crew sees).
+
+| | |
+|---|---|
+| **Location** | Shares your position over the same live connection as on the slopes, at the same rhythm (every 20 s while moving, every 2 min standing still), on an ordinary street map of where you are, with everyone else who's testing. Shows the last GPS fix, how often it went out and the longest gaps, so pocket mode can be checked on an iPhone. Auto mode's wait for the first lift steps aside during the test. |
+| **Speed** | Big km/h and accuracy, to compare with a car's or bike's speedometer. |
+| **Battery** | Type the % at the start and the end (Android fills it in itself); Mami keeps the times and works out % per hour and what a ski day from 9 to 4 costs. |
+| **Crew** | Everyone who opened Mami: when last seen, on which device (Android app, iPhone home screen, iPhone in Safari, …) and build, and whether their location came through. |
+| **More** | A demo ride on Zettersfeld in real time (the crew sees your dot on the mountain map), a simulated whole day for the day screens, and a notification test. |
+
+Tested in Chromium and WebKit with a moving GPS around Amersfoort (`scripts/testmode-test.mjs`, in CI).
 
 ## The Zettersfeld piste map
 

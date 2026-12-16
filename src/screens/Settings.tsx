@@ -303,6 +303,12 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
 
 
           <Group id="try" title={t('Try out', 'Uitproberen')}>
+            <button className="btn primary block" style={{ marginBottom: 12 }} onClick={() => store.set({ overlay: { kind: 'test' } })} data-testid="open-test">
+              🧪 {t('Test mode', 'Testmodus')}
+            </button>
+            <div className="sub" style={{ marginBottom: 14 }}>
+              {t('Location, battery, crew and notification tests for at home.', 'Locatie-, batterij-, crew- en meldingstests voor thuis.')}
+            </div>
             <div className="sub" style={{ marginBottom: 10 }}>
               {t('Not on the mountain yet? Make a realistic ski day to explore the app.', 'Nog niet op de berg? Maak een realistische skidag om de app te verkennen.')}
             </div>

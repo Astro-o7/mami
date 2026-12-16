@@ -40,6 +40,7 @@ jobs:
   # Pocket mode for iPhones without the app, in WebKit (Safari's engine) and Chromium: a phone-sized
   # browser with a moving GPS, the black screen, staying awake, unlocking, recording on.
   pocket-mode:
+    name: Pocket mode and test mode (browser)
     # Playwright 1.49's WebKit needs the system libraries of Ubuntu 24.04
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -71,3 +72,16 @@ jobs:
         run: node scripts/pocket-test.mjs http://localhost:4173/ webkit
       - name: Pocket mode in Chromium
         run: node scripts/pocket-test.mjs http://localhost:4173/ chromium
+      - name: Test mode in WebKit (Safari)
+        run: node scripts/testmode-test.mjs http://localhost:4173/ webkit
+      - name: Test mode in Chromium
+        run: node scripts/testmode-test.mjs http://localhost:4173/ chromium
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        # the account's artifact storage can be full: the checks are what counts
+        continue-on-error: true
+        with:
+          retention-days: 5
+          name: testmode-screens
+          path: testmode-*.png

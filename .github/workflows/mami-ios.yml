@@ -148,6 +148,8 @@ jobs:
           name: ${{ inputs.dev_url && 'Mami-ipa-live-reload' || 'Mami-ipa' }}
           path: Mami.ipa
       - name: Put it on the download page
+        # GitHub refuses this repository's token for releases (403): the IPA stays with the run
+        continue-on-error: true
         if: ${{ !inputs.dev_url && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')) }}
         env:
           GH_TOKEN: ${{ github.token }}

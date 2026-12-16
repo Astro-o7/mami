@@ -1,7 +1,8 @@
 name: Mami website
 
 # The website on Vercel: the web app for iPhones (with pocket mode) and anyone without the app, and
-# the Android app to download (/mami.apk, the latest release). Live with the group's Firebase once
+# the Android app to download (/mami.apk: the Android workflow puts a new one there itself; this
+# one keeps the APK that's live). Live with the group's Firebase once
 # .env.production exists (the 'Mami Firebase setup' workflow writes it).
 # Needs the repository secret VERCEL_TOKEN (vercel.com > Account Settings > Tokens).
 on:
@@ -16,11 +17,8 @@ on:
       - 'vercel.json'
       - '.env.production'
       - 'package.json'
+      - 'scripts/deploy-site.sh'
       - '.github/workflows/mami-web.yml'
-  # a new Android build on the download page: put it on the website too
-  workflow_run:
-    workflows: ['Mami Android app']
-    types: [completed]
 
 concurrency:
   group: mami-web
@@ -31,7 +29,6 @@ permissions:
 
 jobs:
   deploy:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -39,6 +36,8 @@ jobs:
         working-directory: .
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      # the address the group uses (Vercel > Project > Settings > Domains)
+      MAMI_SITE: https://mami-tracker.vercel.app
       MAMI_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
@@ -59,36 +58,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release download mami-apk -p Mami.apk -O dist/mami.apk --repo "$GITHUB_REPOSITORY" 2>/dev/null; then
-            ls -la dist/mami.apk
+          # the one on the website now (the Android workflow put it there), else the release
+          type=$(curl -sI "$MAMI_SITE/mami.apk" | tr -d '\r' | awk 'tolower($1)=="content-type:"{print $2}')
+          if [ "$type" = application/vnd.android.package-archive ] && curl -sfo dist/mami.apk "$MAMI_SITE/mami.apk"; then
+            echo "kept the APK from $MAMI_SITE"
+          elif gh release download mami-apk -p Mami.apk -O dist/mami.apk --repo "$GITHUB_REPOSITORY" 2>/dev/null; then
+            echo "took the APK from the release"
           else
-            echo "::warning::No Android release yet: the site has no app to download"
+            echo "::warning::No Android app yet: the site has none to download"
           fi
+          ls -la dist/mami.apk 2>/dev/null || true
       - name: Deploy to Vercel
-        env:
-          # the address the group uses (set under Vercel > Project > Settings > Domains)
-          MAMI_SITE: https://mami-tracker.vercel.app
-        run: |
-          if [ -z "$VERCEL_TOKEN" ]; then
-            echo "::notice::No VERCEL_TOKEN secret: built, not deployed (see README.md, 'Website')"
-            exit 0
-          fi
-          # the folder's name is the Vercel project's name: 'mami' (made on the first deploy)
-          rm -rf "$RUNNER_TEMP/mami" && cp -R dist "$RUNNER_TEMP/mami" && cp vercel.json "$RUNNER_TEMP/mami/"
-          url=$(npx -y vercel@latest deploy "$RUNNER_TEMP/mami" --prod --yes --token "$VERCEL_TOKEN" 2>"$RUNNER_TEMP/vercel.log") || { cat "$RUNNER_TEMP/vercel.log"; exit 1; }
-          cat "$RUNNER_TEMP/vercel.log" | grep -iE 'production|aliased|https://' || true
-          echo "Deployed: $url"
-          {
-            echo "### Mami website: $MODE"
-            echo "- this deployment: $url"
-            grep -oE 'https://[a-z0-9.-]+\.vercel\.app' "$RUNNER_TEMP/vercel.log" | sort -u | sed 's/^/- /'
-          } >> "$GITHUB_STEP_SUMMARY"
-          # check the public address answers and serves the app (a deployment's own URL can sit
-          # behind Vercel's login; the production alias is public)
-          site=$(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/vercel.log" | grep -oE 'Aliased[: ]+https://[a-z0-9.-]+' | head -1 | grep -oE 'https://.*')
-          site=${MAMI_SITE:-${site:-$url}}
-          echo "SITE=$site" >> "$GITHUB_ENV"
-          code=$(curl -s -o /dev/null -w '%{http_code}' "$site")
-          apk=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$site/mami.apk")
-          echo "site $site: $code, app: $apk"
-          echo "- **$site** answers $code; app: $apk" >> "$GITHUB_STEP_SUMMARY"
+        run: bash scripts/deploy-site.sh dist

@@ -65,6 +65,9 @@ export interface MemberStats {
     waits?: { l: string; t: number; s: number }[];
   };
   updatedAt: number;
+  /** what the app runs on (android-app, iphone-home, …) and its build: for the crew-check */
+  dev?: string;
+  ver?: string;
 }
 
 export interface LiveLocation {

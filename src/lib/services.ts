@@ -21,6 +21,7 @@ import { heightAt, loadDem } from './dem';
 import { noisyFix, rng, simulateFixes, skier, type SimState } from './tracker/sim';
 import { startFixSource, STILL_DISTANCE, type FixSource, type GpsMode } from './tracker/source';
 import type { DaySummary, RawFix, TrackPoint } from './tracker/types';
+import { catchUpLocTest, setLocTestHooks, stopLocTest, thisDevice } from './testmode';
 
 const TRACKING_KEY = 'mami.tracking';
 const STOPPED_KEY = 'mami.stoppedOn'; // date the user ended their day by hand
@@ -40,9 +41,11 @@ const STILL_AFTER_MS = 5 * 60_000; // standing within STILL_RADIUS this long →
 const STILL_RADIUS = 30;
 
 /** Nobody is looking: the page is in the background, or the screen is black in pocket mode. */
-const isHidden = () => (typeof document !== 'undefined' && document.visibilityState === 'hidden') || !!store.get().pocket;
+const isHidden = () => (typeof document !== 'undefined' && document.visibilityState === 'hidden') || !!store.get().pocket || !!store.get().pocketTest;
 /** Starts or stops the crew's live data to match what's on screen (set up in boot). */
 let rewatch = () => {};
+/** Call after pocket mode changes: the crew's live data stops or starts with the screen. */
+export const screenChanged = () => rewatch();
 
 let recorder = new Recorder();
 // the terrain under the pistes turns GPS speed (over the map) into speed along the snow
@@ -133,8 +136,9 @@ export async function boot() {
     watchScreen();
     if (document.visibilityState !== 'visible') return;
     // the screen lock was let go when the page went away: take it again
-    if (store.get().pocket || (store.get().tracking && store.get().settings.keepAwake)) void requestWakeLock();
+    if (store.get().pocket || store.get().pocketTest || (store.get().tracking && store.get().settings.keepAwake)) void requestWakeLock();
     void catchUp();
+    void catchUpLocTest();
     // catch the screen up on what happened in the pocket
     const s = store.get();
     if (s.tracking && s.todayPoints.length) {
@@ -151,9 +155,12 @@ export async function boot() {
  * Auto mode: during ski hours the app listens to GPS in standby and only starts the day's
  * recording once it sees you ride your first lift. Stopping by hand pauses it for the day.
  */
+setLocTestHooks({ stopStandby: () => stopTracking(), after: () => maybeAutoStart() });
+
 function maybeAutoStart() {
   const s = store.get();
-  if (!s.me || s.tracking || !s.settings.autoTrack || ls.get(STOPPED_KEY) === dateKey()) return;
+  // not during a location test at home (it would take the GPS); auto mode comes back after it
+  if (!s.me || s.tracking || s.locTest || !s.settings.autoTrack || ls.get(STOPPED_KEY) === dateKey()) return;
   const now = new Date();
   const [h, m] = (s.settings.autoStop || '16:15').split(':').map(Number);
   const end = new Date(now);
@@ -195,6 +202,7 @@ async function sampleBattery(state: 0 | 2) {
 }
 
 export async function startTracking(opts: { demo?: boolean; standby?: boolean; resume?: boolean } = {}) {
+  if (store.get().locTest) await stopLocTest(); // the test and a ski day can't share the GPS
   const s = store.get();
   if (s.tracking) return;
   rollDay();
@@ -731,6 +739,17 @@ function demoSource(onFix: (f: RawFix) => void): FixSource {
   return { stop: () => clearInterval(id), setMode() {} };
 }
 
+/** Keeps the screen on (true) or lets it sleep again (false, unless a setting wants it on). */
+export async function keepScreenOn(on: boolean): Promise<'lock' | 'video' | null> {
+  if (on) return requestWakeLock();
+  if (!store.get().settings.keepAwake && !store.get().pocket) {
+    await wakeLock?.release().catch(() => {});
+    wakeLock = null;
+  }
+  if (!store.get().pocket) await keepAwakeVideo(false);
+  return null;
+}
+
 /** Keeps the screen on: the Screen Wake Lock, or on older iPhones a tiny silent video in a loop. */
 async function requestWakeLock(): Promise<'lock' | 'video' | null> {
   try {
@@ -935,8 +954,13 @@ export async function publishStats() {
   const { me, backend } = store.get();
   if (!me || !backend) return;
   lastStatsPublish = Date.now();
-  const st = lifetime();
-  await backend.publishStats(ownSpeedOn() ? st : withoutSpeed(st)).catch(() => {});
+  // with the real group, simulated days and demo rides stay on this phone: a test never counts
+  const s = store.get();
+  const real = backend.mode !== 'demo';
+  const sim = new Set(Object.values(s.days).filter((d) => d.simulated).map((d) => d.date));
+  const st = real && sim.size ? lifetime({ days: Object.fromEntries(Object.entries(s.days).filter(([k]) => !sim.has(k))), air: Object.fromEntries(Object.entries(s.air).filter(([k]) => !sim.has(k))) }) : lifetime();
+  const out = { ...(ownSpeedOn() ? st : withoutSpeed(st)), dev: thisDevice(), ver: __MAMI_BUILD__ || 'dev' };
+  await backend.publishStats(out).catch(() => {});
 }
 
 // ---------- meetups ----------

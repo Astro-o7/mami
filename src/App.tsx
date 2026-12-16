@@ -1,3 +1,4 @@
+import { TestMode } from './screens/TestMode';
 import { useEffect, useState } from 'react';
 import { m } from 'motion/react';
 import { t } from './lib/i18n';
@@ -53,6 +54,12 @@ export function App() {
   const [pocket, setPocket] = useState(false);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [day, setDay] = useState<string | null>(null);
+  const goTab = useStore((s) => s.goTab);
+  useEffect(() => {
+    if (!goTab) return;
+    setTab(goTab);
+    store.set({ goTab: undefined });
+  }, [goTab]);
   const [seen, setSeen] = useState(() => Number(ls.get('mami.seenMeetups') || 0));
 
   useEffect(() => {
@@ -116,6 +123,7 @@ export function App() {
       {overlay?.kind === 'park' && <Park onBack={() => store.set({ overlay: undefined })} />}
       {overlay?.kind === 'jumps' && <Jumps onBack={() => store.set({ overlay: undefined })} />}
       {overlay?.kind === 'compare' && <Compare uid={overlay.uid} onBack={() => store.set({ overlay: undefined })} />}
+      {overlay?.kind === 'test' && <TestMode onBack={() => store.set({ overlay: undefined })} />}
       {overlay?.kind === 'replay' && <Replay date={overlay.date} onClose={() => store.set({ overlay: undefined })} />}
       {/* a day opens over whatever page asked for it (settings, recap, my trip) */}
       {day && <DayDetail date={day} onBack={() => setDay(null)} />}
