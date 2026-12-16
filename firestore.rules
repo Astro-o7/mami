@@ -114,6 +114,9 @@ service cloud.firestore {
       allow update: if isMember() && (
         (resource.data.by == me()
           && data().by == me()
+          // when it was made and whether the group was told are not the maker's to change (push)
+          && data().createdAt == resource.data.createdAt
+          && data().get('notified', false) == resource.data.get('notified', false)
           && text(data().title, 80) && text(data().place, 80) && optText(data(), 'note', 400) && place(data())) ||
         (data().diff(resource.data).affectedKeys().hasOnly(['rsvp'])
           && data().rsvp.diff(resource.data.rsvp).affectedKeys().hasOnly([me()])

@@ -99,6 +99,20 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
   let signingUp = false;
   const logErr = (what: string) => (e: Error) => console.warn(`Mami: ${what} listener failed`, e);
 
+  /**
+   * Asks the website's push function to buzz the rest of the group about a new meetup or SOS
+   * (api/notify.js on Vercel). Also from the phone apps, so their meetups reach the web users.
+   */
+  async function pushToGroup(meetupId: string) {
+    try {
+      const idToken = await auth.currentUser?.getIdToken();
+      if (!idToken) return;
+      const site = isNative() ? String(env.VITE_MAMI_SITE || 'https://mami-tracker.vercel.app') : '';
+      await fetch(`${site}/api/notify`, { method: 'POST', headers: { authorization: `Bearer ${idToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ meetupId }) });
+    } catch {
+      /* offline, or a local test without the function: the crew still sees it in the app */
+    }
+  }
   const requireMe = () => {
     if (!me) throw new Error('Not signed in');
     return me;
@@ -274,7 +288,8 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
     },
     async createMeetup(m) {
       const u = requireMe();
-      await addDoc(collection(db, 'meetups'), { ...m, by: u.uid, byName: u.name, createdAt: Date.now(), rsvp: { [u.uid]: 'yes' } });
+      const r = await addDoc(collection(db, 'meetups'), { ...m, by: u.uid, byName: u.name, createdAt: Date.now(), rsvp: { [u.uid]: 'yes' } });
+      void pushToGroup(r.id);
     },
     async rsvp(id, r) {
       await updateDoc(doc(db, 'meetups', id), { [`rsvp.${requireMe().uid}`]: r });
@@ -345,12 +360,12 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
       if (hasNativePower()) return askNotifications();
       if (!('Notification' in window) || !('serviceWorker' in navigator)) return false;
       if ((await Notification.requestPermission()) !== 'granted') return false;
-      const vapidKey = env.VITE_FIREBASE_VAPID_KEY;
-      if (!vapidKey) return true; // foreground notifications still work
+      // the project's own key when there is one (Chrome wants it); Safari also takes Firebase's default
+      const vapidKey = env.VITE_FIREBASE_VAPID_KEY || undefined;
       try {
         const { getMessaging, getToken, isSupported } = await import('firebase/messaging');
-        if (!(await isSupported())) return true;
-        const reg = await navigator.serviceWorker.register(`/firebase-messaging-sw.js?config=${encodeURIComponent(JSON.stringify(config))}`, { scope: '/firebase-cloud-messaging-push-scope' });
+        if (!(await isSupported())) return true; // notifications while Mami is open still work
+        const reg = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/firebase-cloud-messaging-push-scope' });
         const token = await getToken(getMessaging(app), { vapidKey, serviceWorkerRegistration: reg });
         if (token) await updateDoc(doc(db, 'members', requireMe().uid), { fcmTokens: arrayUnion(token) });
       } catch (e) {

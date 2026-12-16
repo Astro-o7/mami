@@ -1,3 +1,4 @@
+import { thisDevice } from '../lib/testmode';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Seg } from '../components/motion';
 import { t } from '../lib/i18n';
@@ -238,6 +239,9 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
               <Switch
                 checked={settings.notifications}
                 onChange={async (v) => {
+                  // iPhone: a website in Safari can't get push, only one added to the home screen
+                  if (v && backend.mode !== 'demo' && thisDevice() === 'iphone-safari')
+                    return toast('bell', t('Add Mami to your home screen first', 'Zet Mami eerst op je beginscherm'), t('Share button → “Add to Home Screen”, open Mami from that icon and switch this on there.', 'Deelknop → “Zet op beginscherm”, open Mami via dat icoon en zet dit daar aan.'), 9000);
                   if (v && !(await backend.enablePush())) return toast('bell', t('Notifications blocked', 'Meldingen geblokkeerd'), t('Allow them in your browser or phone settings.', 'Sta ze toe in je browser- of telefooninstellingen.'));
                   set({ notifications: v });
                 }}

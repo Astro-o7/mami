@@ -118,6 +118,8 @@ export async function boot() {
     subs.push(backend.onLiftStatus(onLiftStatus));
     watchScreen();
     void publishStats();
+    // the website's push address can change: hand the current one in again (no question asked)
+    if (!hasNativePower() && store.get().settings.notifications && typeof Notification !== 'undefined' && Notification.permission === 'granted') void backend.enablePush().catch(() => {});
     // resume tracking after a reload or the OS killing the app, the way it was
     const resume = resumeMode();
     if (resume && !store.get().tracking) void startTracking({ standby: resume === 'standby', resume: true });

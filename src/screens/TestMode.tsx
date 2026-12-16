@@ -205,7 +205,8 @@ function BatteryTestCard() {
   useEffect(() => {
     void phoneBattery().then((b) => {
       setAuto(b);
-      if (b != null) setPct(String(b));
+      // the phone's own level as a suggestion, never over what was typed in the meantime
+      if (b != null) setPct((p) => (p === '' ? String(b) : p));
     });
   }, [open?.start]);
 
@@ -239,6 +240,7 @@ function BatteryTestCard() {
                 disabled={!valid || n > open.startPct}
                 onClick={() => {
                   endBatteryTest(n);
+                  setPct('');
                   refresh();
                 }}
                 data-testid="battery-end"
@@ -276,6 +278,7 @@ function BatteryTestCard() {
               disabled={!valid}
               onClick={() => {
                 startBatteryTest(n, what, auto != null && n === auto);
+                setPct('');
                 refresh();
               }}
               data-testid="battery-start"

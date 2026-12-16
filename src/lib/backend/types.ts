@@ -98,6 +98,8 @@ export interface Meetup {
   note?: string;
   createdAt: number;
   rsvp: Record<string, Rsvp>;
+  /** set by the push function once the group was notified */
+  notified?: boolean;
 }
 
 export type VoteCat = 'crash' | 'style' | 'mvp';

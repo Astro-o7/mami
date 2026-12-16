@@ -87,7 +87,7 @@ accounts); run it again only to change the code or the rules.
    ```
 9. Share the URL and the group code in the group chat. On iPhone: Safari → Share → **Add to Home Screen**. On Android: Chrome → **Install app**, or the APK (below).
 
-Optional, not free: push notifications with the app fully closed need a Cloud Function, and functions need the pay-as-you-go Blaze plan. Generate a key under **Project settings → Cloud Messaging → Web Push certificates** (`VITE_FIREBASE_VAPID_KEY`) and run `(cd functions && npm install) && firebase deploy --only functions`. Without it, meetup alerts and lift news still arrive while Mami runs, also in the background while recording.
+**Push notifications on the website (free).** When someone makes a meetup or sends an SOS, everyone who switched on *Settings → Alerts → Meetups and SOS* on the website gets a notification, also with Mami closed. On an iPhone this works when Mami is on the home screen (Share → Add to Home Screen, iOS 16.4+), not in a Safari tab. The sender is `api/notify.js`, a small function that runs free on Vercel next to the site (Firebase's own functions need the paid Blaze plan): the website workflow gives it the `FIREBASE_SERVICE_ACCOUNT` secret, and the deploy check shows whether push is ready. Only the maker of a fresh meetup can trigger it, once. Chrome (Android, computers) also wants the project's own key: Firebase console → Project settings → Cloud Messaging → Web Push certificates → *Generate key pair*, and put the public key in `.env.production` as `VITE_FIREBASE_VAPID_KEY`. The phone apps installed with a cable can't receive push (Apple wants a paid developer account), but their meetups do reach the web users.
 
 `firestore.rules` and `database.rules.json` make sure only people who joined with the right code can see anything, that you can only write your own position, stats and photos, and that numbers stay physically possible (top speed ≤ 180 km/h, airtime ≤ 4 s). `npm run test:firebase` checks all of this against the Firebase emulators.
 
@@ -221,7 +221,7 @@ CI (`.github/workflows/mami-checks.yml`) runs all three on every push; the Andro
 - **Not yet tested on real phones on a real mountain.** Everything is checked against simulated GPS and sensor data; the first ski day is the real test.
 - **Background tracking and all-day jumps need the Android or iPhone app.** In a browser Mami only measures with the screen on, and jumps only in the Speeltuin.
 - **The iPhone app is tested in the iOS Simulator, not yet on a real iPhone.** The simulator checks GPS, background, restart, sync, the jump detector's logic, the 3D map and the layouts; still to check on a real phone: the motion sensor itself (the simulator has none), real GPS reception in a pocket, how long iOS keeps a locked phone recording over a whole day, battery use, the Stop button on the lock screen, and Low Power Mode. Installing needs Sideloadly/AltStore (7-day signing with a free Apple ID) or a paid Apple Developer account.
-- **iPhone, push with the app closed:** meetups and SOS arrive as notifications while Mami runs (also in the background while recording); with the app fully closed they need push (APNs), which needs a paid Apple Developer account and the Firebase function.
+- **iPhone, push with the app closed:** the iPhone app (installed with a cable) gets meetups and SOS while Mami runs; push with it closed needs a paid Apple Developer account. Free alternative: Mami's website on the home screen gets push (see Firebase above).
 - **Jump height and distance are estimates** (height as if landing on flat ground, distance ±25%). Airtime itself is measured to about 0.02 s.
 - **Top speed** is honest but conservative: under trees or with a poor signal you may get no top speed for that run.
 - **Map geometry** comes from OpenStreetMap (`npm run fetch-osm`); check piste numbers against the official piste map.
@@ -252,6 +252,7 @@ android/                  Capacitor shell, background GPS journal, jump sensor (
 ios/                      Capacitor iOS shell; ios/selftest: the simulator self-test
 native/ios-power/         the iOS native side in Swift (MamiPowerPlugin.swift, JumpDetector.swift)
   components/             MapView (Leaflet), SpeedChart, Speedometer, MeetupForm/SOS, UI kit
-functions/                push notifications for meetups & SOS
+api/notify.js             push for meetups & SOS (free, on Vercel next to the site)
+functions/                the same as a Firebase function (needs the paid Blaze plan; not used)
 firestore.rules           group-only access, identity and sanity checks
 ```

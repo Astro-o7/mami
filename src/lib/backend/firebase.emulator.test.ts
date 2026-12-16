@@ -152,6 +152,10 @@ run('Firebase backend with the real security rules', () => {
     expect(await denied(updateDoc(doc(db(bo.app), 'meetups', id), { [`rsvp.${a.me.uid}`]: 'no' }))).toBe(true);
     expect(await denied(updateDoc(doc(db(bo.app), 'meetups', id), { title: 'Cancelled!' }))).toBe(true);
     expect(await denied(deleteDoc(doc(db(bo.app), 'meetups', id)))).toBe(true);
+    // the maker may edit it, but can't make it new again to have the group buzzed twice (push)
+    await updateDoc(doc(db(a.app), 'meetups', id), { title: 'Late lunch' });
+    expect(await denied(updateDoc(doc(db(a.app), 'meetups', id), { createdAt: Date.now() + 1 }))).toBe(true);
+    expect(await denied(updateDoc(doc(db(a.app), 'meetups', id), { notified: true }))).toBe(true);
     // a meetup in someone else's name
     expect(await denied(setDoc(doc(db(bo.app), 'meetups', 'fake'), { kind: 'sos', by: a.me.uid, byName: 'Gijs', title: 'Help', place: 'x', lat: 46, lng: 12, at: Date.now(), createdAt: Date.now(), rsvp: {} }))).toBe(true);
     await a.b.deleteMeetup(id);

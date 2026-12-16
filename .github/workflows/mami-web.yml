@@ -18,6 +18,7 @@ on:
       - '.env.production'
       - 'package.json'
       - 'scripts/deploy-site.sh'
+      - 'api/**'
       - '.github/workflows/mami-web.yml'
 
 concurrency:
@@ -69,4 +70,7 @@ jobs:
           fi
           ls -la dist/mami.apk 2>/dev/null || true
       - name: Deploy to Vercel
+        env:
+          # for the push function next to the site (api/notify.js)
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: bash scripts/deploy-site.sh dist

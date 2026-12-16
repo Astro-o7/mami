@@ -11,8 +11,17 @@ fi
 # the folder's name is the Vercel project's name: 'mami'
 dir="$RUNNER_TEMP/mami"
 rm -rf "$dir" && cp -R "$dist" "$dir" && cp vercel.json "$dir/"
+# the push function (api/notify.js) runs next to the site; it needs no packages
+cp -R api "$dir/api" && echo '{ "private": true, "type": "module" }' > "$dir/package.json"
+envs=()
+if [ -n "${FIREBASE_SERVICE_ACCOUNT:-}" ]; then
+  key=$(grep -s '^VITE_FIREBASE_API_KEY=' .env.production | cut -d= -f2)
+  envs=(--env "FIREBASE_SERVICE_ACCOUNT=$FIREBASE_SERVICE_ACCOUNT" --env "FIREBASE_API_KEY=$key")
+else
+  echo "::warning::No FIREBASE_SERVICE_ACCOUNT: the site goes up without push notifications"
+fi
 log="$RUNNER_TEMP/vercel.log"
-url=$(npx -y vercel@latest deploy "$dir" --prod --yes --token "$VERCEL_TOKEN" 2>"$log") || { cat "$log"; exit 1; }
+url=$(npx -y vercel@latest deploy "$dir" --prod --yes --token "$VERCEL_TOKEN" "${envs[@]}" 2>"$log") || { cat "$log"; exit 1; }
 echo "Deployed: $url"
 alias=$(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$log" | grep -oE 'Aliased[: ]+https://[a-z0-9.-]+' | head -1 | grep -oE 'https://.*' || true)
 site=${MAMI_SITE:-${alias:-$url}}
@@ -26,13 +35,16 @@ for i in $(seq 1 24); do
   if [ "$code" = 200 ] && [ "$live" = "$want" ] && { [ ! -f "$dist/mami.apk" ] || [ "$apk" = application/vnd.android.package-archive ]; }; then break; fi
   sleep 5
 done
-echo "site $site: $code, mami.apk: ${apk:-none}"
+push=$(curl -s "$site/api/notify" | jq -r '.push // "no answer"' 2>/dev/null || echo "no answer")
+echo "site $site: $code, mami.apk: ${apk:-none}, push: $push"
 {
   echo "### Mami website"
   echo "- **$site** answers $code"
   echo "- Android app on the site: ${apk:-none}"
+  echo "- push notifications: $push"
   echo "- this deployment: $url"
 } >> "$GITHUB_STEP_SUMMARY"
 [ "$code" = 200 ] || { echo "::error::$site answers $code"; exit 1; }
 [ "$live" = "$want" ] || echo "::warning::$site doesn't serve this build yet"
+[ -z "${FIREBASE_SERVICE_ACCOUNT:-}" ] || [ "$push" = ready ] || echo "::warning::push notifications aren't working: $push"
 if [ -f "$dist/mami.apk" ] && [ "$apk" != application/vnd.android.package-archive ]; then echo "::error::$site/mami.apk isn't the app (${apk:-nothing})"; exit 1; fi

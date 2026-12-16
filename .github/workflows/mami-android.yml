@@ -115,6 +115,7 @@ jobs:
       - name: Put it on the website
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           MAMI_SITE: https://mami-tracker.vercel.app
         run: |
           # dist/ is this build's web app (built above for the app); the APK goes next to it
