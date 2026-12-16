@@ -15,6 +15,7 @@ const P = registerPlugin<{
   selfTestReport(o: { text: string; name?: string }): Promise<void>;
   testJumps(o: { samples: number[][] }): Promise<{ jumps: number[] }>;
   status(): Promise<Record<string, unknown>>;
+  requestLocation(): Promise<{ asked: boolean }>;
 }>('MamiPower');
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -107,6 +108,9 @@ async function phaseStart(): Promise<Check[]> {
   const keys = ['exempt', 'saver', 'notifications', 'location', 'always', 'precise', 'charging'];
   checks.push({ name: 'native status answers', ok: keys.every((k) => k in st), detail: st });
   checks.push({ name: 'location allowed always and precise', ok: st.always === true && st.precise === true, detail: { always: st.always, precise: st.precise } });
+  // asking again with 'Always' already given: answers at once, nothing left to ask
+  const asked = await Promise.race([P.requestLocation().then((r) => r.asked), sleep(5000).then(() => 'timeout' as const)]);
+  checks.push({ name: 'location request answers (already allowed: nothing to ask)', ok: asked === false, detail: { asked } });
 
   // the jump detector: Swift against TypeScript, reading for reading
   const seqs = jumpSequences(150);

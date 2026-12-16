@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t } from '../lib/i18n';
-import { askBatteryExemption, askNotifications, batteryStatus, isAndroidApp, isIosApp, isNative, locationStatus, openAppSettings, openBatterySaver, type Check, type LocationGap } from '../lib/power';
+import { askBatteryExemption, askLocationIos, askNotifications, batteryStatus, isAndroidApp, isIosApp, isNative, locationStatus, openAppSettings, openBatterySaver, type Check, type LocationGap } from '../lib/power';
 import { ls } from '../lib/safeStorage';
 import { store, useStore } from '../lib/store';
 import { Icon } from './icons';
@@ -63,6 +63,14 @@ export function PocketCheck({ onClose }: { onClose: () => void }) {
   const android = isAndroidApp();
   const ios = isIosApp();
   const askLocation = () => {
+    // iOS only shows a Location switch in Settings after the app has asked once: ask here first
+    if (ios)
+      return void askLocationIos().then(async (asked) => {
+        const r = await locationStatus();
+        setLoc(r.state);
+        setGap(r.gap);
+        if (!asked && r.state !== 'ok') void openAppSettings();
+      });
     if (native) return void openAppSettings();
     // the browser only shows its question when a page asks for a position
     navigator.geolocation?.getCurrentPosition(
@@ -94,7 +102,7 @@ export function PocketCheck({ onClose }: { onClose: () => void }) {
               ? t('Open Location and choose “Always”, with “Precise Location” on. Mami then keeps measuring in your pocket and starts by itself at your first lift.', 'Open Locatie en kies “Altijd”, met “Exacte locatie” aan. Dan blijft Mami meten in je zak en start hij vanzelf bij je eerste lift.')
               : t('Allow location for this site. In a browser Mami only measures while it is open on screen.', 'Sta locatie toe voor deze site. In een browser meet Mami alleen zolang hij open op je scherm staat.')
         }
-        action={native ? t('Open phone settings', 'Open telefooninstellingen') : loc === 'todo' ? undefined : t('Allow location', 'Sta locatie toe')}
+        action={ios ? (gap === 'both' ? t('Allow location', 'Sta locatie toe') : t('Allow “Always”', 'Sta “Altijd” toe')) : native ? t('Open phone settings', 'Open telefooninstellingen') : loc === 'todo' ? undefined : t('Allow location', 'Sta locatie toe')}
         onAction={askLocation}
       />
       {(android || ios) && loc === 'todo' && gap && gap !== 'none' && (

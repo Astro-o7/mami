@@ -69,6 +69,7 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "request", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestLocation", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saverSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "startFixes", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setFixMode", returnType: CAPPluginReturnPromise),
@@ -93,6 +94,8 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
     private var manager: CLLocationManager?
     private var still = false
     private var askedAlways = false
+    /** a requestLocation waiting for the person to answer iOS's question */
+    private var authCall: CAPPluginCall?
     private let motion = CMMotionManager()
     private let motionQueue: OperationQueue = {
         let q = OperationQueue()
@@ -167,6 +170,10 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
     }
 
     public func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
+        if let c = authCall, m.authorizationStatus != .notDetermined {
+            authCall = nil
+            c.resolve(["asked": true])
+        }
         guard defaults.bool(forKey: "mami.fixes.on") else { return }
         switch m.authorizationStatus {
         case .authorizedWhenInUse, .authorizedAlways:
@@ -282,6 +289,31 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
     }
 
     /** Android asks to be left out of battery optimisation; iOS has no such thing. */
+    /**
+     * Asks iOS for location: the first time "While Using" (only after that question does Mami's
+     * page in Settings have a Location row at all), the next time "Change to Always Allow".
+     * asked = false: iOS won't ask again, only Settings can change it now.
+     */
+    @objc func requestLocation(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let m = self.manager ?? CLLocationManager()
+            self.manager = m
+            m.delegate = self
+            switch m.authorizationStatus {
+            case .notDetermined:
+                self.authCall?.resolve(["asked": false])
+                self.authCall = call // resolved when the person answers
+                m.requestWhenInUseAuthorization()
+            case .authorizedWhenInUse where !self.askedAlways:
+                self.askedAlways = true
+                m.requestAlwaysAuthorization()
+                call.resolve(["asked": true])
+            default:
+                call.resolve(["asked": false])
+            }
+        }
+    }
+
     @objc func request(_ call: CAPPluginCall) {
         call.resolve()
     }

@@ -16,6 +16,8 @@ type NativeFix = [number, number, number, number | null, number | null, number |
 const Power = registerPlugin<{
   status(): Promise<{ exempt: boolean; saver: boolean; notifications: boolean; location?: boolean; precise?: boolean; always?: boolean; level?: number; charging?: boolean }>;
   request(): Promise<void>;
+  /** iOS: asks for location (While Using first, then Always); false when only Settings can change it */
+  requestLocation(): Promise<{ asked: boolean }>;
   saverSettings(): Promise<void>;
   drain(): Promise<{ fixes: NativeFix[]; stopAt: number }>;
   track(o: { title: string; text: string; stop: string; since: number }): Promise<void>;
@@ -47,6 +49,8 @@ export async function batteryStatus(): Promise<{ exempt: Check; saver: Check; no
 
 /** Opens Android's own question "let Mami run in the background". */
 export const askBatteryExemption = () => Power.request().catch(() => {});
+/** iOS app: ask for location in the app itself; false when iOS won't ask (again) and only Settings can. */
+export const askLocationIos = () => Power.requestLocation().then((r) => r.asked).catch(() => false);
 export const openBatterySaver = () => Power.saverSettings().catch(() => {});
 /** A notification whose tap opens the battery saver switch (Android app only). */
 export const saverNudge = (o: { title: string; text: string; button: string; channel: string }) => (hasNativePower() ? Power.saverNudge(o).catch(() => {}) : Promise.resolve());
