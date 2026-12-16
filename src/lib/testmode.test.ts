@@ -81,12 +81,11 @@ describe('location test', () => {
     expect(lt.sent.map((t) => (t - t0) / 1000)).toEqual([0, 27, 54]);
     expect(sent).toHaveLength(3);
     expect(sent[0]).toMatchObject({ uid: 'u1', name: 'Mo', activity: 'ski' });
-    // standing still: only the two-minute heartbeat
-    const still = { lat: 52.2, lng: 5.373, speed: 0 };
-    for (let i = 61; i <= 400; i++) h.feed!(fix(i, t0, still));
+    // standing still where the walk ended: only the two-minute heartbeat
+    const end = fix(60, t0);
+    for (let i = 61; i <= 400; i++) h.feed!({ ...end, t: t0 + i * 1000, speed: 0 });
     const after = store.get().locTest!.sent.slice(3).map((t) => (t - t0) / 1000);
-    // moved far (to 52.2) 7 s after the last send: out once the 20 s are up, then the heartbeat
-    expect(after).toEqual([75, 196, 317]);
+    expect(after).toEqual([175, 296]);
     expect(sent[3]).toMatchObject({ activity: 'idle' });
     await tm.stopLocTest();
     expect(store.get().locTest).toBeUndefined();
@@ -94,18 +93,34 @@ describe('location test', () => {
     expect(h.stopped).toBeGreaterThan(0);
   });
 
-  it('measures the gaps and the top speed, and ignores inaccurate jumps for it', async () => {
+  it('measures the gaps, and the top speed the way a ski day counts it', async () => {
     const { store, tm } = await setup();
     await tm.startLocTest();
     const t0 = Date.now();
-    h.feed!(fix(0, t0));
-    h.feed!(fix(1, t0, { speed: 30 })); // 108 km/h on a train
-    h.feed!(fix(95, t0, { speed: null, acc: 200, lat: 52.3 })); // 95 s later, a wild jump
+    // a train at 30 m/s (108 km/h) for 20 s
+    const train = (i: number, o: Partial<RawFix> = {}): RawFix => ({ t: t0 + i * 1000, lat: 52.153 + i * 30 * 9e-6, lng: 5.373, alt: 5, acc: 8, speed: 30, heading: 0, ...o });
+    for (let i = 0; i < 20; i++) h.feed!(train(i));
+    // then 95 s without GPS (a tunnel), and a wild jump with no speed: 5 km in a second
+    h.feed!(train(114, { speed: null, acc: 25 }));
+    h.feed!(train(115, { speed: null, acc: 25, lat: 52.2 }));
     const lt = store.get().locTest!;
-    expect(lt.maxGap).toBe(94_000);
-    expect(lt.topSpeed).toBe(30);
-    expect(lt.fixes[2].v).toBeLessThanOrEqual(60); // capped at what the rules allow
+    expect(lt.maxGap).toBe(95_000);
+    expect(lt.topSpeed).toBeCloseTo(30, 0);
+    // the raw peak shows the jump the filter kept out
+    expect(lt.rawTop).toBeGreaterThan(100);
+    expect(lt.fixes[lt.fixes.length - 1].v).toBeLessThanOrEqual(42); // never above what a ski day accepts
     expect(tm.longestSendGap({ ...lt, since: t0, sent: [t0, t0 + 95_000] }, t0 + 100_000)).toBe(95_000);
+    await tm.stopLocTest();
+  });
+
+  it('a single spike of the phone’s speed is no top speed', async () => {
+    const { store, tm } = await setup();
+    await tm.startLocTest();
+    const t0 = Date.now();
+    for (let i = 0; i < 30; i++) h.feed!(fix(i, t0, { speed: i === 15 ? 55 : 1.5 })); // one reading of 200 km/h while walking
+    const lt = store.get().locTest!;
+    expect(lt.rawTop).toBe(55);
+    expect(lt.topSpeed).toBeLessThan(3);
     await tm.stopLocTest();
   });
 

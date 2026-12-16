@@ -100,7 +100,7 @@ await page.click('button:has-text("Snelheidstest")');
 await page.waitForTimeout(1500);
 const speed = Number(await page.locator('.speed-big').innerText());
 check('speed test: 22 km/h on a bike at 6 m/s', speed === 22, { speed });
-const top = await stat('Topsnelheid');
+const top = await stat('Topsnelheid (zoals Mami telt)');
 check('top speed', top === '22', { top });
 await page.screenshot({ path: `testmode-${engine}-speed.png` });
 await page.click('button:has-text("Toon de kaart")');

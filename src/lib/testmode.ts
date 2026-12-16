@@ -6,7 +6,9 @@ import { batteryNow, drainFixes, hasNativePower, isAndroidApp, isIosApp } from '
 import { ls } from './safeStorage';
 import { store } from './store';
 import { startFixSource, type FixSource } from './tracker/source';
-import type { RawFix } from './tracker/types';
+import { Recorder } from './tracker/recorder';
+import { sustainedSpeed } from './tracker/analyze';
+import type { RawFix, TrackPoint } from './tracker/types';
 
 // the same rhythm as a real ski day (services.ts), so the test shows what the mountain will
 export const SHARE_MIN_MS = 20_000;
@@ -21,7 +23,7 @@ export interface TestFix {
   lat: number;
   lng: number;
   acc: number;
-  /** m/s: the phone's own speed, or worked out from the last fix */
+  /** m/s, through the same filter as a ski day (what Mami would show) */
   v: number;
 }
 
@@ -32,11 +34,17 @@ export interface LocTest {
   sent: number[];
   /** the longest time without a fix, ms */
   maxGap: number;
+  /** top speed the way a ski day counts it: held over two good fixes the positions agree with */
   topSpeed: number;
+  /** the highest raw reading, filter or not: shows what the filter keeps out */
+  rawTop: number;
   error?: string;
 }
 
 let source: FixSource | null = null;
+// the ski day's own filter (spikes, reflections, impossible acceleration)
+let rec = new Recorder();
+let pts: TrackPoint[] = [];
 /**
  * Set by services (which can't be imported here): ending auto mode's wait for the first lift
  * before a test (it would hold the GPS), and starting it again after.
@@ -54,7 +62,9 @@ export async function startLocTest(): Promise<string | null> {
   if (s.tracking && s.standby) await hooks.stopStandby?.();
   if (store.get().tracking) return 'tracking';
   lastSent = null;
-  store.set({ locTest: { since: Date.now(), fixes: [], sent: [], maxGap: 0, topSpeed: 0 } });
+  rec = new Recorder();
+  pts = [];
+  store.set({ locTest: { since: Date.now(), fixes: [], sent: [], maxGap: 0, topSpeed: 0, rawTop: 0 } });
   source = await startFixSource(onFix, (msg) => patch({ error: msg }));
   // a native journal from before belongs to nobody now
   if (hasNativePower()) void drainFixes();
@@ -89,19 +99,26 @@ export function onFix(f: RawFix) {
   if (!cur) return;
   const prev = cur.fixes[cur.fixes.length - 1];
   if (prev && f.t <= prev.t) return;
-  let v = f.speed != null && f.speed >= 0 ? f.speed : 0;
+  // the raw reading: the phone's own speed, or from the distance to the last fix
+  let raw = f.speed != null && f.speed >= 0 ? f.speed : 0;
   if (f.speed == null && prev) {
     const dt = (f.t - prev.t) / 1000;
-    if (dt > 0) v = haversine(prev.lat, prev.lng, f.lat, f.lng) / dt;
+    if (dt > 0) raw = haversine(prev.lat, prev.lng, f.lat, f.lng) / dt;
   }
-  v = Math.min(MAX_SPEED, v);
+  // what Mami makes of it on a ski day; a fix the filter throws out keeps the last speed
+  const p = rec.push(f);
+  let topSpeed = cur.topSpeed;
+  if (p) {
+    pts = [...pts.slice(-20), p];
+    topSpeed = Math.max(topSpeed, sustainedSpeed(pts, pts.length - 1));
+  }
+  const v = Math.min(MAX_SPEED, p ? p.v : (prev?.v ?? 0));
   const fix: TestFix = { t: f.t, lat: f.lat, lng: f.lng, acc: Math.round(f.acc), v };
   const gap = prev ? f.t - prev.t : f.t - cur.since;
   const fixes = [...cur.fixes, fix].slice(-KEEP_POINTS);
-  // a fix with poor accuracy doesn't count for the top speed (a jump of the position is no speed)
-  const topSpeed = f.acc <= 30 ? Math.max(cur.topSpeed, v) : cur.topSpeed;
+  const rawTop = Math.max(cur.rawTop ?? 0, Math.min(raw, 200));
   const sent = share(fix) ? [...cur.sent, fix.t].slice(-500) : cur.sent;
-  store.set({ locTest: { ...cur, fixes, maxGap: Math.max(cur.maxGap, gap), topSpeed, sent, error: undefined } });
+  store.set({ locTest: { ...cur, fixes, maxGap: Math.max(cur.maxGap, gap), topSpeed, rawTop, sent, error: undefined } });
 }
 
 /** Shares a fix with the crew the way a ski day does; true when it went out. */

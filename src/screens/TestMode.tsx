@@ -143,13 +143,14 @@ function LocationTest() {
               <div className="speed-big">{last && now - last.t < 10_000 ? Math.round(last.v * 3.6) : '–'}</div>
               <div className="muted">km/h</div>
               <div className="grid2" style={{ marginTop: 14, textAlign: 'left' }}>
-                <Stat label={t('Top speed', 'Topsnelheid')} value={Math.round(lt.topSpeed * 3.6)} unit="km/h" />
+                <Stat label={t('Top speed (as Mami counts it)', 'Topsnelheid (zoals Mami telt)')} value={Math.round(lt.topSpeed * 3.6)} unit="km/h" />
                 <Stat label={t('Accuracy', 'Nauwkeurigheid')} value={last ? `±${last.acc}` : '–'} unit="m" />
+                <Stat label={t('Raw GPS peak (not counted)', 'Ruwe GPS-piek (telt niet)')} value={Math.round((lt.rawTop ?? 0) * 3.6)} unit="km/h" />
               </div>
               <div className="muted small" style={{ marginTop: 10, textAlign: 'left' }}>
                 {t(
-                  'In a car or on a bike: compare with the speedometer. A passenger holds the phone. Top speed only counts positions accurate to 30 m.',
-                  'In de auto of op de fiets: vergelijk met de teller. Laat een passagier de telefoon vasthouden. De topsnelheid telt alleen posities die tot op 30 m nauwkeurig zijn.'
+                  'In a car or on a bike: compare with the speedometer (a passenger holds the phone). The speed goes through the same filter as on the mountain: GPS spikes and jumps are thrown out, and a top speed only counts when it held over two accurate positions that agree with it. The raw peak shows what the filter kept out.',
+                  'In de auto of op de fiets: vergelijk met de teller (laat een passagier de telefoon vasthouden). De snelheid gaat door hetzelfde filter als op de berg: GPS-pieken en sprongen vallen weg, en een topsnelheid telt pas als hij twee nauwkeurige posities lang aanhield en die het met elkaar eens zijn. De ruwe piek laat zien wat het filter tegenhield.'
                 )}
               </div>
             </div>
