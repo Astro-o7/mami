@@ -16,13 +16,16 @@ url=$(npx -y vercel@latest deploy "$dir" --prod --yes --token "$VERCEL_TOKEN" 2>
 echo "Deployed: $url"
 alias=$(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$log" | grep -oE 'Aliased[: ]+https://[a-z0-9.-]+' | head -1 | grep -oE 'https://.*' || true)
 site=${MAMI_SITE:-${alias:-$url}}
-# the alias can take a moment to point at the new deployment
-for i in 1 2 3 4 5 6; do
-  code=$(curl -s -o /dev/null -w '%{http_code}' "$site/")
-  [ "$code" = 200 ] && break
+# the address can take a moment to point at the new deployment: wait until it serves this build
+# (its index.html) and, when there is one, the APK
+want=$(md5sum < "$dist/index.html" | cut -d' ' -f1)
+for i in $(seq 1 24); do
+  code=$(curl -s -o "$RUNNER_TEMP/index.html" -w '%{http_code}' "$site/")
+  apk=$(curl -sI "$site/mami.apk" | tr -d '\r' | awk 'tolower($1)=="content-type:"{print $2}')
+  live=$(md5sum < "$RUNNER_TEMP/index.html" | cut -d' ' -f1)
+  if [ "$code" = 200 ] && [ "$live" = "$want" ] && { [ ! -f "$dist/mami.apk" ] || [ "$apk" = application/vnd.android.package-archive ]; }; then break; fi
   sleep 5
 done
-apk=$(curl -sI "$site/mami.apk" | tr -d '\r' | awk 'tolower($1)=="content-type:"{print $2}')
 echo "site $site: $code, mami.apk: ${apk:-none}"
 {
   echo "### Mami website"
@@ -31,3 +34,5 @@ echo "site $site: $code, mami.apk: ${apk:-none}"
   echo "- this deployment: $url"
 } >> "$GITHUB_STEP_SUMMARY"
 [ "$code" = 200 ] || { echo "::error::$site answers $code"; exit 1; }
+[ "$live" = "$want" ] || echo "::warning::$site doesn't serve this build yet"
+if [ -f "$dist/mami.apk" ] && [ "$apk" != application/vnd.android.package-archive ]; then echo "::error::$site/mami.apk isn't the app (${apk:-nothing})"; exit 1; fi
