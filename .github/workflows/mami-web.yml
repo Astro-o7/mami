@@ -82,7 +82,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           # check the public address answers and serves the app (a deployment's own URL can sit
           # behind Vercel's login; the production alias is public)
-          site=$(grep -oE 'Aliased: https://[a-z0-9.-]+' "$RUNNER_TEMP/vercel.log" | head -1 | cut -d' ' -f2)
+          site=$(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/vercel.log" | grep -oE 'Aliased[: ]+https://[a-z0-9.-]+' | head -1 | grep -oE 'https://.*')
           site=${site:-$url}
           echo "SITE=$site" >> "$GITHUB_ENV"
           code=$(curl -s -o /dev/null -w '%{http_code}' "$site")
