@@ -27,6 +27,8 @@ vi.mock('./power', () => ({
   onStopTap() {},
   isAndroidApp: () => false,
   isIosApp: () => false,
+  lastLocationIos: async () => null,
+  nativeLocationAllowed: async () => false,
   hasNativePower: () => h.native,
   showNotification: async () => 'none',
   watchBattery: () => () => {},
@@ -197,9 +199,62 @@ describe('at home during ski hours', () => {
     expect(await tm.startLocTest()).toBeNull();
     expect(store.get().tracking).toBe(false);
     expect(store.get().locTest).toBeTruthy();
+    // after the test auto mode waits for the first lift again (before 7 in the morning it doesn't),
+    // but only near the mountain
+    const geo = await import('./geofence');
+    geo.setCoarseSource(async () => ({ lat: 46.87, lng: 12.78, t: Date.now() })); // Lienz
     await tm.stopLocTest();
-    // after the test auto mode waits for the first lift again (before 7 in the morning it doesn't)
-    expect(store.get().tracking).toBe(new Date().getHours() >= 7);
+    await vi.waitFor(() => expect(store.get().tracking).toBe(new Date().getHours() >= 7));
     if (store.get().tracking) await services.stopTracking();
+  });
+
+  it('auto mode stays off 30 km or more from the mountain, and goes to sleep when you drive away', async () => {
+    h.native = false;
+    const { store, tm } = await setup();
+    const services = await import('./services');
+    const geo = await import('./geofence');
+    store.set((s) => ({ settings: { ...s.settings, autoTrack: true, autoStop: '23:59' } }));
+    // at home in Amersfoort: the test ends, auto mode doesn't take the GPS
+    geo.setCoarseSource(async () => ({ lat: 52.156, lng: 5.387, t: Date.now() }));
+    expect(await tm.startLocTest()).toBeNull();
+    await tm.stopLocTest();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(store.get().tracking).toBe(false);
+    // no position to be had (location not allowed): no auto start either
+    geo.setCoarseSource(async () => null);
+    expect(await geo.nearResort()).toBeNull();
+    // in standby near the mountain, then a sharp fix from Lienz town 40 km away (wrong old position)
+    await services.startTracking({ standby: true });
+    expect(store.get().standby).toBe(true);
+    geo.setCoarseSource(async () => ({ lat: 46.87, lng: 12.78, t: Date.now() })); // an old position said near
+    const t0 = Date.now();
+    for (let i = 0; i < 4; i++) h.feed?.({ t: t0 + i * 5000, lat: 46.83 + i * 1e-5, lng: 13.3, acc: 8, alt: 700, speed: 0, heading: null } as RawFix);
+    await vi.waitFor(() => expect(store.get().tracking).toBe(false));
+    // and it believes the real fix for a while, not the old position: no restart loop
+    expect(await geo.nearResort()).toBe(false);
+  });
+});
+
+describe('the 30 km line', () => {
+  it('measures from the middle of Zettersfeld', async () => {
+    const geo = await import('./geofence');
+    expect(geo.kmFromResort(46.87, 12.779)).toBeLessThan(3);
+    expect(geo.kmFromResort(46.829, 12.769)).toBeLessThan(6); // Lienz town
+    expect(geo.kmFromResort(47.27, 11.39)).toBeGreaterThan(100); // Innsbruck
+    expect(geo.kmFromResort(52.156, 5.387)).toBeGreaterThan(700); // Amersfoort
+  });
+
+  it('asks where you are at most every 10 minutes', async () => {
+    const geo = await import('./geofence');
+    let asks = 0;
+    let at = { lat: 52.156, lng: 5.387, t: 0 };
+    geo.setCoarseSource(async () => (asks++, at));
+    const t0 = 1_000_000;
+    expect(await geo.nearResort(t0)).toBe(false);
+    at = { lat: 46.86, lng: 12.6, t: 0 }; // arrived (about 14 km off)
+    expect(await geo.nearResort(t0 + 5 * 60_000)).toBe(false); // still the old answer
+    expect(await geo.nearResort(t0 + 11 * 60_000)).toBe(true);
+    expect(asks).toBe(2);
+    geo.setCoarseSource(null);
   });
 });

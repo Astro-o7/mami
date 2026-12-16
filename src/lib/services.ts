@@ -22,6 +22,7 @@ import { noisyFix, rng, simulateFixes, skier, type SimState } from './tracker/si
 import { startFixSource, STILL_DISTANCE, type FixSource, type GpsMode } from './tracker/source';
 import type { DaySummary, RawFix, TrackPoint } from './tracker/types';
 import { catchUpLocTest, setLocTestHooks, stopLocTest, thisDevice } from './testmode';
+import { FAR_KM, kmFromResort, markFar, nearResort } from './geofence';
 
 const TRACKING_KEY = 'mami.tracking';
 const STOPPED_KEY = 'mami.stoppedOn'; // date the user ended their day by hand
@@ -165,7 +166,12 @@ function maybeAutoStart() {
   const [h, m] = (s.settings.autoStop || '16:15').split(':').map(Number);
   const end = new Date(now);
   end.setHours(h, m, 0, 0);
-  if (now.getHours() >= 7 && now < end) void startTracking({ standby: true });
+  if (now.getHours() < 7 || now >= end) return;
+  // only near the mountain (30 km): at home or on the way there the GPS stays off
+  void nearResort().then((near) => {
+    const s2 = store.get();
+    if (near === true && !s2.tracking && !s2.locTest) void startTracking({ standby: true });
+  });
 }
 
 /**
@@ -575,6 +581,13 @@ function checkChallenge(day: DaySummary) {
 function onStandbyPoint(p: TrackPoint, now: number) {
   // a vague fix (a train, a car park under a roof) is good enough for a speed, not to decide you rode a lift
   if (p.acc > 40) return;
+  // drove away from the mountain (or auto mode started on an old position): go back to sleep, and
+  // the 10-minute check starts it again when you're back within 30 km
+  if (kmFromResort(p.lat, p.lng) > FAR_KM) {
+    markFar();
+    void stopTracking();
+    return;
+  }
   standbyBuf.push(p);
   while (standbyBuf.length && p.t - standbyBuf[0].t > 20 * 60_000) standbyBuf.shift();
   if (!isHidden() || now - lastUi > UI_MS) {
@@ -1009,6 +1022,7 @@ export async function rsvp(id: string, r: Rsvp) {
 export const EVENING_HOUR = 17;
 
 function checkSchedule() {
+  maybeAutoStart(); // asks where we are at most every 10 minutes
   const s = store.get();
   const lastPt = s.todayPoints[s.todayPoints.length - 1];
   if (s.tracking && !s.demo && !s.standby && lastPt) watchMyLift(lastPt, s.activity === 'lift', Date.now());

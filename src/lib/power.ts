@@ -18,6 +18,8 @@ const Power = registerPlugin<{
   request(): Promise<void>;
   /** iOS: asks for location (While Using first, then Always); false when only Settings can change it */
   requestLocation(): Promise<{ asked: boolean }>;
+  /** iOS: the phone's last known position (no GPS); a coarse one-shot when there is none */
+  lastLocation(): Promise<{ lat?: number; lng?: number; t?: number }>;
   saverSettings(): Promise<void>;
   drain(): Promise<{ fixes: NativeFix[]; stopAt: number }>;
   track(o: { title: string; text: string; stop: string; since: number }): Promise<void>;
@@ -51,6 +53,13 @@ export async function batteryStatus(): Promise<{ exempt: Check; saver: Check; no
 export const askBatteryExemption = () => Power.request().catch(() => {});
 /** iOS app: ask for location in the app itself; false when iOS won't ask (again) and only Settings can. */
 export const askLocationIos = () => Power.requestLocation().then((r) => r.asked).catch(() => false);
+/** iOS app: where the phone roughly is, without switching the GPS on (null: no idea). */
+export const lastLocationIos = () =>
+  Power.lastLocation()
+    .then((r) => (r.lat != null && r.lng != null ? { lat: r.lat, lng: r.lng, t: r.t ?? Date.now() } : null))
+    .catch(() => null);
+/** Phone app: is location allowed at all (while using is enough for a rough position)? */
+export const nativeLocationAllowed = () => Power.status().then((s) => !!s.location).catch(() => false);
 export const openBatterySaver = () => Power.saverSettings().catch(() => {});
 /** A notification whose tap opens the battery saver switch (Android app only). */
 export const saverNudge = (o: { title: string; text: string; button: string; channel: string }) => (hasNativePower() ? Power.saverNudge(o).catch(() => {}) : Promise.resolve());

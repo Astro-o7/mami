@@ -13,7 +13,7 @@
 
 | | |
 |---|---|
-| **⛷️ Day tracking** | Waits in the background during ski hours, starts on your first lift ride and stops at 16:15 (adjustable). A Stop button in the Android notification works even when the app was killed. Live km/h, GPS state chip (resting / searching / no signal / ±accuracy), ski vs. lift detection. |
+| **⛷️ Day tracking** | Waits in the background during ski hours, but only within 30 km of Zettersfeld (checked every 10 minutes from the phone's rough last known position, without the GPS; at home the GPS stays off), starts on your first lift ride and stops at 16:15 (adjustable). A Stop button in the Android notification works even when the app was killed. Live km/h, GPS state chip (resting / searching / no signal / ±accuracy), ski vs. lift detection. |
 | **🎯 Honest GPS** | Doppler speed through a Kalman filter, accuracy gating, spike rejection. Height comes from the terrain model, not GPS altitude (which wanders ±15 m). A top speed only counts if the raw positions back it up; the ones that do get a ✓. Poor fixes (under trees) give no top speed rather than a wrong one. |
 | **🗺️ Live crew map (2D + 3D)** | Everyone moves smoothly between updates; markers fade when someone hasn't updated for 3 min and grey out after 10. Tap someone for distance, ETA, speed and last seen, follow them, favourite them, or compare with them. Measured smooth with 50 simulated skiers (`?crew=50`). |
 | **🪂 Jumps** | In the Android and iPhone apps the motion sensor switches on by itself on the Speeltuin (blue 7, Fasching to the Bidner lift) and measures airtime there, even with the screen off; off the park it stays off. A jump counts on the park at skiing speed (not on a lift, not standing). Airtime is measured; height and distance are labelled as estimates. Personal best, history per day, crew board. |
@@ -95,7 +95,7 @@ Optional, not free: push notifications with the app fully closed need a Cloud Fu
 
 Browsers pause GPS when the screen locks. The Android app in `android/` keeps tracking in a foreground service, journals every fix to disk (so nothing is lost if Android kills the app) and measures jumps with the motion sensor.
 
-The **Mami Android** GitHub workflow builds the APK on every push and runs the Java unit tests. It publishes a release only when started by hand or when the commit message contains `[release]`. Firebase config comes from the repository variables `VITE_FIREBASE_*`.
+The **Mami Android** GitHub workflow builds the APK, runs the Java unit tests and puts it on the website and the `mami-apk` release: every night at about 03:00 (Amsterdam) when the app changed since the last release, and whenever it is started by hand. The nightly release needs the saved signing key (`MAMI_KEYSTORE_B64`, `MAMI_KEYSTORE_PASSWORD`), so that each APK installs over the previous one. Firebase config comes from the repository variables `VITE_FIREBASE_*`.
 
 Battery: a full day of GPS uses roughly 25–40% on a modern phone. Each day's overview shows what it really cost (% per hour).
 
@@ -115,7 +115,7 @@ Battery: a full day of GPS uses roughly 25–40% on a modern phone. Each day's o
 
 ### Install it on an iPhone
 
-The **Mami iOS app** GitHub workflow builds an unsigned `Mami.ipa`. Started by hand (Actions → Mami iOS app → Run workflow) it also puts it on the `mami-ios` release.
+The **Mami iOS app** GitHub workflow builds an unsigned `Mami.ipa`, tests it in the iOS Simulator and puts it on the `mami-ios` release: every night at about 03:30 (Amsterdam) when the app changed since the last release, and when started by hand (Actions → Mami iOS app → Run workflow).
 
 - **Step by step in Dutch, for the group:** [docs/iphone-installeren.md](docs/iphone-installeren.md).
 - **Without a paid Apple account:** install [Sideloadly](https://sideloadly.io) (Windows or Mac) or AltStore, connect the iPhone with a cable, drop `Mami.ipa` on it and sign in with your Apple ID. On the iPhone: Settings → General → VPN & Device Management → trust your Apple ID, and turn on Developer Mode (Settings → Privacy & Security) when iOS asks. A free Apple ID signs for 7 days: re-sign (Sideloadly/AltStore can do it automatically) before it expires; your data stays.

@@ -1,18 +1,16 @@
 name: Mami Android app
 
-# Builds the Mami APK on every change (so a broken build shows up straight away), and puts it on
-# the "mami-apk" release only when asked: run it by hand, or push a commit whose message contains
-# [release]. Work in progress never reaches the download page.
+# Builds the Mami APK and puts it on the website and the "mami-apk" release: every night at
+# about 03:00 (Amsterdam), but only when the app changed since the last release, and whenever it is
+# started by hand. Changes during the day are checked by 'Mami checks' straight away.
 #
-# Live crew data: add the Firebase web config as repository variables (Settings → Secrets and
-# variables → Actions → Variables), named like in .env.example. Without them the APK runs
-# in demo mode, with a simulated crew.
+# A nightly APK must install over the previous one, so it needs the saved signing key
+# (secrets MAMI_KEYSTORE_B64 and MAMI_KEYSTORE_PASSWORD); without it only a build by hand releases.
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - .github/workflows/mami-android.yml
-      - '**'
+  schedule:
+    # 02:07 UTC = 03:07 in Amsterdam in winter (04:07 in summer)
+    - cron: '7 2 * * *'
 
 permissions:
   contents: write
@@ -22,7 +20,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # nightly: only build when something in the app changed since the last released build
+  changed:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.diff.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          HAS_KEY: ${{ secrets.MAMI_KEYSTORE_B64 != '' }}
+        run: |
+          if [ "$EVENT" != schedule ]; then echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$HAS_KEY" != true ]; then
+            echo "No saved signing key: a nightly APK wouldn't install over the previous one, so no nightly release (see the workflow's comment)." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "build=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          last=$(git rev-parse -q --verify "refs/tags/mami-apk^{commit}" || true)
+          if [ -z "$last" ]; then echo "No earlier release: build."; echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # what doesn't end up in the app: docs, tests, the other workflows
+          if git diff --quiet "$last" HEAD -- . ':(exclude)docs' ':(exclude)*.md' ':(exclude)**/*.test.ts' \
+              ':(exclude)scripts/*-test.mjs' ':(exclude).github/workflows/mami-checks.yml' ':(exclude).github/workflows/mami-web.yml' \
+              ':(exclude).github/workflows/mami-firebase-setup.yml' ':(exclude).github/workflows/mami-map-data.yml'; then
+            echo "Nothing new for the app since $last: no build tonight." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            git log --oneline "$last..HEAD" | head -20
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
   apk:
+    needs: changed
+    if: needs.changed.outputs.build == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -81,7 +113,6 @@ jobs:
           name: Mami-apk
           path: Mami.apk
       - name: Put it on the website
-        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           MAMI_SITE: https://mami-tracker.vercel.app
@@ -90,7 +121,6 @@ jobs:
           cp Mami.apk dist/mami.apk
           bash scripts/deploy-site.sh dist
       - name: Put it on the download page
-        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
         # GitHub refuses this repository's token for releases (403); the website is the download
         continue-on-error: true
         env:

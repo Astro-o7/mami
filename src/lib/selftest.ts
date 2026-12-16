@@ -16,6 +16,7 @@ const P = registerPlugin<{
   testJumps(o: { samples: number[][] }): Promise<{ jumps: number[] }>;
   status(): Promise<Record<string, unknown>>;
   requestLocation(): Promise<{ asked: boolean }>;
+  lastLocation(): Promise<{ lat?: number; lng?: number; t?: number }>;
 }>('MamiPower');
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -111,6 +112,9 @@ async function phaseStart(): Promise<Check[]> {
   // asking again with 'Always' already given: answers at once, nothing left to ask
   const asked = await Promise.race([P.requestLocation().then((r) => r.asked), sleep(5000).then(() => 'timeout' as const)]);
   checks.push({ name: 'location request answers (already allowed: nothing to ask)', ok: asked === false, detail: { asked } });
+  // auto mode's 30 km check: a rough position without the GPS (the simulator has one)
+  const coarse = await Promise.race([P.lastLocation(), sleep(25_000).then(() => 'timeout' as const)]);
+  checks.push({ name: 'last known position answers (auto mode 30 km check)', ok: typeof coarse === 'object' && typeof coarse.lat === 'number', detail: coarse });
 
   // the jump detector: Swift against TypeScript, reading for reading
   const seqs = jumpSequences(150);

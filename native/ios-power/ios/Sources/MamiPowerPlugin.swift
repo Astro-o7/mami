@@ -70,6 +70,7 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "request", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestLocation", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "lastLocation", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saverSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "startFixes", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setFixMode", returnType: CAPPluginReturnPromise),
@@ -96,6 +97,8 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
     private var askedAlways = false
     /** a requestLocation waiting for the person to answer iOS's question */
     private var authCall: CAPPluginCall?
+    /** one coarse position for auto mode's "are we near the mountain?" */
+    private var oneShot: OneShotLocation?
     private let motion = CMMotionManager()
     private let motionQueue: OperationQueue = {
         let q = OperationQueue()
@@ -314,6 +317,32 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
         }
     }
 
+    /**
+     * Where the phone roughly is, for auto mode's 30 km check: the position iOS already has
+     * (no GPS at all), else one coarse fix from cell towers and wifi. Nothing without permission.
+     */
+    @objc func lastLocation(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let st = CLLocationManager().authorizationStatus
+            guard st == .authorizedAlways || st == .authorizedWhenInUse else { return call.resolve([:]) }
+            let fresh = { (l: CLLocation) in Date().timeIntervalSince(l.timestamp) < 3 * 3600 }
+            if let l = self.manager?.location ?? CLLocationManager().location, fresh(l) {
+                return call.resolve(Self.coarse(l))
+            }
+            guard self.oneShot == nil else { return call.resolve([:]) }
+            let o = OneShotLocation { l in
+                self.oneShot = nil
+                call.resolve(l.map(Self.coarse) ?? [:])
+            }
+            self.oneShot = o
+            o.start()
+        }
+    }
+
+    private static func coarse(_ l: CLLocation) -> [String: Any] {
+        ["lat": l.coordinate.latitude, "lng": l.coordinate.longitude, "t": l.timestamp.timeIntervalSince1970 * 1000]
+    }
+
     @objc func request(_ call: CAPPluginCall) {
         call.resolve()
     }
@@ -463,4 +492,32 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
         try? Data(text.utf8).write(to: documents.appendingPathComponent(name))
         call.resolve()
     }
+}
+
+/** One rough position (kilometres are fine), then the location manager is let go. */
+final class OneShotLocation: NSObject, CLLocationManagerDelegate {
+    private let m = CLLocationManager()
+    private var done: ((CLLocation?) -> Void)?
+
+    init(_ done: @escaping (CLLocation?) -> Void) {
+        self.done = done
+        super.init()
+        m.delegate = self
+        m.desiredAccuracy = kCLLocationAccuracyThreeKilometers
+    }
+
+    func start() {
+        m.requestLocation()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { self.finish(nil) }
+    }
+
+    private func finish(_ l: CLLocation?) {
+        guard let d = done else { return }
+        done = nil
+        m.stopUpdatingLocation()
+        d(l)
+    }
+
+    func locationManager(_ m: CLLocationManager, didUpdateLocations locations: [CLLocation]) { finish(locations.last) }
+    func locationManager(_ m: CLLocationManager, didFailWithError error: Error) { finish(nil) }
 }

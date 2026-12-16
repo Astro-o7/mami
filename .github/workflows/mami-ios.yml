@@ -1,9 +1,9 @@
 name: Mami iOS app
 
 # Builds the iPhone app, runs the self-test in the iOS Simulator (GPS, background, restart, the jump
-# detector, the 3D map) and makes an installable IPA. macOS minutes are expensive, so it runs on
-# changes to the native side and when started by hand; web-only changes are tested by
-# 'Mami checks' and reach the iPhone through live reload or the next build.
+# detector, the 3D map) and makes an installable IPA. macOS minutes are expensive (they count ten
+# times), so it runs at most once a night at about 03:00 (Amsterdam), only when the app changed since
+# the last release, and when started by hand (also for live reload).
 on:
   workflow_dispatch:
     inputs:
@@ -11,20 +11,9 @@ on:
         description: 'Live reload: your computer''s dev server, e.g. http://192.168.1.20:5173 (leave empty for a normal build)'
         required: false
         default: ''
-  push:
-    paths:
-      - 'ios/**'
-      - 'native/**'
-      - 'capacitor.config.ts'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'src/lib/power.ts'
-      - 'src/lib/selftest.ts'
-      - 'src/lib/tracker/source.ts'
-      - 'src/lib/backend/**'
-      - 'database.rules.json'
-      - 'firestore.rules'
-      - '.github/workflows/mami-ios.yml'
+  schedule:
+    # 02:37 UTC = 03:37 in Amsterdam in winter (after the Android build)
+    - cron: '37 2 * * *'
 
 concurrency:
   group: mami-ios-${{ github.ref }}
@@ -34,7 +23,36 @@ permissions:
   contents: write
 
 jobs:
+  # nightly: only build when something in the app changed since the last released build
+  changed:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.diff.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != schedule ]; then echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          last=$(git rev-parse -q --verify "refs/tags/mami-ios^{commit}" || true)
+          if [ -z "$last" ]; then echo "No earlier release: build."; echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # what doesn't end up in the app: docs, tests, the other workflows
+          if git diff --quiet "$last" HEAD -- . ':(exclude)docs' ':(exclude)*.md' ':(exclude)**/*.test.ts' \
+              ':(exclude)scripts/*-test.mjs' ':(exclude).github/workflows/mami-checks.yml' ':(exclude).github/workflows/mami-web.yml' \
+              ':(exclude).github/workflows/mami-firebase-setup.yml' ':(exclude).github/workflows/mami-map-data.yml'; then
+            echo "Nothing new for the app since $last: no build tonight." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            git log --oneline "$last..HEAD" | head -20
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
   ios:
+    needs: changed
+    if: needs.changed.outputs.build == 'true'
     runs-on: macos-15
     timeout-minutes: 60
     defaults:
@@ -150,7 +168,7 @@ jobs:
       - name: Put it on the download page
         # GitHub refuses this repository's token for releases (403): the IPA stays with the run
         continue-on-error: true
-        if: ${{ !inputs.dev_url && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')) }}
+        if: ${{ !inputs.dev_url }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
