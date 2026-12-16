@@ -166,17 +166,12 @@ jobs:
           name: ${{ inputs.dev_url && 'Mami-ipa-live-reload' || 'Mami-ipa' }}
           path: Mami.ipa
       - name: Put it on the download page
-        # GitHub refuses this repository's token for releases (403): the IPA stays with the run
-        continue-on-error: true
         if: ${{ !inputs.dev_url }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete mami-ios --yes --cleanup-tag 2>/dev/null || true
           pid=$(grep -s '^VITE_FIREBASE_PROJECT_ID=' .env.production | cut -d= -f2)
           mode=$([ -n "$pid" ] && echo "live crew (Firebase project $pid)" || echo "demo mode")
-          gh release create mami-ios Mami.ipa selftest-out/*.png \
-            --target "$GITHUB_SHA" \
-            --title "Mami for iPhone (build ${MAMI_VERSION_CODE})" \
-            --notes "Unsigned IPA: install it with Sideloadly or AltStore and your Apple ID (see README.md, 'iPhone'). It passed the self-test in the iOS Simulator (report and screenshots in the workflow run). Build ${MAMI_VERSION_CODE}, ${mode}." \
-            --prerelease
+          bash scripts/release.sh mami-ios "Mami for iPhone (build ${MAMI_VERSION_CODE})" \
+            "Unsigned IPA: install it with Sideloadly or AltStore and your Apple ID (see README.md, 'iPhone'). It passed the self-test in the iOS Simulator (report and screenshots in the workflow run). Build ${MAMI_VERSION_CODE}, ${mode}." \
+            Mami.ipa selftest-out/*.png

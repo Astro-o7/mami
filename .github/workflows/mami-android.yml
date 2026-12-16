@@ -128,12 +128,9 @@ jobs:
           HAS_KEY: ${{ secrets.MAMI_KEYSTORE_B64 != '' }}
         run: |
           if [ "$HAS_KEY" = "true" ]; then over="A newer build installs over the old one."; else over="This build has its own signing key: uninstall the previous Mami first (days not shared with the crew are lost)."; fi
-          gh release delete mami-apk --yes --cleanup-tag 2>/dev/null || true
           # the Firebase configuration comes from .env.production (written by the setup workflow)
           pid=$(grep -s '^VITE_FIREBASE_PROJECT_ID=' .env.production | cut -d= -f2)
           mode=$([ -n "$pid" ] && echo "live crew (Firebase project $pid)" || echo "demo mode")
-          gh release create mami-apk Mami.apk \
-            --target "$GITHUB_SHA" \
-            --title "Mami for Android (build ${MAMI_VERSION_CODE})" \
-            --notes "Open this page on your Android phone, tap **Mami.apk** and install it (allow installs from your browser when asked). ${over} Build ${MAMI_VERSION_CODE}, ${mode}." \
-            --prerelease
+          bash scripts/release.sh mami-apk "Mami for Android (build ${MAMI_VERSION_CODE})" \
+            "Open this page on your Android phone, tap **Mami.apk** and install it (allow installs from your browser when asked). ${over} Build ${MAMI_VERSION_CODE}, ${mode}." \
+            Mami.apk
