@@ -101,7 +101,10 @@ jobs:
       - name: Keep the report and screenshots
         if: ${{ always() && !inputs.dev_url }}
         uses: actions/upload-artifact@v4
+        # the account's artifact storage can be full: the release is what counts
+        continue-on-error: true
         with:
+          retention-days: 5
           name: ios-selftest
           path: selftest-out
       - name: Build for iPhone (unsigned IPA)
@@ -138,7 +141,10 @@ jobs:
           echo "IPA looks complete"
 
       - uses: actions/upload-artifact@v4
+        # the account's artifact storage can be full: the release is what counts
+        continue-on-error: true
         with:
+          retention-days: 5
           name: ${{ inputs.dev_url && 'Mami-ipa-live-reload' || 'Mami-ipa' }}
           path: Mami.ipa
       - name: Put it on the download page

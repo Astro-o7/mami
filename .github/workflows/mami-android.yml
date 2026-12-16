@@ -74,7 +74,10 @@ jobs:
       - name: Name it
         run: cp android/app/build/outputs/apk/release/app-release.apk Mami.apk
       - uses: actions/upload-artifact@v4
+        # the account's artifact storage can be full: the release is what counts
+        continue-on-error: true
         with:
+          retention-days: 5
           name: Mami-apk
           path: Mami.apk
       - name: Put it on the download page
