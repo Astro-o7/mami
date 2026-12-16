@@ -183,6 +183,17 @@ run('Firebase backend with the real security rules', () => {
     expect(await denied(getDoc(doc(db(app), 'config', 'group')))).toBe(true);
   });
 
+  it('forgot password: a reset email goes out, and only for that address', async () => {
+    const { b, app } = await person('Forgetful');
+    await b.signOut();
+    await b.resetPassword(`  ${app}@test.mami `);
+    const auth = HOST!.replace(/:\d+$/, ':9099');
+    const codes = (await (await fetch(`http://${auth}/emulator/v1/projects/${PROJECT}/oobCodes`)).json()).oobCodes as { email: string; requestType: string }[];
+    expect(codes.filter((c) => c.email === `${app}@test.mami` && c.requestType === 'PASSWORD_RESET')).toHaveLength(1);
+    // an address without an account: no error that would tell who's a member
+    await expect(b.resetPassword(`nobody-${app}@test.mami`)).resolves.toBeUndefined();
+  });
+
   it('signing out takes you off the map', async () => {
     const a = await person('Jet');
     const bo = await person('Kees');

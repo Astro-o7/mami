@@ -64,7 +64,7 @@ async function setup() {
   store.set({
     me: { uid: 'me', name: 'Test', color: '#7CC4FF' },
     backend: {
-      mode: 'demo', onAuth: unsub, signIn: noop, signUp: noop, signOut: noop, updateProfile: noop,
+      mode: 'demo', onAuth: unsub, signIn: noop, signUp: noop, resetPassword: noop, signOut: noop, updateProfile: noop,
       publishLocation: noop, onLocations: unsub, publishStats: noop, onStats: unsub, createMeetup: noop, rsvp: noop,
       deleteMeetup: noop, onMeetups: unsub, vote: noop, onVotes: unsub, addPhoto: noop, deletePhoto: noop, onPhotos: unsub,
       addJump: async (j: { airMs: number; kicker: string; v: number }) => void h.shared.push(j), onJumps: unsub, setLiftStatus: noop, onLiftStatus: unsub, publishTrack: noop, getTracks: async () => [], enablePush: async () => false, deleteMyData: noop

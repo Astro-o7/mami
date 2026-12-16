@@ -86,7 +86,7 @@ describe('battery budget for a ski day', () => {
       me: { uid: 'me', name: 'Test', color: '#7CC4FF' },
       backend: {
         mode: 'demo',
-        onAuth: unsub, signIn: noop, signUp: noop, signOut: noop, updateProfile: noop,
+        onAuth: unsub, signIn: noop, signUp: noop, resetPassword: noop, signOut: noop, updateProfile: noop,
         publishLocation: async () => void h.loc++,
         onLocations: unsub,
         publishStats: async () => void h.stats++,

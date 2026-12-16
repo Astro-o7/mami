@@ -177,6 +177,8 @@ export interface Backend {
   onAuth(cb: (m: Member | null) => void): Unsub;
   signIn(email: string, password: string): Promise<void>;
   signUp(email: string, password: string, name: string, code: string, birthYear?: number): Promise<void>;
+  /** emails a link to choose a new password (says nothing about whether the address has an account) */
+  resetPassword(email: string): Promise<void>;
   signOut(): Promise<void>;
   updateProfile(p: Partial<Pick<Member, 'name' | 'color' | 'birthYear' | 'photo'>>): Promise<void>;
 

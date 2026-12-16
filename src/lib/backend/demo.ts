@@ -271,6 +271,9 @@ export function createDemoBackend(): Backend {
       save(saved);
       authCbs.forEach((cb) => cb(saved.me));
     },
+    async resetPassword() {
+      /* demo mode has no passwords */
+    },
     async signUp(_email, _password, name, code, birthYear) {
       if (code.trim().toUpperCase() !== GROUP_CODE.toUpperCase()) throw new Error(`That group code isn't right. Ask the organiser (demo code: ${GROUP_CODE}).`);
       saved.me = { uid: 'me', name: name.trim() || 'Skier', color: '#7CC4FF', birthYear };

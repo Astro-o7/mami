@@ -39,6 +39,23 @@ export function Login() {
   const [code, setCode] = useState(backend.mode === 'demo' ? GROUP_CODE : '');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState('');
+
+  const forgot = async () => {
+    setErr('');
+    setSent('');
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErr(t('Fill in your email first, then tap “Forgot password?” again.', 'Vul eerst je e-mailadres in en tik dan nog eens op “Wachtwoord vergeten?”.'));
+    setBusy(true);
+    try {
+      await backend.resetPassword(email);
+      setSent(t(`If ${email.trim()} has an account, there’s an email with a link to choose a new password (check your spam too). Then sign in here with the new one.`, `Als ${email.trim()} een account heeft, staat er nu een mail met een link om een nieuw wachtwoord te kiezen (kijk ook bij spam). Log daarna hier in met het nieuwe wachtwoord.`));
+    } catch (x) {
+      const msg = (x as Error).message.replace('Firebase: ', '');
+      setErr(/invalid-email/.test(msg) ? t('That email address isn’t right.', 'Dat e-mailadres klopt niet.') : /too-many/.test(msg) ? t('Too many tries, wait a few minutes.', 'Te vaak geprobeerd, wacht een paar minuten.') : msg);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,6 +129,12 @@ export function Login() {
               <input className="input" value={code} onChange={(e) => setCode(e.target.value)} placeholder={t('From the organiser', 'Van de organisator')} autoCapitalize="characters" />
             </label>
           )}
+          {mode === 'in' && backend.mode !== 'demo' && (
+            <button type="button" className="link-btn small" data-testid="forgot-password" disabled={busy} onClick={() => void forgot()} style={{ background: 'none', border: 0, padding: '0 0 10px', color: 'var(--accent, #7CC4FF)', cursor: 'pointer' }}>
+              {t('Forgot password?', 'Wachtwoord vergeten?')}
+            </button>
+          )}
+          {sent && <div className="muted small" style={{ marginBottom: 10 }}>{sent}</div>}
           {err && <div className="error">{err}</div>}
           <button className="btn primary block" disabled={busy} style={{ marginTop: 6 }}>
             {busy ? t('One moment…', 'Even geduld…') : mode === 'up' ? t('Join the group', 'Word lid') : t('Sign in', 'Inloggen')}

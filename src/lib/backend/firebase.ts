@@ -1,4 +1,5 @@
 import { askNotifications, hasNativePower, isNative } from '../power';
+import { lang } from '../i18n';
 import { initializeApp } from 'firebase/app';
 import {
   connectAuthEmulator,
@@ -8,6 +9,7 @@ import {
   indexedDBLocalPersistence,
   inMemoryPersistence,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut as fbSignOut,
   updateProfile as fbUpdateProfile,
@@ -170,6 +172,15 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
     },
     async signIn(email, password) {
       await signInWithEmailAndPassword(auth, email.trim(), password);
+    },
+    async resetPassword(email) {
+      auth.languageCode = lang() === 'nl' ? 'nl' : 'en';
+      try {
+        await sendPasswordResetEmail(auth, email.trim());
+      } catch (e) {
+        // the same answer for an address without an account: the screen shouldn't tell who's in the group
+        if ((e as { code?: string }).code !== 'auth/user-not-found') throw e;
+      }
     },
     /**
      * Makes the account and then the profile. The group code is checked by the server when the
