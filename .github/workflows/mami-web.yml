@@ -65,6 +65,9 @@ jobs:
             echo "::warning::No Android release yet: the site has no app to download"
           fi
       - name: Deploy to Vercel
+        env:
+          # the address the group uses (set under Vercel > Project > Settings > Domains)
+          MAMI_SITE: https://mami-tracker.vercel.app
         run: |
           if [ -z "$VERCEL_TOKEN" ]; then
             echo "::notice::No VERCEL_TOKEN secret: built, not deployed (see README.md, 'Website')"
@@ -83,7 +86,7 @@ jobs:
           # check the public address answers and serves the app (a deployment's own URL can sit
           # behind Vercel's login; the production alias is public)
           site=$(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/vercel.log" | grep -oE 'Aliased[: ]+https://[a-z0-9.-]+' | head -1 | grep -oE 'https://.*')
-          site=${site:-$url}
+          site=${MAMI_SITE:-${site:-$url}}
           echo "SITE=$site" >> "$GITHUB_ENV"
           code=$(curl -s -o /dev/null -w '%{http_code}' "$site")
           apk=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$site/mami.apk")

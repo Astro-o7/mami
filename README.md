@@ -153,7 +153,9 @@ The same app as a website, for iPhones (Safari → Share → **Add to Home Scree
 
 1. On vercel.com: sign in (GitHub works), then Account Settings → **Tokens** → create one.
 2. On GitHub: Settings → Secrets and variables → Actions → **New repository secret** `VERCEL_TOKEN` with that token.
-3. Actions → **Mami website** → Run workflow. The first run creates the Vercel project `mami`; the address (e.g. `https://mami-….vercel.app`) is in the run's summary.
+3. Actions → **Mami website** → Run workflow. The first run creates the Vercel project `mami`; the address is in the run's summary.
+
+The group's address is **https://mami-tracker.vercel.app** (added under Vercel → project mami → Settings → Domains; the workflow checks that one after each deploy).
 
 After that the site updates by itself on every push that changes the app, and after every new Android release. The latest `Mami.apk` is on the site as `/mami.apk`: Android visitors get a card "Haal de Android-app" with a download button (the app tracks with the screen off, the website can't), iPhone visitors in Safari get a tip to put Mami on their home screen. Both can be closed and stay away.
 
