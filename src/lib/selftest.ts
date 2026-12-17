@@ -5,6 +5,7 @@
 // runs (MamiPower.selfTest() answers an empty phase).
 import { registerPlugin } from '@capacitor/core';
 import { jumpDetector } from './airtime';
+import { turnDetector } from './turns';
 import { publishStats, simulateDay, startTracking, stopTracking } from './services';
 import { store } from './store';
 
@@ -14,6 +15,7 @@ const P = registerPlugin<{
   selfTest(): Promise<{ phase: string }>;
   selfTestReport(o: { text: string; name?: string }): Promise<void>;
   testJumps(o: { samples: number[][] }): Promise<{ jumps: number[] }>;
+  testTurns(o: { samples: number[][] }): Promise<{ turns: number[][] }>;
   status(): Promise<Record<string, unknown>>;
   requestLocation(): Promise<{ asked: boolean }>;
   lastLocation(): Promise<{ lat?: number; lng?: number; t?: number }>;
@@ -81,6 +83,31 @@ function jumpSequences(n: number) {
   return out;
 }
 
+/** Made-up skiing for the turn detector: linked turns, a tilted phone, noise, uneven timing. */
+function turnSequences(n: number) {
+  let seed = 11;
+  const r = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const out: number[][][] = [];
+  for (let k = 0; k < n; k++) {
+    const s: number[][] = [];
+    const period = 1.6 + r() * 3;
+    const peak = (0.4 + r() * 1.6) * (k % 5 === 0 ? 0.2 : 1);
+    const v = 5 + r() * 15;
+    const hz = k % 2 ? 25 : 15 + r() * 30;
+    const tilt = r() * 3;
+    const uy = Math.sin(tilt);
+    const uz = Math.cos(tilt);
+    for (let t = r() * 5; t < 20_000; t += 1000 / hz + (r() - 0.5) * 6) {
+      const w = Math.sin((2 * Math.PI * t) / 1000 / period) * peak;
+      const nz = () => (r() - 0.5) * 3;
+      const ns = () => (r() - 0.5) * 0.6;
+      s.push([t, v * w + nz(), 9.81 * uy + nz(), 9.81 * uz + nz(), ns(), w * uy + ns(), w * uz + ns()]);
+    }
+    out.push(s);
+  }
+  return out;
+}
+
 /** Signs up in the demo the way a person does (when not signed in yet) and clears the welcome. */
 async function signIn() {
   const name = await waitFor(() => !store.get().me && document.querySelector<HTMLInputElement>('input[autocomplete=name]'), store.get().me ? 1 : 20_000);
@@ -131,6 +158,20 @@ async function phaseStart(): Promise<Check[]> {
     else if (diffs.length < 3) diffs.push({ ts, sw });
   }
   checks.push({ name: 'jump detector: Swift = TypeScript', ok: same === seqs.length && found > 50, detail: { same, of: seqs.length, jumps: found, diffs } });
+  // the turn detector: Swift against TypeScript, reading for reading
+  let tSame = 0;
+  let tFound = 0;
+  const tDiffs: unknown[] = [];
+  const tSeqs = turnSequences(60);
+  for (const sq of tSeqs) {
+    const det = turnDetector();
+    const ts = sq.map((v) => det(v[0], v[1], v[2], v[3], v[4], v[5], v[6])).filter((x) => x != null).map((x) => [x!.t, x!.dir, x!.ms, x!.deg, x!.lean, x!.peak]);
+    const sw = (await P.testTurns({ samples: sq })).turns;
+    tFound += ts.length;
+    if (JSON.stringify(ts) === JSON.stringify(sw)) tSame++;
+    else if (tDiffs.length < 3) tDiffs.push({ ts: ts.slice(0, 3), sw: sw.slice(0, 3) });
+  }
+  checks.push({ name: 'turn detector: Swift = TypeScript', ok: tSame === tSeqs.length && tFound > 200, detail: { same: tSame, of: tSeqs.length, turns: tFound, diffs: tDiffs } });
 
   // real GPS through the native location manager: the runner plays a descent at ~45 km/h
   if (store.get().tracking) await stopTracking();

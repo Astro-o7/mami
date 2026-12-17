@@ -15,6 +15,7 @@ private let RECORDING_CATEGORY = "mami.recording"
 private let STOP_ACTION = "mami.stop"
 private let FIXES = "fixes.jsonl"
 private let JUMPS = "jumps.jsonl"
+private let TURNS = "turns.jsonl"
 private let BATTERY = "battery.jsonl"
 
 private func nowMs() -> Int64 { Int64((Date().timeIntervalSince1970 * 1000).rounded()) }
@@ -87,6 +88,10 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
         CAPPluginMethod(name: "stopJumps", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "drainJumps", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "testJumps", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "startTurns", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stopTurns", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "drainTurns", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "testTurns", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "selfTest", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "selfTestReport", returnType: CAPPluginReturnPromise)
     ]
@@ -107,6 +112,13 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
         return q
     }()
     private var detector = JumpDetector()
+    private var turns = TurnDetector()
+    private let turnQueue: OperationQueue = {
+        let q = OperationQueue()
+        q.maxConcurrentOperationCount = 1
+        q.name = "mami.turns"
+        return q
+    }()
     private var lastBatteryCheck: Int64 = 0
     private var lastLevel = -1
     private var lastCharging = false
@@ -475,6 +487,54 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
             if air >= 0 { out.append(air) }
         }
         call.resolve(["jumps": out])
+    }
+
+    // MARK: turns
+
+    /**
+     * Turn analysis through the recorded ski day: device motion (accelerometer and gyroscope) at
+     * 25 Hz. CoreMotion reports acceleration the other way round from Android (a phone lying
+     * face up reads z = -1 g), so it is turned around for the shared detector.
+     */
+    @objc func startTurns(_ call: CAPPluginCall) {
+        guard motion.isDeviceMotionAvailable else { return call.resolve(["ok": false]) }
+        if !motion.isDeviceMotionActive {
+            turns = TurnDetector()
+            motion.deviceMotionUpdateInterval = 0.04
+            motion.startDeviceMotionUpdates(to: turnQueue) { [weak self] m, _ in
+                guard let self = self, let m = m else { return }
+                let k = -9.80665
+                let a = m.gravity, u = m.userAcceleration, r = m.rotationRate
+                let t = m.timestamp * 1000 // ms since boot
+                guard let turn = self.turns.push(t, (a.x + u.x) * k, (a.y + u.y) * k, (a.z + u.z) * k, r.x, r.y, r.z) else { return }
+                let end = nowMs() - Int64((ProcessInfo.processInfo.systemUptime * 1000 - turn[0]).rounded())
+                Journal.append(TURNS, "[\(end),\(Int(turn[1])),\(Int(turn[2])),\(Int(turn[3])),\(turn[4]),\(turn[5])]")
+            }
+        }
+        call.resolve(["ok": true])
+    }
+
+    @objc func stopTurns(_ call: CAPPluginCall) {
+        motion.stopDeviceMotionUpdates()
+        call.resolve()
+    }
+
+    /** Every turn since the last call: [[end (epoch ms), dir, ms, degrees, lean, peak], …]. */
+    @objc func drainTurns(_ call: CAPPluginCall) {
+        call.resolve(["turns": Journal.drain(TURNS), "running": motion.isDeviceMotionActive])
+    }
+
+    /** For the self-test: a fresh detector over readings [[t, ax, ay, az, wx, wy, wz], …], the turns it finds. */
+    @objc func testTurns(_ call: CAPPluginCall) {
+        let raw = call.options["samples"] as? [Any] ?? []
+        let d = TurnDetector()
+        var out: [[Double]] = []
+        for item in raw {
+            guard let s = item as? [Any], s.count >= 7 else { continue }
+            let v = s.prefix(7).map { ($0 as? NSNumber)?.doubleValue ?? 0 }
+            if let turn = d.push(v[0], v[1], v[2], v[3], v[4], v[5], v[6]) { out.append(turn) }
+        }
+        call.resolve(["turns": out])
     }
 
     // MARK: self-test (simulator CI only: a file the test runner puts in Documents)

@@ -1,5 +1,6 @@
 // What a phone needs to keep measuring in a pocket: location allowed (precisely), and on
 // Android no battery optimisation for Mami. The checks only report what can really be known.
+import type { Turn } from './turns';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { RawFix } from './tracker/types';
 
@@ -30,6 +31,9 @@ const Power = registerPlugin<{
   startJumps(): Promise<{ ok: boolean }>;
   stopJumps(): Promise<void>;
   drainJumps(o?: { flush?: boolean }): Promise<{ jumps: [number, number][]; running: boolean }>;
+  startTurns(): Promise<{ ok: boolean }>;
+  stopTurns(): Promise<void>;
+  drainTurns(o?: { flush?: boolean }): Promise<{ turns: number[][]; running: boolean }>;
   drainBattery(): Promise<{ samples: [number, number, number][] }>;
   saverNudge(o: { title: string; text: string; button: string; channel: string }): Promise<void>;
   cancelSaverNudge(): Promise<void>;
@@ -167,6 +171,20 @@ export async function drainJumps(o?: { flush?: boolean }): Promise<{ t: number; 
   if (!hasNativePower()) return [];
   try {
     return ((await Power.drainJumps(o)).jumps ?? []).map(([t, airMs]) => ({ t, airMs }));
+  } catch {
+    return [];
+  }
+}
+
+// ---- turns (phone apps): gyroscope + accelerometer while skiing, see TurnSensor.java / TurnDetector.swift ----
+
+export const startTurns = () => (hasNativePower() ? Power.startTurns().then((r) => r.ok).catch(() => false) : Promise.resolve(false));
+export const stopTurns = () => (hasNativePower() ? Power.stopTurns().catch(() => {}) : Promise.resolve());
+/** Turns the detector found since the last call: [end, dir, ms, deg, lean, peak]. */
+export async function drainTurns(o?: { flush?: boolean }): Promise<Turn[]> {
+  if (!hasNativePower()) return [];
+  try {
+    return ((await Power.drainTurns(o)).turns ?? []).map(([t, dir, ms, deg, lean, peak]) => ({ t, dir: dir < 0 ? -1 : 1, ms, deg, lean, peak }));
   } catch {
     return [];
   }

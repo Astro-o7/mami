@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({
   stopAt: 0,
   gate: null as null | Promise<void>,
   jumps: [] as { t: number; airMs: number }[],
-  jumpsOn: false,
+  jumpsOn: false, turnsOn: false, turnsFlushed: 0,
   shared: [] as { airMs: number; kicker: string; v: number }[],
   notes: [] as { title: string; text: string; stop: string }[],
   flushed: 0
@@ -46,6 +46,12 @@ vi.mock('./power', () => ({
   onStopTap() {},
   startJumps: async () => ((h.jumpsOn = true), true),
   stopJumps: async () => void (h.jumpsOn = false),
+  startTurns: async () => ((h.turnsOn = true), true),
+  stopTurns: async () => void (h.turnsOn = false),
+  drainTurns: async (o?: { flush?: boolean }) => {
+    if (o?.flush) h.turnsFlushed++;
+    return [];
+  },
   drainJumps: async (o?: { flush?: boolean }) => {
     if (o?.flush) h.flushed++;
     const j = h.jumps;
@@ -307,6 +313,7 @@ describe('recording while the screen is off', () => {
     }
     await settle();
     expect(h.jumpsOn).toBe(true);
+    expect(h.turnsOn).toBe(true); // the turn detector runs all day, not just on the Speeltuin
     // six minutes in the same spot
     const notesBefore = h.notes.length;
     for (let i = 0; i < 6 * 60; i++) {
@@ -315,6 +322,7 @@ describe('recording while the screen is off', () => {
     }
     await settle();
     expect(h.jumpsOn).toBe(false); // the GPS rests, so does the sensor: a jump there couldn't be checked anyway
+    expect(h.turnsOn).toBe(false);
     // nothing changed in six minutes: the notification wasn't rebuilt every 30 s (12 times)
     expect(h.notes.length - notesBefore).toBeLessThanOrEqual(1);
     // asked to refresh with the same text (a lift ride, a queue): not rebuilt; changed text: rebuilt
@@ -331,9 +339,14 @@ describe('recording while the screen is off', () => {
     await settle();
     expect(h.jumpsOn).toBe(true);
     // the end of the day takes the readings still in the sensor's batch first
+    expect(h.turnsOn).toBe(true);
     const flushedBefore = h.flushed;
+    const turnsFlushedBefore = h.turnsFlushed;
     await services.stopTracking();
     expect(h.flushed).toBe(flushedBefore + 1);
+    expect(h.turnsFlushed).toBe(turnsFlushedBefore + 1);
+    await Promise.resolve();
+    expect(h.turnsOn).toBe(false);
     vi.useRealTimers();
   });
 });

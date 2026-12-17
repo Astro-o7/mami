@@ -20,6 +20,9 @@ vi.mock('./tracker/source', () => ({
 }));
 vi.mock('./power', () => ({
   drainJumps: async () => [],
+  drainTurns: async () => [],
+  startTurns: async () => false,
+  stopTurns: async () => {},
   startJumps: async () => false,
   stopJumps: async () => {},
   showOngoing: async () => {},

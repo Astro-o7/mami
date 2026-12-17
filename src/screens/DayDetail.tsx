@@ -5,6 +5,7 @@ import { t, kmh, locale } from '../lib/i18n';
 import { MapView, speedColor } from '../components/MapView';
 import { SpeedChart } from '../components/SpeedChart';
 import { Icon } from '../components/icons';
+import { TurnCard } from '../components/TurnCard';
 import { Page, PisteName, Stat } from '../components/ui';
 import { liftById } from '../data/resort';
 import { fmtDuration, fmtKm, fmtRace, fmtTime } from '../lib/geo';
@@ -22,6 +23,7 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
   const [scrub, setScrub] = useState<number | null>(null);
   const day = days[date];
   const fast = useStore(speedOn);
+  const dayTurns = useStore((s) => s.turns[date]);
 
   useEffect(() => {
     let alive = true;
@@ -139,6 +141,8 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
           <Stat label={t('Time', 'Tijd')} value={fmtDuration(run.end - run.start)} />
         </div>
       )}
+
+      {dayTurns && <TurnCard turns={run ? dayTurns.filter((x) => x.t > run.start && x.t <= run.end + 1000) : dayTurns} run={!!run} />}
 
       {day && (
         <>

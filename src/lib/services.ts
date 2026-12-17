@@ -2,10 +2,11 @@ import { del, get, ls, set } from './safeStorage';
 import { t, locale, kmh } from './i18n';
 import { getBackend } from './backend';
 import { fmtKm, haversine } from './geo';
-import { askNotifications, batteryNow, hasNativePower, showNotification, drainBattery, drainFixes, drainJumps, hideOngoing, onStopTap, showOngoing, startJumps, stopJumps, watchBattery } from './power';
+import { askNotifications, batteryNow, hasNativePower, showNotification, drainBattery, drainFixes, drainJumps, drainTurns, startTurns, stopTurns, hideOngoing, onStopTap, showOngoing, startJumps, stopJumps, watchBattery } from './power';
 import { addBatterySamples, clearBatteryLog } from './batteryLog';
 import { nearPark } from './park';
 import { judgeJump, jumpEstimate, type DayJump } from './jumps';
+import { judgeTurn, type DayTurn, type Turn } from './turns';
 import { AT_SPOT_M, etaMinutes } from './meetup';
 import { checkLastRides, onLiftStatus, reportMyQueue, watchMyLift } from './liftAlerts';
 import { liftById, resort } from '../data/resort';
@@ -84,7 +85,7 @@ export async function boot() {
   const days = (await get<Record<string, DaySummary>>('days')) ?? {};
   const todayKey = dateKey();
   const todayPoints = await readPoints(todayKey);
-  store.set({ days, todayKey, todayPoints });
+  store.set({ days, todayKey, todayPoints, turns: (await get<Record<string, DayTurn[]>>('turns')) ?? {} });
 
   let subs: (() => void)[] = [];
   // Everyone's positions, stats, votes and photos stream in all day. Nobody sees them with the
@@ -301,6 +302,7 @@ export async function catchUp() {
     void persist(false);
   }
   await ingestJumps();
+  await ingestTurns();
   addBatterySamples(await drainBattery());
   // Stop pressed in the notification, after this recording began
   if (stopAt && stopAt >= (s.trackingSince ?? 0) - 1000 && s.tracking) {
@@ -353,6 +355,7 @@ function remindKicker() {
  * switch it off. The rest of the day the motion sensor is off.
  */
 async function syncJumps(want?: boolean) {
+  void syncTurns(want === false ? false : undefined);
   const s = store.get();
   // paused while the GPS rests (5 min standing still): a jump then has no GPS speed and wouldn't count anyway
   const on = want ?? (s.tracking && !s.standby && !s.demo && onPark && hasNativePower() && ownSpeedOn() && s.settings.jumps !== false && gpsMode !== 'still');
@@ -363,6 +366,43 @@ async function syncJumps(want?: boolean) {
     await stopJumps();
     store.set({ jumpsLive: false });
   }
+}
+
+/**
+ * The turn detector runs all day while you ski (phone apps, recording, not in standby or the
+ * demo, not while the GPS rests). Turns on the lift or in the queue are dropped by ingestTurns.
+ */
+let turnsOn = false;
+async function syncTurns(want?: boolean) {
+  const s = store.get();
+  const on = want ?? (s.tracking && !s.standby && !s.demo && hasNativePower() && s.settings.turns !== false && gpsMode !== 'still');
+  if (on === turnsOn) return;
+  turnsOn = on;
+  if (on) await startTurns();
+  else await stopTurns();
+}
+
+/** Keeps turns that the GPS backs (skiing speed, not a lift), per day; the last 30 days. */
+export async function ingestTurns(found?: Turn[], o?: { flush?: boolean }) {
+  const list = found ?? (await drainTurns(o));
+  if (!list.length) return;
+  const s = store.get();
+  const add: Record<string, DayTurn[]> = {};
+  for (const x of list) {
+    const d = judgeTurn(x, s.todayPoints, s.days[s.todayKey]);
+    if (d) (add[dateKey(d.t)] ??= []).push(d);
+  }
+  if (!Object.keys(add).length) return;
+  store.set((st) => {
+    const all = { ...st.turns };
+    for (const [k, v] of Object.entries(add)) {
+      const have = all[k] ?? [];
+      all[k] = [...have, ...v.filter((x) => !have.some((h) => h.t === x.t))].sort((a, b) => a.t - b.t);
+    }
+    for (const k of Object.keys(all).sort().slice(0, -30)) delete all[k];
+    return { turns: all };
+  });
+  void set('turns', store.get().turns);
 }
 
 /** After the setting changes: start or stop the detector to match. */
@@ -443,6 +483,7 @@ export async function stopTracking(reason?: string, opts: { manual?: boolean } =
   ls.remove(TRACKING_KEY);
   void hideOngoing();
   await ingestJumps(undefined, { flush: true }); // the last ones (also those still in the sensor's batch), before it stops
+  await ingestTurns(undefined, { flush: true });
   void syncJumps(false);
   await wakeLock?.release().catch(() => {});
   wakeLock = null;
@@ -735,10 +776,25 @@ export async function simulateDay() {
     const p = pts[Math.floor(r() * pts.length)];
     return { t: p.t, ms: Math.round(250 + r() * 550), lat: p.lat, lng: p.lng };
   });
+  // linked turns down every run, the left ones a little deeper, so the turn card has something to show
+  const turns: DayTurn[] = [];
+  for (const run of day.runs) {
+    let dir: 1 | -1 = r() < 0.5 ? 1 : -1;
+    const n = Math.round(run.distance / 18); // a turn every 18 m or so
+    for (let k = 1; k <= n; k++) {
+      const ms = Math.round(900 + r() * 700);
+      const tt = run.start + ((run.end - run.start) * k) / (n + 1);
+      const lean = Math.round((dir === 1 ? 34 : 29) + (r() - 0.5) * 14);
+      turns.push({ t: tt, dir, ms, deg: Math.round(50 + r() * 50), lean, peak: Math.round((1 / Math.cos((lean * Math.PI) / 180)) * 100) / 100, v: Math.round((8 + r() * 8) * 10) / 10 });
+      dir = dir === 1 ? -1 : 1;
+    }
+  }
   store.set((st) => ({
     days: { ...st.days, [key]: day },
-    air: { ...st.air, [key]: jumps }
+    air: { ...st.air, [key]: jumps },
+    turns: { ...st.turns, [key]: turns }
   }));
+  void set('turns', store.get().turns);
   void shareTrack(key);
   await persist();
   await checkAchievements();
@@ -753,7 +809,8 @@ export async function clearSimulated() {
   const days = Object.fromEntries(Object.entries(s.days).filter(([, d]) => !d.simulated));
   for (const k of Object.keys(s.days)) if (!days[k]) await deletePoints(k);
   const keep = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => days[k] || k === s.todayKey));
-  store.set({ days, unlocked: {}, air: keep(s.air) });
+  store.set({ days, unlocked: {}, air: keep(s.air), turns: keep(s.turns) });
+  await set('turns', store.get().turns);
   await set('days', days);
   await checkAchievements();
   await publishStats();
@@ -1098,9 +1155,10 @@ export async function deleteMyData() {
   const days = Object.keys(store.get().days);
   for (const d of days) await deletePoints(d);
   await del('days');
+  await del('turns');
   for (const k of [TRACKING_KEY, STOPPED_KEY, 'mami.flags', 'mami.unlocked', 'mami.air', 'mami.achFrom']) ls.remove(k);
   clearBatteryLog();
-  store.set({ days: {}, todayPoints: [], flags: {}, unlocked: {}, air: {}, live: undefined, overlay: undefined });
+  store.set({ days: {}, todayPoints: [], flags: {}, unlocked: {}, air: {}, turns: {}, live: undefined, overlay: undefined });
 }
 
 // ---------- crew games ----------

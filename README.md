@@ -17,6 +17,7 @@
 | **🎯 Honest GPS** | Doppler speed through a Kalman filter, accuracy gating, spike rejection. Height comes from the terrain model, not GPS altitude (which wanders ±15 m). A top speed only counts if the raw positions back it up; the ones that do get a ✓. Poor fixes (under trees) give no top speed rather than a wrong one. |
 | **🗺️ Live crew map (2D + 3D)** | Everyone moves smoothly between updates; markers fade when someone hasn't updated for 3 min and grey out after 10. Tap someone for distance, ETA, speed and last seen, follow them, favourite them, or compare with them. Measured smooth with 50 simulated skiers (`?crew=50`). |
 | **🪂 Jumps** | In the Android and iPhone apps the motion sensor switches on by itself on the Speeltuin (blue 7, Fasching to the Bidner lift) and measures airtime there, even with the screen off; off the park it stays off. A jump counts on the park at skiing speed (not on a lift, not standing). Airtime is measured; height and distance are labelled as estimates. Personal best, history per day, crew board. |
+| **↪️ Turn analysis** | In the Android and iPhone apps the gyroscope and accelerometer (25 Hz) measure every turn while you ski: left or right, how long, how far you turn and how far you lean (from the extra g-force: 1.2 g ≈ 34°). The GPS backs each turn (skiing speed, not a lift). Per day and per run: carve score (0–100: lean, rhythm and symmetry), lean left vs right, symmetry, rhythm and turn size. Works with the phone in any position in a pocket. Switch: Settings → Speed. |
 | **🏁 Rankings** | Podium for top speed, distance, vertical, runs, longest run, airtime and more, for today or the whole trip; tap a category for the full list and tap a person to compare. Server-side limits reject impossible numbers. |
 | **🆚 Head to head** | You vs. one friend: every category side by side, a score, race times on the pistes you both raced and lift rides together. |
 | **📰 Today in the crew** | A feed of what really happened today: first lifts, best jumps, photos, meetups and lift reports. |
@@ -93,7 +94,7 @@ accounts); run it again only to change the code or the rules.
 
 ## All-day tracking in your pocket (Android app)
 
-Browsers pause GPS when the screen locks. The Android app in `android/` keeps tracking in a foreground service, journals every fix to disk (so nothing is lost if Android kills the app) and measures jumps with the motion sensor.
+Browsers pause GPS when the screen locks. The Android app in `android/` keeps tracking in a foreground service, journals every fix to disk (so nothing is lost if Android kills the app) and measures jumps and turns with the motion sensors.
 
 The **Mami Android** GitHub workflow builds the APK, runs the Java unit tests and puts it on the website and the `mami-apk` release: every night at about 03:00 (Amsterdam) when the app changed since the last release, and whenever it is started by hand. The nightly release needs the saved signing key (`MAMI_KEYSTORE_B64`, `MAMI_KEYSTORE_PASSWORD`), so that each APK installs over the previous one. Firebase config comes from the repository variables `VITE_FIREBASE_*`.
 
@@ -109,6 +110,7 @@ Battery: a full day of GPS uses roughly 25–40% on a modern phone. Each day's o
 | Starting by itself | With location **Always**, Mami keeps waiting for your first lift in the background, and iOS relaunches it after it was ended in the background (significant location changes). Not after you swipe it away: iOS never relaunches a force-quit app. |
 | Stop from the lock screen | A quiet notification (no sound, no banner) with a **Stop** button, updated through the day. iOS has no notification that can't be swiped away. |
 | Jumps on the Speeltuin | CoreMotion at 100 Hz, switched on by itself on the park, the same detector (ported line for line; the self-test checks Swift against TypeScript on 150 random runs). |
+| Turn analysis | CoreMotion device motion (gravity, acceleration, rotation) at 25 Hz while you ski, the same turn detector ported line for line (the self-test checks Swift against TypeScript on 60 random runs). |
 | Battery per day | From the phone's own level; iOS reports it in 5% steps, so short days are rougher than on Android. |
 | Low Power Mode | Asked to switch off when the ski day starts and back on when it ends. iOS has no link to that switch, so Mami says where it is (Control Centre). |
 | Notifications | Meetups, lift news, the evening summary and SOS as local notifications while Mami runs. Push notifications with the app closed need an Apple Developer account (APNs). |
@@ -139,7 +141,7 @@ Only native changes need a new iOS build; everything in `src/` is web code.
 
 Every run of the workflow tests the real app in the iOS Simulator (`ios/selftest/run.sh` and `sync.sh`, checks in `src/lib/selftest.ts`):
 
-- **Start:** sign up, the native plugin answers, the jump detector in Swift gives exactly the TypeScript result on 150 random runs (280 jumps), GPS through the native location manager on a descent down the Faschingalm at 45 km/h (speed measured within 1 km/h), recording, the 3D map.
+- **Start:** sign up, the native plugin answers, the jump detector in Swift gives exactly the TypeScript result on 150 random runs (280 jumps), and so does the turn detector on 60 runs (~550 turns), GPS through the native location manager on a descent down the Faschingalm at 45 km/h (speed measured within 1 km/h), recording, the 3D map.
 - **Background:** another app in front for a minute while the descent goes on: the track has no hole (fixes a second apart), recording continues. Then a whole simulated ski day through the analysis, records and achievements on iOS's JavaScript engine.
 - **Restart:** the app killed and started again: still signed in, recording picks up, nothing of the track, the day or the achievements lost.
 - **Multiplayer:** the app against the Firebase emulator signs up with the group code; a second crew member (the app's own backend under Node) sees the iPhone live and with its stats, and the iPhone sees that one.
@@ -223,6 +225,7 @@ CI (`.github/workflows/mami-checks.yml`) runs all three on every push; the Andro
 - **The iPhone app is tested in the iOS Simulator, not yet on a real iPhone.** The simulator checks GPS, background, restart, sync, the jump detector's logic, the 3D map and the layouts; still to check on a real phone: the motion sensor itself (the simulator has none), real GPS reception in a pocket, how long iOS keeps a locked phone recording over a whole day, battery use, the Stop button on the lock screen, and Low Power Mode. Installing needs Sideloadly/AltStore (7-day signing with a free Apple ID) or a paid Apple Developer account.
 - **iPhone, push with the app closed:** the iPhone app (installed with a cable) gets meetups and SOS while Mami runs; push with it closed needs a paid Apple Developer account. Free alternative: Mami's website on the home screen gets push (see Firebase above).
 - **Jump height and distance are estimates** (height as if landing on flat ground, distance ±25%). Airtime itself is measured to about 0.01 s in the apps (accelerometer at 100 Hz on the Speeltuin).
+- **Turn analysis is an estimate from a phone in a pocket.** Lean comes from the g-force you feel (a carved turn at 1.5 g ≈ 48°); it is the lean of your body as a whole, not the edge angle of the ski, and a bumpy piste adds noise. Rhythm, symmetry and left vs right are the more reliable parts. Tuned on simulated data: the thresholds may need adjusting after the first real day.
 - **Top speed** is honest but conservative: under trees or with a poor signal you may get no top speed for that run.
 - **Map geometry** comes from OpenStreetMap (`npm run fetch-osm`); check piste numbers against the official piste map.
 - **Firebase must be configured** (see above), otherwise the app stays in demo mode with simulated friends. Anyone who joined before the live map moved to the Realtime Database is put on it automatically at their next sign-in.

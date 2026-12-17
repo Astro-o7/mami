@@ -221,6 +221,36 @@ public class MamiPowerPlugin extends Plugin {
         call.resolve(res);
     }
 
+    /** Turn analysis through the recorded ski day (accelerometer and gyroscope, 25 Hz). */
+    @PluginMethod
+    public void startTurns(PluginCall call) {
+        JSObject res = new JSObject();
+        res.put("ok", TurnSensor.start(getContext()));
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void stopTurns(PluginCall call) {
+        TurnSensor.stop();
+        call.resolve();
+    }
+
+    /** Every turn since the last call: [[end (epoch ms), dir, ms, degrees, lean, peak], …]. */
+    @PluginMethod
+    public void drainTurns(PluginCall call) {
+        if (Boolean.TRUE.equals(call.getBoolean("flush", false)) && TurnSensor.isRunning()) {
+            TurnSensor.flush();
+            try {
+                Thread.sleep(400);
+            } catch (InterruptedException ignored) {
+            }
+        }
+        JSObject res = new JSObject();
+        res.put("turns", TurnSensor.drain(getContext()));
+        res.put("running", TurnSensor.isRunning());
+        call.resolve(res);
+    }
+
     void fireStop() {
         notifyListeners("stop", new JSObject());
     }

@@ -207,6 +207,15 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
                 />
               </Row>
             )}
+            <Row title={t('Turn analysis', 'Bochtenanalyse')} sub={t('Android and iPhone app: while you ski, the motion sensors measure your turns: how far you lean left and right, your rhythm and a carve score per day and per run.', 'Android- en iPhone-app: tijdens het skiën meten de bewegingssensoren je bochten: hoe ver je links en rechts kantelt, je ritme en een carvescore per dag en per afdaling.')}>
+              <Switch
+                checked={settings.turns !== false}
+                onChange={(v) => {
+                  set({ turns: v });
+                  void refreshJumps();
+                }}
+              />
+            </Row>
             <Row title={t('Remind me to measure the kicker', 'Herinner me de schans op te meten')} sub={t('A message the first time each day you’re at the Speeltuin, with what to measure: then the 3D jump arcs follow the real kicker.', 'Een melding de eerste keer per dag dat je in de Speeltuin bent, met wat je moet opmeten: dan volgen de 3D-sprongbogen de echte schans.')}>
               <Switch checked={!!settings.kickerReminder} onChange={(v) => set({ kickerReminder: v })} />
             </Row>

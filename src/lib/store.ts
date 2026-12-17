@@ -30,6 +30,8 @@ export interface Settings {
   favs?: string[];
   /** jumps measured all day by the background detector (Android app); unset = on */
   jumps?: boolean;
+  /** turn analysis (phone apps); unset = on */
+  turns?: boolean;
   /** remind me at the Speeltuin to measure the real kicker (default off) */
   kickerReminder?: boolean;
   /** ask about battery saver at the start and end of the ski day (default on) */
@@ -40,6 +42,7 @@ export interface Settings {
 
 export type { DayJump as Jump } from './jumps';
 import type { DayJump } from './jumps';
+import type { DayTurn } from './turns';
 
 
 export interface Toast {
@@ -97,6 +100,8 @@ export interface State {
   photos: Photo[];
   /** jumps per day */
   air: Record<string, DayJump[]>;
+  /** ski turns per day (phone apps) */
+  turns: Record<string, DayTurn[]>;
   /** full-screen story pages */
   overlay?: { kind: 'recap'; date: string } | { kind: 'wrapped' } | { kind: 'replay'; date: string } | { kind: 'settings' } | { kind: 'park' } | { kind: 'evening'; date: string } | { kind: 'jumps' } | { kind: 'compare'; uid: string } | { kind: 'test' };
   /** photo open in the full-screen viewer (on top of any page) */
@@ -137,7 +142,8 @@ let state: State = {
   toasts: [],
   votes: [],
   photos: [],
-  air: loadJSON<Record<string, DayJump[]>>('mami.air', {})
+  air: loadJSON<Record<string, DayJump[]>>('mami.air', {}),
+  turns: {} // from IndexedDB at boot: a day can hold thousands, too many for localStorage
 };
 
 const listeners = new Set<() => void>();
