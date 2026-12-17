@@ -21,7 +21,10 @@
 | **⚡ Sprints** | The steepest 300 m of each piste is a timed sprint (`segments.ts`), with its own crew board (Crew → Sprint) and your place under the last run. Times are interpolated where you cross the start and finish lines; joining halfway gives no time. |
 | **🗣️ Voice coach** | Optional (Settings): after each run, on the lift, a short spoken summary in Dutch or English: carve score, the weaker side, the hardest turn, top speed and your sprint place. Works with the screen off in the apps. |
 | **🆘 Fall detection** | On by default. A hard knock (≥ 3 g, from the apps' motion sensor) at skiing speed followed by 40 s lying still asks "Are you OK?" with a 60 s countdown; with no answer the crew gets an SOS meetup with your position. Lift rides and stops on your own never trigger it. |
-| **📻 Walkie-talkie** | Hold the button in Crew → Together to record up to 15 s; the crew hears it straight away (or gets a notification). Tiny 8 kHz clips, kept 6 hours. |
+| **📻 Walkie-talkie** | Hold the button in Crew → Together, or the round mic button on the map, to record up to 15 s (Opus/AAC, like a WhatsApp voice note); the crew hears it straight away (or gets a notification). Tiny 8 kHz clips, kept 6 hours. |
+| **🧭 The way there** | Tap a friend on the map: the fastest way over pistes (downhill only) and lifts (up only), with a real travel time; "Show the way" draws it in yellow on the 2D and 3D map. Meetups show your way and when to leave ("leave in 5 min", "~3 min late"). |
+| **🏠 On time home** | Our stay is on the mountain. If your way home needs a lift, a heads-up 20 minutes before the lifts close and again when it's time to go. Settings → Ski day (default 16:00). |
+| **❄️ Piste reports** | On the lift after a run: "How was it?" (great, icy, slushy, moguls, busy). One tap and the crew sees "4a is icy" in today's feed. |
 | **🏁 Rankings** | Podium for top speed, distance, vertical, runs, longest run, airtime and more, for today or the whole trip; tap a category for the full list and tap a person to compare. Server-side limits reject impossible numbers. |
 | **🆚 Head to head** | You vs. one friend: every category side by side, a score, race times on the pistes you both raced and lift rides together. |
 | **📰 Today in the crew** | A feed of what really happened today: first lifts, best jumps, photos, meetups and lift reports. |
