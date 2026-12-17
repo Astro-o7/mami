@@ -240,7 +240,7 @@ function build(
   redrawRef: React.MutableRefObject<() => void>,
   tweensRef: React.MutableRefObject<Tween[]>,
   gfx: Graphics,
-  crewRef: React.MutableRefObject<Map<string, { sprite: THREE.Sprite }>>,
+  crewRef: React.MutableRefObject<Map<string, { sprite: THREE.Sprite; t: number; me: boolean }>>,
   onReady?: (api: Mountain3DApi) => void
 ) {
   const Q = GFX[gfx];
@@ -748,6 +748,25 @@ function build(
 
   // Render on demand: a frame when something changed, and keep going only while the camera is
   // still moving (fly-to, damping after a swipe, the intro turn).
+  // names that would overlap on screen: only the first of each crowd keeps its tag
+  const proj = new THREE.Vector3();
+  const declutter = () => {
+    const list = [...crewRef.current.values()].filter((c) => c.sprite.userData.bare && c.sprite.parent);
+    const H = renderer.domElement.clientHeight || 1;
+    const W = renderer.domElement.clientWidth || 1;
+    const unit = H / (2 * Math.tan(((camera.fov / 2) * Math.PI) / 180));
+    const show = crowdNames(
+      list.map((c) => {
+        proj.copy(c.sprite.position).project(camera);
+        return { x: ((proj.x + 1) / 2) * W, y: ((1 - proj.y) / 2) * H, nameW: c.sprite.userData.nameW as number, k: (c.sprite.scale.x * unit) / 120, me: c.me, t: c.t };
+      })
+    );
+    list.forEach((c, i) => {
+      const mat = c.sprite.material as THREE.SpriteMaterial;
+      const want = (show[i] ? c.sprite.userData.full : c.sprite.userData.bare) as THREE.Texture;
+      if (mat.map !== want) mat.map = want;
+    });
+  };
   const loop = (now: number) => {
     raf = 0;
     if (anim) {
@@ -777,6 +796,7 @@ function build(
       lastRide = now;
     }
     controls.update();
+    declutter();
     renderer.render(scene, camera);
     placeTip();
     // damping eases out for hundreds of frames in steps nobody can see; stop below 30 cm a frame
@@ -1107,17 +1127,24 @@ function slopeTexture(color: string, dashed: boolean) {
 
 function badgeSprite(name: string, color: string, me: boolean, photo?: string, onPhoto?: () => void) {
   const sprite = canvasSprite(120, 92, (ctx) => drawBadge(ctx, name, color, me), 0.05);
+  const full = (sprite.material as THREE.SpriteMaterial).map as THREE.CanvasTexture;
+  // the same badge without the name tag: shown where people stand so close their names would overlap
+  const bare = canvasSprite(120, 92, (ctx) => drawBadge(ctx, name, color, me, undefined, false), 0.05);
+  const bareTex = (bare.material as THREE.SpriteMaterial).map as THREE.CanvasTexture;
+  bare.material.dispose();
+  sprite.userData = { full, bare: bareTex, nameW: nameWidth(name) };
   if (photo) {
     // the face replaces the initial once the picture has decoded
     const img = new Image();
     img.onload = () => {
-      const tex = (sprite.material as THREE.SpriteMaterial).map as THREE.CanvasTexture;
-      const c = tex.image as HTMLCanvasElement;
-      const ctx = c.getContext('2d')!;
-      ctx.setTransform(c.width / 120, 0, 0, c.height / 92, 0, 0);
-      ctx.clearRect(0, 0, 120, 92);
-      drawBadge(ctx, name, color, me, img);
-      tex.needsUpdate = true;
+      for (const [tex, withName] of [[full, true], [bareTex, false]] as const) {
+        const c = tex.image as HTMLCanvasElement;
+        const ctx = c.getContext('2d')!;
+        ctx.setTransform(c.width / 120, 0, 0, c.height / 92, 0, 0);
+        ctx.clearRect(0, 0, 120, 92);
+        drawBadge(ctx, name, color, me, img, withName);
+        tex.needsUpdate = true;
+      }
       onPhoto?.();
     };
     img.src = photo;
@@ -1125,7 +1152,36 @@ function badgeSprite(name: string, color: string, me: boolean, photo?: string, o
   return sprite;
 }
 
-function drawBadge(ctx: CanvasRenderingContext2D, name: string, color: string, me: boolean, img?: HTMLImageElement) {
+let measure: CanvasRenderingContext2D | null = null;
+/** How wide a name tag is, in the badge's own 120-wide units. */
+function nameWidth(name: string) {
+  measure ??= document.createElement('canvas').getContext('2d');
+  if (!measure) return 60;
+  measure.font = '700 16px "Inter Tight", system-ui, sans-serif';
+  return Math.min(120, measure.measureText(name).width + 14);
+}
+
+/**
+ * Where friends stand close together (the lift queue, a hut), only the first name of each crowd is
+ * drawn: you, then whoever updated most recently. The rest keep their circle, so nobody disappears.
+ */
+export function crowdNames(items: { x: number; y: number; nameW: number; k: number; me: boolean; t: number }[]): boolean[] {
+  const order = items.map((_, i) => i).sort((a, b) => Number(items[b].me) - Number(items[a].me) || items[b].t - items[a].t);
+  const shown: number[] = [];
+  const out = items.map(() => true);
+  for (const i of order) {
+    const a = items[i];
+    const clash = shown.some((j) => {
+      const b = items[j];
+      return Math.abs(a.x - b.x) < ((a.nameW * a.k + b.nameW * b.k) / 2) + 4 && Math.abs(a.y - b.y) < 26 * Math.max(a.k, b.k);
+    });
+    if (clash) out[i] = false;
+    else shown.push(i);
+  }
+  return out;
+}
+
+function drawBadge(ctx: CanvasRenderingContext2D, name: string, color: string, me: boolean, img?: HTMLImageElement, withName = true) {
   {
     ctx.beginPath();
     ctx.arc(60, 30, me ? 24 : 20, 0, Math.PI * 2);
@@ -1149,6 +1205,7 @@ function drawBadge(ctx: CanvasRenderingContext2D, name: string, color: string, m
       ctx.font = '800 18px "Inter Tight", system-ui, sans-serif';
       ctx.fillText(name.slice(0, 1).toUpperCase(), 60, 31);
     }
+    if (!withName) return;
     ctx.font = '700 16px "Inter Tight", system-ui, sans-serif';
     const w = ctx.measureText(name).width + 14;
     ctx.fillStyle = 'rgba(8,17,42,.9)';
@@ -1206,6 +1263,8 @@ function skyTexture(day: boolean) {
 
 function disposeObject(o: THREE.Object3D) {
   const mesh = o as THREE.Mesh;
+  (o.userData?.bare as THREE.Texture | undefined)?.dispose();
+  (o.userData?.full as THREE.Texture | undefined)?.dispose();
   mesh.geometry?.dispose?.();
   const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
   for (const m of Array.isArray(mat) ? mat : mat ? [mat] : []) {
