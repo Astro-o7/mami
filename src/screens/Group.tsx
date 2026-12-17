@@ -1,3 +1,4 @@
+import { Walkie } from '../components/Walkie';
 import { useEffect, useMemo, useState } from 'react';
 import { Panel, Rolling, Seg, Swap, Words } from '../components/motion';
 import { t, kmh, locale } from '../lib/i18n';
@@ -137,6 +138,9 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
           <>
             <OnMountain onMap={onShowMap} />
             <CrewFeed />
+            <Section title={t('Walkie-talkie', 'Walkietalkie')}>
+              <Walkie />
+            </Section>
             <Section title={t('Meetups', 'Afspraken')}>
               {upcoming.length === 0 && (
                 <div className="card">

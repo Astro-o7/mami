@@ -8,7 +8,7 @@ import { dateKey } from '../store';
 import { get, set } from '../safeStorage';
 import { VOTE_CATS } from '../fun';
 import { t } from '../i18n';
-import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type LiftStatus, type Member, type MemberStats, type ParkJump, type Photo, type SharedTrack, type Vote } from './types';
+import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type LiftStatus, type Member, type MemberStats, type ParkJump, type Photo, type SharedTrack, type Vote, type VoiceMsg } from './types';
 
 // Local-only backend: your data lives in this browser, and 5 simulated friends ski around
 // Zettersfeld so every screen can be tried before Firebase is set up.
@@ -233,6 +233,8 @@ export function createDemoBackend(): Backend {
   // ---- photos live in this browser (IndexedDB) ----
   let photos: Photo[] = [];
   const photoCbs = new Set<(p: Photo[]) => void>();
+  let voice: VoiceMsg[] = [];
+  const voiceCbs = new Set<(v: VoiceMsg[]) => void>();
   const emitPhotos = () => photoCbs.forEach((cb) => cb(photos));
   void get<Photo[]>('demo.photos').then((p) => {
     photos = p ?? [];
@@ -387,6 +389,18 @@ export function createDemoBackend(): Backend {
       photoCbs.add(cb);
       cb(photos);
       return () => photoCbs.delete(cb);
+    },
+    async addVoice(v) {
+      const u = me();
+      if (!u) return;
+      voice = [{ ...v, id: crypto.randomUUID(), by: u.uid, byName: u.name, color: u.color }, ...voice];
+      voiceCbs.forEach((cb) => cb(voice));
+    },
+    onVoice(since, cb) {
+      const f = (v: VoiceMsg[]) => cb(v.filter((x) => x.t >= since));
+      voiceCbs.add(f);
+      f(voice);
+      return () => voiceCbs.delete(f);
     },
     async setLiftStatus(st) {
       const u = me();

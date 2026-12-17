@@ -124,6 +124,18 @@ export interface Photo {
   data: string;
 }
 
+/** A walkie-talkie message: up to 15 s of 8 kHz WAV, inline. */
+export interface VoiceMsg {
+  id: string;
+  by: string;
+  byName: string;
+  color: string;
+  t: number;
+  ms: number;
+  /** data:audio/wav;base64,… */
+  data: string;
+}
+
 /** A day's track shared for the crew replay, downsampled to one point per ~10 s. */
 export interface SharedTrack {
   uid: string;
@@ -201,6 +213,10 @@ export interface Backend {
   addPhoto(p: Omit<Photo, 'id' | 'by' | 'byName' | 'color'>): Promise<void>;
   deletePhoto(id: string): Promise<void>;
   onPhotos(cb: (p: Photo[]) => void): Unsub;
+
+  addVoice(v: Omit<VoiceMsg, 'id' | 'by' | 'byName' | 'color'>): Promise<void>;
+  /** messages sent since a moment (the last few hours), newest first */
+  onVoice(since: number, cb: (v: VoiceMsg[]) => void): Unsub;
 
   setLiftStatus(st: Omit<LiftStatus, 'by' | 'byName'>): Promise<void>;
   onLiftStatus(cb: (s: LiftStatus[]) => void): Unsub;

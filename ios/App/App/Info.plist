@@ -39,6 +39,8 @@
 		<string>location</string>
 		<string>audio</string>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Mami records a short voice message for your crew while you hold the walkie-talkie button.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Mami measures your ski day (runs, speed, lifts) and shows your crew where you are.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

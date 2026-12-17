@@ -171,6 +171,24 @@ run('Firebase backend with the real security rules', () => {
     await a.b.addJump({ t: Date.now(), date: '2027-01-12', airMs: 640, v: 10, deg: 180, kicker: 'M' });
   });
 
+  it('walkie-talkie: short WAV messages only, from yourself, heard by the crew', async () => {
+    const a = await person('Wim');
+    const b = await person('Bea');
+    const wavData = `data:audio/wav;base64,UklGR${'A'.repeat(160_000)}`;
+    const heard = new Promise<number>((ok) => {
+      const off = b.b.onVoice(Date.now() - 60_000, (v) => {
+        if (v.some((x) => x.by === a.me.uid)) (off(), ok(v.find((x) => x.by === a.me.uid)!.ms));
+      });
+    });
+    await a.b.addVoice({ t: Date.now(), ms: 14_800, data: wavData });
+    expect(await heard).toBe(14_800);
+    expect(await denied(a.b.addVoice({ t: Date.now(), ms: 3000, data: 'data:audio/webm;base64,AAAA' }))).toBe(true);
+    expect(await denied(a.b.addVoice({ t: Date.now(), ms: 3000, data: `data:audio/wav;base64,${'A'.repeat(200_000)}` }))).toBe(true);
+    expect(await denied(a.b.addVoice({ t: Date.now(), ms: 60_000, data: wavData }))).toBe(true);
+    const { addDoc, collection } = await import('firebase/firestore');
+    expect(await denied(addDoc(collection(db(a.app), 'voice'), { by: b.me.uid, byName: 'Bea', color: '#7CC4FF', t: Date.now(), ms: 2000, data: 'data:audio/wav;base64,AA' }))).toBe(true);
+  });
+
   it('an account that never joined the group sees nothing', async () => {
     const app = `outsider-${Date.now()}`;
     const b = createFirebaseBackend({ config, emulator: { host: '127.0.0.1', firestore: 8080, auth: 9099, database: 9000 }, memory: true, name: app });
@@ -229,6 +247,7 @@ run('Firebase backend with the real security rules', () => {
     await a.b.addPhoto({ t: Date.now(), data: 'data:image/jpeg;base64,AAAA' });
     await a.b.addJump({ t: Date.now(), date: '2027-01-12', airMs: 500, v: 9, deg: 0, kicker: 'M' });
     await a.b.vote('2027-01-12', { mvp: bo.me.uid });
+    await a.b.addVoice({ t: Date.now(), ms: 1000, data: 'data:audio/wav;base64,UklGRg==' });
     await a.b.publishTrack({ uid: a.me.uid, name: a.me.name, color: a.me.color, date: '2027-01-12', flat: [1, 46.87, 12.79, 3] });
     await a.b.createMeetup({ kind: 'meetup', title: 'Koffie', place: 'Alm', lat: 46.86, lng: 12.79, at: Date.now() + 600_000 });
     await bo.b.publishStats(stats(bo.me));
@@ -239,6 +258,7 @@ run('Firebase backend with the real security rules', () => {
     expect(await rhas(bo.app, `live/${uid}`)).toBe(false);
     expect(await rhas(bo.app, `stats/${uid}`)).toBe(false);
     expect(await left('photos', 'by')).toBe(0);
+    expect(await left('voice', 'by')).toBe(0);
     expect(await left('jumps', 'by')).toBe(0);
     expect(await left('votes', 'voter')).toBe(0);
     expect(await left('tracks', 'uid')).toBe(0);

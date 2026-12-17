@@ -7,13 +7,14 @@ import { addBatterySamples, clearBatteryLog } from './batteryLog';
 import { nearPark } from './park';
 import { judgeJump, jumpEstimate, type DayJump } from './jumps';
 import { COUNTDOWN_MS, judgeFall, type Impact } from './fall';
+import { play } from './voice';
 import { runTalk } from './coach';
 import { SEG, isSprint, sprintName } from './segments';
 import { judgeTurn, type DayTurn, type Turn } from './turns';
 import { AT_SPOT_M, etaMinutes } from './meetup';
 import { checkLastRides, onLiftStatus, reportMyQueue, watchMyLift } from './liftAlerts';
 import { liftById, pisteById, resort } from '../data/resort';
-import type { Meetup, MemberStats, Rsvp, SharedTrack, Vote } from './backend/types';
+import type { Meetup, MemberStats, Rsvp, SharedTrack, Vote, VoiceMsg } from './backend/types';
 import { achievementsFor, progressFor } from './achievements';
 import { challengeFor } from './challenges';
 import { saverDayEnd, saverDayStart } from './saver';
@@ -120,6 +121,8 @@ export async function boot() {
     if (!me) return;
     subs.push(backend.onMeetups(onMeetups));
     subs.push(backend.onLiftStatus(onLiftStatus));
+    seenVoice = null;
+    subs.push(backend.onVoice(Date.now() - VOICE_KEEP, onVoice));
     watchScreen();
     void publishStats();
     // the website's push address can change: hand the current one in again (no question asked)
@@ -1141,6 +1144,40 @@ let seenMeetups: Set<string> | null = null;
 const reminded = new Set<string>();
 let lastRideStart = 0;
 const lateWarned = new Set<string>();
+
+// ---- walkie-talkie ----
+
+/** how far back the walkie-talkie shows messages */
+export const VOICE_KEEP = 6 * 3600_000;
+let seenVoice: Set<string> | null = null;
+
+function onVoice(list: VoiceMsg[]) {
+  const { me } = store.get();
+  store.set({ voice: list });
+  if (!seenVoice) {
+    seenVoice = new Set(list.map((v) => v.id));
+    return;
+  }
+  for (const v of [...list].reverse()) {
+    if (seenVoice.has(v.id)) continue;
+    seenVoice.add(v.id);
+    if (v.by === me?.uid) continue;
+    const secs = `${Math.max(1, Math.round(v.ms / 1000))} s`;
+    if (isHidden()) void showNotification({ id: `voice-${v.id}`, title: `🎙️ ${v.byName}`, body: t(`Voice message (${secs}): open Mami to listen`, `Spraakbericht (${secs}): open Mami om te luisteren`) });
+    else {
+      toast('megaphone', v.byName, t(`Voice message, ${secs}`, `Spraakbericht, ${secs}`), 5000);
+      void play(v.data).catch(() => {}); // like a walkie-talkie: it just plays (when the phone allows it)
+    }
+  }
+}
+
+/** Sends a recorded message to the crew. */
+export async function sendVoice(r: { data: string; ms: number }) {
+  const b = store.get().backend;
+  if (!b) return;
+  await b.addVoice({ t: Date.now(), ms: r.ms, data: r.data });
+  navigator.vibrate?.(30);
+}
 
 function onMeetups(meetups: Meetup[]) {
   const { me, settings } = store.get();

@@ -37,7 +37,7 @@ import {
 } from 'firebase/firestore';
 import { connectDatabaseEmulator, getDatabase, onValue, ref, remove, set as rtSet, update as rtUpdate } from 'firebase/database';
 import { WRONG_CODE } from './codes';
-import { AVATAR_COLORS, type Backend, type LiveLocation, type Meetup, type LiftStatus, type Member, type MemberStats, type ParkJump, type Photo, type SharedTrack, type Vote } from './types';
+import { AVATAR_COLORS, type Backend, type LiveLocation, type Meetup, type LiftStatus, type Member, type MemberStats, type ParkJump, type Photo, type SharedTrack, type VoiceMsg, type Vote } from './types';
 
 // Firestore layout (see firestore.rules):
 //   members/{uid}   profile + FCM tokens
@@ -46,6 +46,7 @@ import { AVATAR_COLORS, type Backend, type LiveLocation, type Meetup, type LiftS
 //   meetups/{id}    meetup / SOS broadcasts, RSVPs in a map
 //   votes/{date_uid}  evening vote (crash / style / MVP of the day)
 //   photos/{id}     crew photo wall, small JPEGs inline
+//   voice/{id}      walkie-talkie messages, 8 kHz WAV inline
 //   tracks/{date_uid} downsampled day track for the 3D crew replay
 //   jumps/{id}      fun park jumps (airtime, speed, rotation)
 //   lifts/{liftId}  today's lift status from the crew (closed, stopped, long queue)
@@ -320,6 +321,13 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
     onPhotos(cb) {
       return onSnapshot(collection(db, 'photos'), (s) => cb(s.docs.map((d) => ({ ...(d.data() as Omit<Photo, 'id'>), id: d.id })).sort((a, b) => b.t - a.t)), logErr('photos'));
     },
+    async addVoice(v) {
+      const u = requireMe();
+      await addDoc(collection(db, 'voice'), { ...v, by: u.uid, byName: u.name, color: u.color });
+    },
+    onVoice(since, cb) {
+      return onSnapshot(query(collection(db, 'voice'), where('t', '>=', since)), (s) => cb(s.docs.map((d) => ({ ...(d.data() as Omit<VoiceMsg, 'id'>), id: d.id })).sort((a, b) => b.t - a.t)), logErr('voice'));
+    },
     async setLiftStatus(st) {
       const u = requireMe();
       await setDoc(doc(db, 'lifts', st.lift), { ...st, by: u.uid, byName: u.name });
@@ -349,7 +357,7 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
       await remove(ref(rtdb, `stats/${u.uid}`)).catch(() => {});
       await remove(ref(rtdb, `members/${u.uid}`)).catch(() => {});
       sentStats = null;
-      const refs = [doc(db, 'live', u.uid), doc(db, 'stats', u.uid), ...(await mine('tracks', 'uid')), ...(await mine('jumps', 'by')), ...(await mine('photos', 'by')), ...(await mine('votes', 'voter')), ...(await mine('meetups', 'by'))];
+      const refs = [doc(db, 'live', u.uid), doc(db, 'stats', u.uid), ...(await mine('tracks', 'uid')), ...(await mine('jumps', 'by')), ...(await mine('photos', 'by')), ...(await mine('voice', 'by')), ...(await mine('votes', 'voter')), ...(await mine('meetups', 'by'))];
       for (const r of refs) await deleteDoc(r);
       await deleteDoc(memberRef(u.uid));
       me = null;

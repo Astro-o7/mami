@@ -47,6 +47,7 @@ export interface Settings {
 export type { DayJump as Jump } from './jumps';
 import type { DayJump } from './jumps';
 import type { DayTurn } from './turns';
+import type { VoiceMsg } from './backend/types';
 
 
 export interface Toast {
@@ -106,6 +107,8 @@ export interface State {
   photos: Photo[];
   /** jumps per day */
   air: Record<string, DayJump[]>;
+  /** walkie-talkie messages of the last hours, newest first */
+  voice?: VoiceMsg[];
   /** ski turns per day (phone apps) */
   turns: Record<string, DayTurn[]>;
   /** full-screen story pages */

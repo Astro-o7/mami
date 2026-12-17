@@ -91,7 +91,7 @@ describe('battery budget for a ski day', () => {
         onLocations: unsub,
         publishStats: async () => void h.stats++,
         onStats: unsub, createMeetup: noop, rsvp: noop, deleteMeetup: noop, onMeetups: unsub,
-        vote: noop, onVotes: unsub, addPhoto: noop, deletePhoto: noop, onPhotos: unsub,
+        vote: noop, onVotes: unsub, addPhoto: noop, deletePhoto: noop, onPhotos: unsub, addVoice: noop, onVoice: unsub,
         addJump: noop, onJumps: unsub, setLiftStatus: noop, onLiftStatus: unsub,
         publishTrack: noop, getTracks: async () => [], enablePush: async () => false, deleteMyData: noop
       }
