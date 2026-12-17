@@ -34,6 +34,8 @@ export interface Mountain3DApi {
   /** called when someone's badge is tapped */
   onSelect: (cb: ((uid: string) => void) | null) => void;
   reset: () => void;
+  /** draws the way to a friend over pistes and lifts; null takes it away */
+  showRoute: (line: [number, number][] | null) => void;
 }
 
 /** A track to replay: flat [t, lat, lng, speed, …]. */
@@ -947,6 +949,7 @@ function build(
     }
   });
 
+  let routeMesh: THREE.Mesh | null = null;
   onReady?.({
     focus: (lat, lng) => flyTo(toWorld(lat, lng)),
     follow: (lat, lng) => {
@@ -976,6 +979,20 @@ function build(
     reset: () => {
       const { target, cam } = homeView();
       fly(target, cam, { ms: 1200 });
+    },
+    showRoute: (line) => {
+      if (routeMesh) {
+        scene.remove(routeMesh);
+        disposeObject(routeMesh);
+        routeMesh = null;
+      }
+      const geo = line && line.length > 1 ? slopeGeometry(line.map(([a, b]) => [a, b, 0]), 9, 6) : null;
+      if (geo) {
+        routeMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffd60a, transparent: true, opacity: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6 }));
+        routeMesh.renderOrder = 20;
+        scene.add(routeMesh);
+      }
+      redraw();
     }
   });
 

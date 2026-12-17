@@ -65,6 +65,8 @@ export interface MapViewProps {
   onSelect?: (uid: string) => void;
   fitTrack?: boolean;
   interactive?: boolean;
+  /** the way to a friend over pistes and lifts */
+  route?: [number, number][] | null;
 }
 
 export function MapView(props: MapViewProps) {
@@ -109,6 +111,7 @@ export function MapView(props: MapViewProps) {
     m.createPane('track').style.zIndex = '420';
     // numbers, lift stations and POIs sit above a recorded track so they stay readable
     m.createPane('labels').style.zIndex = '430';
+    m.createPane('route').style.zIndex = '440'; // the way to a friend, over the pistes and their labels
 
     const pistes = L.layerGroup();
     const labels = L.layerGroup(); // shown only when zoomed in
@@ -258,7 +261,12 @@ export function MapView(props: MapViewProps) {
         zIndexOffset: 1000
       }).addTo(g);
     if (props.pick) L.marker(props.pick, { icon: L.divIcon({ className: '', html: `<div class="meet-pin">${iconHtml('pin', 14, '#06162f')}</div>`, iconSize: [30, 30], iconAnchor: [15, 34] }), zIndexOffset: 1000 }).addTo(g);
-  }, [props.scrub, props.maxAt, props.pick]);
+    if (props.route && props.route.length > 1) {
+      L.polyline(props.route, { pane: 'route', color: '#1a1406', weight: 10, opacity: 0.5, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(g);
+      L.polyline(props.route, { pane: 'route', color: '#ffd60a', weight: 6, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(g);
+      L.polyline(props.route, { pane: 'route', color: '#fff', weight: 2.5, opacity: 0.95, dashArray: '2 12', lineCap: 'round', className: 'route-line', interactive: false }).addTo(g);
+    }
+  }, [props.scrub, props.maxAt, props.pick, props.route]);
 
   // live group members: small dots, name on tap. Markers stay and glide to the new spot, so an
   // open popup stays open and nobody jumps; new people pop in, new meetup pins drop in.

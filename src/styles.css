@@ -908,3 +908,11 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .walkie-fab-tip { position: absolute; right: 66px; top: 50%; transform: translateY(-50%); white-space: nowrap; background: var(--glass); backdrop-filter: blur(10px); border: 1px solid var(--line-2); box-shadow: var(--shadow); padding: 7px 11px; border-radius: 10px; font-weight: 600; font-size: 14px; color: var(--text); animation: tip-in 0.18s ease-out; }
 @keyframes tip-in { from { opacity: 0; transform: translate(6px, -50%); } }
 @media (prefers-reduced-motion: reduce) { .icon-btn.walkie-fab, .walkie-ring circle { transition: none; } .walkie-fab-tip { animation: none; } }
+
+/* the way to a friend: lifts and pistes in order, drawn in yellow on the map */
+.route-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.route-step { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.btn.route-on { background: #ffd60a; color: #1a1406; border-color: transparent; }
+.route-line { animation: route-march 1.2s linear infinite; }
+@keyframes route-march { to { stroke-dashoffset: -14; } }
+@media (prefers-reduced-motion: reduce) { .route-line { animation: none; } }

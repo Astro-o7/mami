@@ -21,6 +21,8 @@ import { fmtKm, haversine } from '../lib/geo';
 import { ago, describePlace } from '../lib/place';
 import { freshness } from '../lib/live';
 import { etaMinutes } from '../lib/meetup';
+import { routeTo, type Route } from '../lib/route';
+import { liftById } from '../data/resort';
 import type { LiveLocation } from '../lib/backend/types';
 import { speedOn, store, useStore } from '../lib/store';
 
@@ -56,6 +58,36 @@ export function MapScreen() {
   const favs = useStore((s) => s.settings.favs) ?? [];
   const [favOnly, setFavOnly] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [showRoute, setShowRoute] = useState(false);
+  // the way to whoever is selected, over pistes and lifts (recomputed only when someone moved ~30 m)
+  const routeGoal = selected ? locations.find((l) => l.uid === selected) : undefined;
+  const q = (x?: number) => (x == null ? null : Math.round(x * 3000));
+  const route = useMemo(
+    () => (live && routeGoal ? routeTo({ lat: live.lat, lng: live.lng, alt: live.alt }, { lat: routeGoal.lat, lng: routeGoal.lng }) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [q(live?.lat), q(live?.lng), q(routeGoal?.lat), q(routeGoal?.lng), selected]
+  );
+  const drawn = showRoute && route ? route.line : null;
+  const drawnRef = useRef(drawn);
+  drawnRef.current = drawn;
+  useEffect(() => {
+    if (!selected) setShowRoute(false);
+  }, [selected]);
+  useEffect(() => {
+    mountain.current?.showRoute(drawn);
+  }, [drawn, view]);
+  // showing the way: bring all of it into view, above the friend's card
+  const routeKey = drawn ? `${drawn.length}:${drawn[0]}:${drawn[drawn.length - 1]}` : '';
+  useEffect(() => {
+    if (!drawn) return;
+    setFollowing(null);
+    if (view === '2d') map.current?.fitBounds(drawn, { paddingTopLeft: [40, 110], paddingBottomRight: [40, 300], maxZoom: 16, duration: 0.9 } as L.FitBoundsOptions);
+    else {
+      const mid = drawn[Math.floor(drawn.length / 2)];
+      mountain.current?.focus(mid[0], mid[1]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeKey, view]);
   // my own dot comes from local GPS even when I'm not sharing
   const everyone = useMemo(() => {
     const others = locations.filter((l) => l.uid !== me.uid && (!favOnly || favs.includes(l.uid)));
@@ -116,6 +148,7 @@ export function MapScreen() {
         onPhoto={(id) => store.set({ viewPhoto: id })}
         onSelect={(uid) => uid !== me.uid && setSelected(uid)}
         pick={pick}
+        route={drawn}
         onReady={(m) => {
           map.current = m;
           m.on('dragstart', () => setFollowing(null)); // panning away lets go
@@ -143,6 +176,13 @@ export function MapScreen() {
               api.onSelect((uid) => uid !== me.uid && setSelected(uid));
               lockedOnce.current = null;
               if (following) setFollowing(following);
+              // the 3D map comes up after the switch: draw the way that was already shown
+              const line = drawnRef.current;
+              if (line) {
+                api.showRoute(line);
+                const mid = line[Math.floor(line.length / 2)];
+                api.focus(mid[0], mid[1]);
+              }
             }}
           />
         </Suspense>
@@ -242,6 +282,9 @@ export function MapScreen() {
             onFollow={() => (following === f.uid ? setFollowing(null) : follow(f.uid))}
             onFav={() => toggleFav(f.uid)}
             onClose={() => setSelected(null)}
+            route={route}
+            showRoute={showRoute}
+            onRoute={() => setShowRoute((v) => !v)}
           />
         ) : null;
       })()}
@@ -365,7 +408,7 @@ function Seen({ t: at }: { t: number }) {
  * Tapping someone on the map: who, where (in words), how far and how long to get there, how
  * fresh the position is, and follow / favourite.
  */
-function FriendCard({ f, fav, following, onFollow, onFav, onClose }: { f: Friend; fav: boolean; following: boolean; onFollow: () => void; onFav: () => void; onClose: () => void }) {
+function FriendCard({ f, fav, following, onFollow, onFav, onClose, route, showRoute, onRoute }: { f: Friend; fav: boolean; following: boolean; onFollow: () => void; onFav: () => void; onClose: () => void; route: Route | null; showRoute: boolean; onRoute: () => void }) {
   const fast = useStore(speedOn);
   const place = describePlace(f.lat, f.lng, f.activity);
   const old = freshness(f.t) !== 'live';
@@ -388,7 +431,24 @@ function FriendCard({ f, fav, following, onFollow, onFav, onClose }: { f: Friend
             <div className="small" style={{ marginTop: 4, fontWeight: 600 }}>
               {f.dist > 1000 ? `${fmtKm(f.dist)} km` : `${Math.round(f.dist / 10) * 10} m`} {t('from you', 'van je af')}
               {/* a walking/skiing time only means something on the same mountain */}
-              {f.dist <= 15_000 ? ` · ~${Math.max(1, etaMinutes(f.dist))} min` : ''}
+              {f.dist <= 15_000 ? ` · ~${Math.max(1, route ? Math.round(route.seconds / 60) : etaMinutes(f.dist))} min` : ''}
+            </div>
+          )}
+          {route && route.steps.length > 0 && (
+            <div className="route-steps small" aria-label={t('The way there', 'De weg erheen')}>
+              {route.steps.slice(0, 5).map((s, i) => (
+                <span key={i} className="route-step">
+                  {i > 0 && <span className="muted" aria-hidden="true">›</span>}
+                  {s.kind === 'lift' ? (
+                    <span className="flex" style={{ gap: 4 }}>
+                      <Icon name="lift" size={14} /> {liftById.get(s.id)?.name ?? ''}
+                    </span>
+                  ) : (
+                    <PisteName id={s.id} size="sm" />
+                  )}
+                </span>
+              ))}
+              {route.steps.length > 5 && <span className="muted">…</span>}
             </div>
           )}
         </div>
@@ -396,17 +456,26 @@ function FriendCard({ f, fav, following, onFollow, onFav, onClose }: { f: Friend
           <Icon name="close" size={16} />
         </button>
       </div>
+      {!showRoute && (
       <div className="grid2" style={{ marginTop: 12 }}>
         <button className={`btn ${following ? '' : 'primary'}`} onClick={onFollow}>
-          <Icon name="locate" size={16} /> {following ? t('Stop following', 'Niet meer volgen') : t('Follow', 'Volgen')}
+          <Icon name="locate" size={16} /> {following ? t('Stop following', 'Stop volgen') : t('Follow', 'Volgen')}
         </button>
         <button className={`btn ${fav ? 'fav-on' : ''}`} onClick={onFav} aria-pressed={fav}>
           <Icon name="heart" size={16} /> {fav ? t('Favourite', 'Favoriet') : t('Add favourite', 'Favoriet maken')}
         </button>
       </div>
-      <button className="btn sm ghost block" style={{ marginTop: 6 }} onClick={() => store.set({ overlay: { kind: 'compare', uid: f.uid } })}>
-        <Icon name="chart" size={15} /> {t(`Compare with ${f.name.split(' ')[0]}`, `Vergelijk met ${f.name.split(' ')[0]}`)}
-      </button>
+      )}
+      {route && route.steps.length > 0 && (
+        <button className={`btn sm block ${showRoute ? 'route-on' : ''}`} style={{ marginTop: 8 }} onClick={onRoute} aria-pressed={showRoute}>
+          <Icon name="compass" size={15} /> {showRoute ? t('Hide the way', 'Verberg de route') : t('Show the way there', 'Toon de route erheen')}
+        </button>
+      )}
+      {!showRoute && (
+        <button className="btn sm ghost block" style={{ marginTop: 6 }} onClick={() => store.set({ overlay: { kind: 'compare', uid: f.uid } })}>
+          <Icon name="chart" size={15} /> {t(`Compare with ${f.name.split(' ')[0]}`, `Vergelijk met ${f.name.split(' ')[0]}`)}
+        </button>
+      )}
     </m.div>
   );
 }
