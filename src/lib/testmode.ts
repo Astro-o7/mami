@@ -1,6 +1,7 @@
 // Test mode: try Mami at home, far from the mountain. A location test with its own GPS feed that
 // shares your position over the same live connection as on the slopes (but records no ski day),
 // a battery test, and what the crew-check needs to know about this phone.
+import { snapPoint } from './snap';
 import { haversine } from './geo';
 import { batteryNow, drainFixes, hasNativePower, isAndroidApp, isIosApp } from './power';
 import { ls } from './safeStorage';
@@ -25,6 +26,8 @@ export interface TestFix {
   acc: number;
   /** m/s, through the same filter as a ski day (what Mami would show) */
   v: number;
+  /** the ski day's filter threw this fix out (too vague, or a jump no one can make): not drawn or shared */
+  bad?: boolean;
 }
 
 export interface LocTest {
@@ -113,11 +116,13 @@ export function onFix(f: RawFix) {
     topSpeed = Math.max(topSpeed, sustainedSpeed(pts, pts.length - 1));
   }
   const v = Math.min(MAX_SPEED, p ? p.v : (prev?.v ?? 0));
-  const fix: TestFix = { t: f.t, lat: f.lat, lng: f.lng, acc: Math.round(f.acc), v };
+  // drawn and shared: where the filter puts you (smoothed, pulled onto a piste or lift on the mountain)
+  const at = p ? snapPoint(p, v > 1 ? 'ski' : 'idle') : f;
+  const fix: TestFix = { t: f.t, lat: at.lat, lng: at.lng, acc: Math.round(f.acc), v, ...(p ? {} : { bad: true }) };
   const gap = prev ? f.t - prev.t : f.t - cur.since;
   const fixes = [...cur.fixes, fix].slice(-KEEP_POINTS);
   const rawTop = Math.max(cur.rawTop ?? 0, Math.min(raw, 200));
-  const sent = share(fix) ? [...cur.sent, fix.t].slice(-500) : cur.sent;
+  const sent = !fix.bad && share(fix) ? [...cur.sent, fix.t].slice(-500) : cur.sent;
   store.set({ locTest: { ...cur, fixes, maxGap: Math.max(cur.maxGap, gap), topSpeed, rawTop, sent, error: undefined } });
 }
 

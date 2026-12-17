@@ -18,6 +18,10 @@
 | **🗺️ Live crew map (2D + 3D)** | Everyone moves smoothly between updates; markers fade when someone hasn't updated for 3 min and grey out after 10. Tap someone for distance, ETA, speed and last seen, follow them, favourite them, or compare with them. Measured smooth with 50 simulated skiers (`?crew=50`). |
 | **🪂 Jumps** | In the Android and iPhone apps the motion sensor switches on by itself on the Speeltuin (blue 7, Fasching to the Bidner lift) and measures airtime there, even with the screen off; off the park it stays off. A jump counts on the park at skiing speed (not on a lift, not standing). Airtime is measured; height and distance are labelled as estimates. Personal best, history per day, crew board. |
 | **↪️ Turn analysis** | In the Android and iPhone apps the gyroscope and accelerometer (25 Hz) measure every turn while you ski: left or right, how long, how far you turn and how far you lean (from the extra g-force: 1.2 g ≈ 34°). The GPS backs each turn (skiing speed, not a lift). Per day and per run: carve score (0–100: lean, rhythm and symmetry), lean left vs right, symmetry, rhythm and turn size. Works with the phone in any position in a pocket. Switch: Settings → Speed. |
+| **⚡ Sprints** | The steepest 300 m of each piste is a timed sprint (`segments.ts`), with its own crew board (Crew → Sprint) and your place under the last run. Times are interpolated where you cross the start and finish lines; joining halfway gives no time. |
+| **🗣️ Voice coach** | Optional (Settings): after each run, on the lift, a short spoken summary in Dutch or English: carve score, the weaker side, the hardest turn, top speed and your sprint place. Works with the screen off in the apps. |
+| **🆘 Fall detection** | On by default. A hard knock (≥ 3 g, from the apps' motion sensor) at skiing speed followed by 40 s lying still asks "Are you OK?" with a 60 s countdown; with no answer the crew gets an SOS meetup with your position. Lift rides and stops on your own never trigger it. |
+| **📻 Walkie-talkie** | Hold the button in Crew → Together to record up to 15 s; the crew hears it straight away (or gets a notification). Tiny 8 kHz clips, kept 6 hours. |
 | **🏁 Rankings** | Podium for top speed, distance, vertical, runs, longest run, airtime and more, for today or the whole trip; tap a category for the full list and tap a person to compare. Server-side limits reject impossible numbers. |
 | **🆚 Head to head** | You vs. one friend: every category side by side, a score, race times on the pistes you both raced and lift rides together. |
 | **📰 Today in the crew** | A feed of what really happened today: first lifts, best jumps, photos, meetups and lift reports. |
@@ -205,6 +209,8 @@ Day analysis:
   vertical  = from the terrain model under each fix (GPS altitude only as fallback), 3 m hysteresis
   top speed = Doppler speed, only if the raw positions over ~3 s back it up (✓ verified)
 ```
+
+On the map your dot is **snapped**: on a lift it sits on the lift line, on a piste a vague fix is pulled onto the piste line (the vaguer the fix, the harder; max 85%, only within 45 m). Fixes the filter throws out (e.g. ±300 m on a phone's web browser) are not drawn or shared, also in test mode. Recorded stats always use the filtered positions, never the snapped ones.
 
 Run `npm test` to see the engine checked against simulated ski days with realistic GPS noise.
 

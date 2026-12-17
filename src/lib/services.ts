@@ -8,6 +8,7 @@ import { nearPark } from './park';
 import { judgeJump, jumpEstimate, type DayJump } from './jumps';
 import { COUNTDOWN_MS, judgeFall, type Impact } from './fall';
 import { play } from './voice';
+import { snapPoint } from './snap';
 import { runTalk } from './coach';
 import { SEG, isSprint, sprintName } from './segments';
 import { judgeTurn, type DayTurn, type Turn } from './turns';
@@ -25,7 +26,7 @@ import { Recorder, setTerrain } from './tracker/recorder';
 import { heightAt, loadDem } from './dem';
 import { noisyFix, rng, simulateFixes, skier, type SimState } from './tracker/sim';
 import { startFixSource, STILL_DISTANCE, type FixSource, type GpsMode } from './tracker/source';
-import type { DaySummary, RawFix, TrackPoint } from './tracker/types';
+import type { Activity, DaySummary, RawFix, TrackPoint } from './tracker/types';
 import { catchUpLocTest, setLocTestHooks, stopLocTest, thisDevice } from './testmode';
 import { FAR_KM, kmFromResort, markFar, nearResort } from './geofence';
 
@@ -154,7 +155,7 @@ export async function boot() {
     const s = store.get();
     if (s.tracking && s.todayPoints.length) {
       lastAnalyze = 0;
-      store.set({ live: s.todayPoints[s.todayPoints.length - 1], todayPoints: s.todayPoints });
+      store.set({ live: shown(s.todayPoints[s.todayPoints.length - 1], s.activity), todayPoints: s.todayPoints });
     }
     maybeAutoStart();
   });
@@ -649,6 +650,9 @@ function keepPoint(p: TrackPoint): boolean {
   return true;
 }
 
+/** The point as the map shows it (and the crew sees it): on the lift line or pulled onto the piste. */
+const shown = (p: TrackPoint, activity: Activity): TrackPoint => ({ ...p, ...snapPoint(p, activity) });
+
 function onPoint(fix: RawFix) {
   rollDay();
   trackStillness(fix);
@@ -671,7 +675,7 @@ function onPoint(fix: RawFix) {
   // in a pocket nobody watches the speedometer: refresh the UI state now and then only
   if (!hidden || now - lastUi > UI_MS || patch.activity) {
     lastUi = now;
-    Object.assign(patch, { live: p, gpsError: undefined, todayPoints });
+    Object.assign(patch, { live: shown(p, patch.activity ?? s.activity), gpsError: undefined, todayPoints });
   }
   if (Object.keys(patch).length) store.set(patch);
 
@@ -703,10 +707,11 @@ function onPoint(fix: RawFix) {
   if (!replaying && ((now - lastPublish > SHARE_MIN_MS && (moved > SHARE_MOVE_M || activity !== lastShared?.activity)) || now - lastPublish > SHARE_MAX_MS)) {
     lastPublish = now;
     if (me && backend && settings.shareLocation) {
-      lastShared = { lat: p.lat, lng: p.lng, activity };
+      const at = shown(p, activity);
+      lastShared = { lat: at.lat, lng: at.lng, activity };
       const ride = [...(s.days[s.todayKey]?.lifts ?? [])].reverse().find((l) => l.wait != null);
       const wait = ride && now - ride.start < 40 * 60_000 ? { l: ride.liftId, t: ride.start, s: Math.round(ride.wait! / 1000) } : undefined;
-      void backend.publishLocation({ uid: me.uid, name: me.name, color: me.color, lat: p.lat, lng: p.lng, speed: p.v, activity, t: now, wait }).catch(() => {});
+      void backend.publishLocation({ uid: me.uid, name: me.name, color: me.color, lat: at.lat, lng: at.lng, speed: p.v, activity, t: now, wait }).catch(() => {});
     }
   }
   if (now - lastStatsPublish > STATS_MS) void publishStats();

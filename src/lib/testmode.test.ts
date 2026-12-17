@@ -101,6 +101,22 @@ describe('location test', () => {
     expect(h.stopped).toBeGreaterThan(0);
   });
 
+  it('a wild fix (±300 m) is counted but neither drawn as a jump nor shared', async () => {
+    const { store, tm } = await setup();
+    await tm.startLocTest();
+    const t0 = 1_700_000_000_000;
+    for (let i = 0; i <= 30; i++) h.feed!(fix(i, t0));
+    const before = sent.length;
+    h.feed!(fix(31, t0, { lat: 52.156, acc: 300, speed: null }));
+    const lt = store.get().locTest!;
+    const wild = lt.fixes[lt.fixes.length - 1];
+    expect(wild).toMatchObject({ acc: 300, bad: true });
+    expect(lt.fixes.filter((f) => !f.bad).every((f) => Math.abs(f.lat - 52.153) < 0.001)).toBe(true);
+    for (let i = 32; i <= 70; i++) h.feed!(fix(i, t0));
+    expect(sent.slice(before).every((l) => l && Math.abs(l.lat - 52.153) < 0.001)).toBe(true);
+    await tm.stopLocTest();
+  });
+
   it('measures the gaps, and the top speed the way a ski day counts it', async () => {
     const { store, tm } = await setup();
     await tm.startLocTest();

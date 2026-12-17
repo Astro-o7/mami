@@ -39,11 +39,14 @@ export function TestMap({ fixes, crew, meUid }: { fixes: TestFix[]; crew: LiveLo
     if (!m || !g) return;
     g.clearLayers();
     const now = Date.now();
-    const pts: L.LatLngExpression[] = fixes.map((f) => [f.lat, f.lng]);
-    if (pts.length > 1) L.polyline(pts, { color: '#7CC4FF', weight: 4, opacity: 0.9 }).addTo(g);
-    const last = fixes[fixes.length - 1];
+    // the line and the dot follow the fixes the ski day's filter keeps; the circle shows how vague the newest one is
+    const good = fixes.filter((f) => !f.bad);
+    const pts: L.LatLngExpression[] = good.map((f) => [f.lat, f.lng]);
+    if (pts.length > 1) L.polyline(pts, { color: '#7CC4FF', weight: 4, opacity: 0.9, lineJoin: 'round', smoothFactor: 1.5 }).addTo(g);
+    const last = good[good.length - 1];
+    const newest = fixes[fixes.length - 1];
     if (last) {
-      L.circle([last.lat, last.lng], { radius: last.acc, color: '#7CC4FF', weight: 1, fillOpacity: 0.12 }).addTo(g);
+      L.circle([last.lat, last.lng], { radius: Math.min(newest?.acc ?? last.acc, 500), color: newest?.bad ? '#F5A524' : '#7CC4FF', weight: 1, fillOpacity: 0.12 }).addTo(g);
       L.circleMarker([last.lat, last.lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#2F80ED', fillOpacity: 1 }).bindTooltip(t('You (test)', 'Jij (test)')).addTo(g);
     }
     const others = crew.filter((c) => c.uid !== meUid);
