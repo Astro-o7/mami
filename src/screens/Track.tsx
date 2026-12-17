@@ -8,6 +8,7 @@ import { Icon } from '../components/icons';
 import { Modal, PisteName, Stat } from '../components/ui';
 import { Rolling, Swap, Words } from '../components/motion';
 import { liftById, pisteById, resort } from '../data/resort';
+import { SEG, isSprint, sprintName } from '../lib/segments';
 import { fmtDuration, fmtKm, fmtRace, fmtTime, haversine, pathLength } from '../lib/geo';
 import { EVENING_HOUR, startTracking, stopTracking } from '../lib/services';
 import { speedOn, store, useStore } from '../lib/store';
@@ -579,7 +580,7 @@ function LiftView() {
   const others = stats.filter((s) => s.uid !== me.uid);
 
   // race time for the run, against the crew's best times on that piste
-  const timed = run ? Object.entries(run.timeByPiste ?? {}).sort((a, b) => (a[0] === run.primary ? -1 : b[0] === run.primary ? 1 : a[1] - b[1]))[0] : undefined;
+  const timed = run ? Object.entries(run.timeByPiste ?? {}).filter(([k]) => !isSprint(k)).sort((a, b) => (a[0] === run.primary ? -1 : b[0] === run.primary ? 1 : a[1] - b[1]))[0] : undefined;
   let race: { piste: string; ms: number; rank: number; of: number; leader?: { name: string; ms: number }; pb: boolean; prev?: number; board: { name: string; ms: number; me?: boolean }[] } | undefined;
   if (timed) {
     const [piste, ms] = timed;
@@ -590,6 +591,14 @@ function LiftView() {
     const leader = crew.sort((a, b) => a.ms - b.ms)[0];
     race = { piste, ms, rank: board.findIndex((b) => b.me) + 1, of: board.length, leader, pb: prev == null || ms < prev, prev, board };
   }
+  // the sprint (steepest 300 m) in this run, and where it puts you in the crew
+  const sprintHit = run ? Object.entries(run.timeByPiste ?? {}).filter(([k]) => isSprint(k)).sort((a, b) => a[1] - b[1])[0] : undefined;
+  const sprint = sprintHit && {
+    piste: sprintHit[0].slice(SEG.length),
+    ms: sprintHit[1],
+    rank: others.filter((s) => (s.bestTimeByPiste?.[sprintHit[0]]?.ms ?? Infinity) < sprintHit[1]).length + 1,
+    of: others.filter((s) => s.bestTimeByPiste?.[sprintHit[0]]).length + 1
+  };
   const speedRank = run ? runs.filter((r) => r.maxSpeed > run.maxSpeed).length + 1 : 0;
 
   const next = meetups.filter((m) => m.at > Date.now() && m.kind === 'meetup').sort((a, b) => a.at - b.at)[0];
@@ -646,6 +655,11 @@ function LiftView() {
             {run.primary ? <PisteName id={run.primary} /> : <span className="muted small">{t('off piste', 'buiten de piste')}</span>}
           </div>
 
+          {fast && sprint && (
+            <div className="muted small" style={{ margin: '6px 0 2px' }}>
+              <Icon name="bolt" size={13} /> {sprintName(pisteById.get(sprint.piste)?.nick ?? pisteById.get(sprint.piste)?.name ?? '')}: <b className="num">{fmtRace(sprint.ms)}</b> · #{sprint.rank} {t('of', 'van')} {sprint.of} {t('in the crew', 'in de crew')}
+            </div>
+          )}
           {!fast ? null : race ? (
             <div className={`race-box ${race.rank === 1 && race.of > 1 ? 'gold' : ''}`}>
               <div className="between">

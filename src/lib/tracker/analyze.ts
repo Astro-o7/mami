@@ -1,5 +1,6 @@
 import { haversine, projectOnPath } from '../geo';
 import { liftById, pisteById, resort } from '../../data/resort';
+import { SPRINT_M, sprintFor } from '../segments';
 import type { Activity, DaySummary, LiftRide, Run, Segment, TrackPoint } from './types';
 
 const MOVING = 0.8; // m/s
@@ -89,19 +90,23 @@ function raceBox(id: string, path: readonly (readonly number[])[]) {
   return b;
 }
 
-function raceTimes(pts: TrackPoint[], i0: number, i1: number): Record<string, number> {
+export function raceTimes(pts: TrackPoint[], i0: number, i1: number): Record<string, number> {
   const out: Record<string, number> = {};
   for (const piste of resort.pistes) {
     const len = pisteLength(piste.id);
     const [s, n, w, e] = raceBox(piste.id, piste.path);
+    const sprint = sprintFor(piste.id);
     let started: number | null = null;
     let off = 0;
+    // the sprint: start and finish times between fixes, where you crossed the line
+    let sStart: number | null = null;
+    let prev: { t: number; along: number } | null = null;
     for (let i = i0; i <= i1; i++) {
       const p = pts[i];
       const inBox = p.lat >= s && p.lat <= n && p.lng >= w && p.lng <= e;
       const pr = inBox ? projectOnPath(p.lat, p.lng, piste.path) : null;
       if (!pr || pr.dist > RACE_RANGE) {
-        if (++off > 5) started = null; // left the piste
+        if (++off > 5) started = sStart = prev = null; // left the piste
         continue;
       }
       off = 0;
@@ -111,6 +116,17 @@ function raceTimes(pts: TrackPoint[], i0: number, i1: number): Record<string, nu
         // sanity: faster than 130 km/h average is a glitch, slower than 30 min isn't a race
         if (ms > (len * 0.76 * 3600) / 130 && ms < 30 * 60_000 && ms < (out[piste.id] ?? Infinity)) out[piste.id] = ms;
         started = null;
+      }
+      if (sprint) {
+        const at = (x: number) => prev!.t + ((p.t - prev!.t) * (x - prev!.along)) / Math.max(1e-6, pr.along - prev!.along);
+        if (prev && prev.along <= sprint.from && pr.along > sprint.from && sprint.from - prev.along < 100) sStart = at(sprint.from);
+        if (prev && sStart != null && prev.along < sprint.to && pr.along >= sprint.to) {
+          const ms = Math.round(at(sprint.to) - sStart);
+          if (ms > (SPRINT_M * 3600) / 130 && ms < 5 * 60_000 && ms < (out[sprint.id] ?? Infinity)) out[sprint.id] = ms;
+          sStart = null;
+        }
+        if (pr.along < sprint.from - 100) sStart = null; // walked back up
+        prev = { t: p.t, along: pr.along };
       }
     }
   }

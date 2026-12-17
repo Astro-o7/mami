@@ -40,7 +40,7 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
   const cp = challenge.progress(day);
 
   const fastest = day?.runs.slice().sort((a, b) => b.maxSpeed - a.maxSpeed)[0];
-  const bestTime = Object.entries(day?.bestTimeByPiste ?? {}).sort((a, b) => a[1].ms - b[1].ms)[0];
+  const bestTime = Object.entries(day?.bestTimeByPiste ?? {}).filter(([k]) => !k.startsWith('seg:')).sort((a, b) => a[1].ms - b[1].ms)[0];
 
   const awards = useMemo(() => {
     const today = stats.filter((s) => s.today?.date === date);

@@ -4,7 +4,8 @@ import { t, kmh, locale } from '../lib/i18n';
 import { MeetupForm } from '../components/MeetupForm';
 import { Icon, type IconName } from '../components/icons';
 import { Avatar, EmptyState, Rank, Section } from '../components/ui';
-import { difficultyColor, resort, pisteTitle } from '../data/resort';
+import { difficultyColor, resort, pisteTitle, pisteById } from '../data/resort';
+import { SEG, SPRINT_M, sprintFor, sprintName, sprints } from '../lib/segments';
 import type { Meetup, MemberStats, ParkJump, Rsvp } from '../lib/backend/types';
 import { fmtKm, fmtRace, fmtTime, haversine } from '../lib/geo';
 import { AT_SPOT_M, etaMinutes } from '../lib/meetup';
@@ -54,7 +55,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
   const [openMetric, setOpenMetric] = useState<string | null>(null);
   const [piste, setPiste] = useState(resort.pistes.find((p) => p.difficulty === 'black')?.id ?? resort.pistes[0].id);
   const [form, setForm] = useState(false);
-  const [slopeBy, setSlopeBy] = useState<'time' | 'speed'>('time');
+  const [slopeBy, setSlopeBy] = useState<'time' | 'speed' | 'sprint'>('time');
   const [, tick] = useState(0);
   useEffect(() => {
     const id = setInterval(() => tick((n) => n + 1), 30_000);
@@ -70,7 +71,12 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
   const name = (uid: string) => (uid === me.uid ? t('You', 'Jij') : stats.find((s) => s.uid === uid)?.name.split(' ')[0] ?? '?');
 
   const slope =
-    slopeBy === 'time'
+    slopeBy === 'sprint'
+      ? stats
+          .filter((s) => s.bestTimeByPiste?.[SEG + piste])
+          .map((s) => ({ s, v: s.bestTimeByPiste![SEG + piste].ms, t: s.bestTimeByPiste![SEG + piste].t }))
+          .sort((x, y) => x.v - y.v)
+      : slopeBy === 'time'
       ? stats
           .filter((s) => s.bestTimeByPiste?.[piste])
           .map((s) => ({ s, v: s.bestTimeByPiste![piste].ms, t: s.bestTimeByPiste![piste].t }))
@@ -225,18 +231,33 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                   <button className={slopeBy === 'speed' ? 'on' : ''} onClick={() => setSlopeBy('speed')} style={{ padding: '5px 10px', fontSize: 12 }}>
                     {t('Top speed', 'Topsnelheid')}
                   </button>
+                  <button
+                    className={slopeBy === 'sprint' ? 'on' : ''}
+                    onClick={() => {
+                      setSlopeBy('sprint');
+                      if (!sprintFor(piste)) setPiste(sprints()[0]?.id.slice(SEG.length) ?? piste);
+                    }}
+                    style={{ padding: '5px 10px', fontSize: 12 }}
+                  >
+                    Sprint
+                  </button>
                 </Seg>
               }
             >
               <div className="card tight" style={{ paddingTop: 12 }}>
                 <div className="chips piste-picker" style={{ flexWrap: 'wrap' }}>
-                  {resort.pistes.map((p) => (
+                  {resort.pistes.filter((p) => slopeBy !== 'sprint' || sprintFor(p.id)).map((p) => (
                     <button key={p.id} className={`piste-badge ${p.difficulty} ${piste === p.id ? 'on' : ''}`} style={{ background: difficultyColor[p.difficulty], opacity: piste === p.id ? 1 : 0.55 }} onClick={() => setPiste(p.id)} aria-label={pisteTitle(p)}>
                       {p.label}
                     </button>
                   ))}
                 </div>
-                {slope.length === 0 && <div className="empty small">{slopeBy === 'time' ? t('No full top-to-bottom runs on this piste yet.', 'Nog geen volledige afdaling op deze piste.') : t('Nobody has been clocked on this piste yet.', 'Nog niemand gemeten op deze piste.')}</div>}
+                {slopeBy === 'sprint' && sprintFor(piste) && (
+                  <div className="muted small" style={{ padding: '2px 4px 6px' }}>
+                    {sprintName(pisteById.get(piste)?.nick ?? pisteById.get(piste)?.name ?? '')}: {t(`the steepest ${SPRINT_M} m, ${sprintFor(piste)!.drop} m down. Timed by itself on every run past it.`, `de steilste ${SPRINT_M} m, ${sprintFor(piste)!.drop} m omlaag. Wordt los geklokt bij elke afdaling erlangs.`)}
+                  </div>
+                )}
+                {slope.length === 0 && <div className="empty small">{slopeBy === 'sprint' ? t('Nobody has raced this sprint yet.', 'Nog niemand heeft deze sprint gereden.') : slopeBy === 'time' ? t('No full top-to-bottom runs on this piste yet.', 'Nog geen volledige afdaling op deze piste.') : t('Nobody has been clocked on this piste yet.', 'Nog niemand gemeten op deze piste.')}</div>}
                 <Panel id={`${piste}|${slopeBy}`} index={resort.pistes.findIndex((p) => p.id === piste)}>
                 {slope.slice(0, 5).map(({ s, v, t: at }, i) => (
                   <div key={s.uid} className={`list-item ${s.uid === me.uid ? 'me-row' : ''}`}>

@@ -1,3 +1,4 @@
+import { SPRINT_M, sprintFor } from '../segments';
 import { askNotifications, hasNativePower } from '../power';
 import { resort } from '../../data/resort';
 import { rng, skier, type SimState } from '../tracker/sim';
@@ -86,6 +87,8 @@ function fakeStats(i: number, name: string, color: string): MemberStats {
     const base = { green: 7, blue: 10, red: 12.5, black: 14, route: 11 }[p.difficulty];
     bestByPiste[p.id] = { speed: base * skill * (0.9 + r() * 0.35), t: Date.now() - Math.floor(r() * days * 86400_000) };
     bestTimeByPiste[p.id] = { ms: Math.round(((pisteLength(p.id) * 0.76) / (bestByPiste[p.id].speed * 0.5)) * 1000), t: bestByPiste[p.id].t };
+    const sp = sprintFor(p.id);
+    if (sp) bestTimeByPiste[sp.id] = { ms: Math.round((SPRINT_M / (bestByPiste[p.id].speed * 0.62)) * 1000), t: bestByPiste[p.id].t };
   }
   const liftCounts: Record<string, number> = {};
   for (const l of resort.lifts) liftCounts[l.id] = Math.floor((runs / resort.lifts.length) * (0.5 + r()));
