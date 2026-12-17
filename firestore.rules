@@ -167,6 +167,19 @@ service cloud.firestore {
       allow delete: if isMember() && resource.data.by == me();
     }
 
+    // ---- how the pistes are today, from the crew (one doc per piste, the latest word) ----
+    match /snow/{piste} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && data().keys().hasOnly(['piste', 'date', 'state', 't', 'by', 'byName'])
+        && data().by == me()
+        && data().piste == piste
+        && text(data().byName, 40)
+        && data().state in ['great', 'icy', 'slushy', 'moguls', 'busy']
+        && day(data().date)
+        && notFuture(data().t);
+    }
+
     // ---- lift status from the crew ----
     match /lifts/{lift} {
       allow read: if isMember();

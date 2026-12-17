@@ -37,7 +37,7 @@ import {
 } from 'firebase/firestore';
 import { connectDatabaseEmulator, getDatabase, onValue, ref, remove, set as rtSet, update as rtUpdate } from 'firebase/database';
 import { WRONG_CODE } from './codes';
-import { AVATAR_COLORS, type Backend, type LiveLocation, type Meetup, type LiftStatus, type Member, type MemberStats, type ParkJump, type Photo, type SharedTrack, type VoiceMsg, type Vote } from './types';
+import { AVATAR_COLORS, type Backend, type LiveLocation, type Meetup, type LiftStatus, type Member, type SnowReport, type MemberStats, type ParkJump, type Photo, type SharedTrack, type VoiceMsg, type Vote } from './types';
 
 // Firestore layout (see firestore.rules):
 //   members/{uid}   profile + FCM tokens
@@ -334,6 +334,13 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
     },
     onLiftStatus(cb) {
       return onSnapshot(collection(db, 'lifts'), (s) => cb(s.docs.map((d) => d.data() as LiftStatus)), logErr('lifts'));
+    },
+    async setSnow(r) {
+      const u = requireMe();
+      await setDoc(doc(db, 'snow', r.piste), { ...r, by: u.uid, byName: u.name });
+    },
+    onSnow(cb) {
+      return onSnapshot(collection(db, 'snow'), (s) => cb(s.docs.map((d) => d.data() as SnowReport)), logErr('snow'));
     },
     async addJump(j) {
       const u = requireMe();

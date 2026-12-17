@@ -106,7 +106,8 @@ export async function boot() {
         backend.onLocations((locations) => store.set({ locations })),
         backend.onStats((stats) => store.set({ stats })),
         backend.onVotes((votes) => store.set({ votes })),
-        backend.onPhotos((photos) => store.set({ photos }))
+        backend.onPhotos((photos) => store.set({ photos })),
+        backend.onSnow((snow) => store.set({ snow }))
       ];
     } else if (!want && screenSubs.length) {
       screenSubs.forEach((u) => u());

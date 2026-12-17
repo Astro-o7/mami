@@ -517,6 +517,7 @@ function CrewFeed() {
   const photos = useStore((s) => s.photos);
   const meetups = useStore((s) => s.meetups);
   const lifts = useStore((s) => s.liftStatus);
+  const snow = useStore((s) => s.snow);
   const backend = useStore((s) => s.backend)!;
   const fast = useStore(speedOn);
   const today = dateKey();
@@ -524,8 +525,8 @@ function CrewFeed() {
   const [more, setMore] = useState(false);
   useEffect(() => backend.onJumps(today, setJumps), [backend, today]);
   const items = useMemo(
-    () => crewFeed({ date: today, me: me.uid, stats, jumps, photos, meetups, lifts, sporty: fast, dayStart: new Date().setHours(0, 0, 0, 0) }),
-    [today, me.uid, stats, jumps, photos, meetups, lifts, fast]
+    () => crewFeed({ date: today, me: me.uid, stats, jumps, photos, meetups, lifts, snow, sporty: fast, dayStart: new Date().setHours(0, 0, 0, 0) }),
+    [today, me.uid, stats, jumps, photos, meetups, lifts, snow, fast]
   );
   if (!items.length) return null;
   return (

@@ -16,6 +16,7 @@ vi.mock('./backend', () => ({
     onStats: sub('stats'),
     onMeetups: sub('meetups'),
     onLiftStatus: sub('lifts'),
+    onSnow: sub('snow'),
     onVoice: sub('voice'),
     onVotes: sub('votes'),
     onPhotos: sub('photos'),
@@ -33,7 +34,7 @@ describe('background listening', () => {
     const { boot } = await import('./services');
     await boot();
     h.auth!({ uid: 'me', name: 'Me', color: '#fff' });
-    expect([...h.live].sort()).toEqual(['lifts', 'locations', 'meetups', 'photos', 'stats', 'voice', 'votes']);
+    expect([...h.live].sort()).toEqual(['lifts', 'locations', 'meetups', 'photos', 'snow', 'stats', 'voice', 'votes']);
 
     doc.visibilityState = 'hidden';
     h.onVis!();
@@ -41,7 +42,7 @@ describe('background listening', () => {
 
     doc.visibilityState = 'visible';
     h.onVis!();
-    expect(h.live.size).toBe(7);
+    expect(h.live.size).toBe(8);
     vi.useRealTimers();
   });
 });

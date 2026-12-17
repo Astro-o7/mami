@@ -1,7 +1,7 @@
 import { ls } from './safeStorage';
 import type { IconName } from '../components/icons';
 import { useSyncExternalStore } from 'react';
-import type { Backend, LiftStatus, LiveLocation, Meetup, Member, MemberStats, Photo, Vote } from './backend/types';
+import type { Backend, LiftStatus, LiveLocation, Meetup, Member, MemberStats, Photo, Vote, SnowReport } from './backend/types';
 import type { Activity, DaySummary, TrackPoint } from './tracker/types';
 
 export type MapStyle = 'mami' | 'snow' | 'topo' | 'satellite';
@@ -99,6 +99,8 @@ export interface State {
   stats: MemberStats[];
   meetups: Meetup[];
   liftStatus: LiftStatus[];
+  /** how the pistes are today, from the crew */
+  snow: SnowReport[];
   /** an admin looking at the app the way parents see it (this session only) */
   previewParent?: boolean;
   settings: Settings;
@@ -145,6 +147,7 @@ let state: State = {
   days: {},
   locations: [],
   liftStatus: [],
+  snow: [],
   stats: [],
   meetups: [],
   settings: loadJSON<Settings>(SETTINGS_KEY, { lang: navigator.language?.toLowerCase().startsWith('en') ? 'en' : 'nl', mapStyle: 'mami', shareLocation: true, autoTrack: true, autoStop: '16:15', keepAwake: false, notifications: false, airtime: false, theme: 'auto' }),

@@ -192,6 +192,24 @@ run('Firebase backend with the real security rules', () => {
     expect(await denied(addDoc(collection(db(a.app), 'voice'), { by: b.me.uid, byName: 'Bea', color: '#7CC4FF', t: Date.now(), ms: 2000, data: 'data:audio/wav;base64,AA' }))).toBe(true);
   });
 
+  it('piste reports: in your own name, known states only, heard by the crew', async () => {
+    const a = await person('Pim');
+    const b = await person('Lot');
+    const date = new Date().toISOString().slice(0, 10);
+    const heard = new Promise<string>((ok) => {
+      const off = b.b.onSnow((r) => {
+        const x = r.find((y) => y.piste === 'p4a' && y.by === a.me.uid);
+        if (x) (off(), ok(x.state));
+      });
+    });
+    await a.b.setSnow({ piste: 'p4a', date, state: 'icy', t: Date.now() });
+    expect(await heard).toBe('icy');
+    expect(await denied(a.b.setSnow({ piste: 'p4a', date, state: 'lava' as never, t: Date.now() }))).toBe(true);
+    const { doc, setDoc } = await import('firebase/firestore');
+    expect(await denied(setDoc(doc(db(a.app), 'snow', 'p4a'), { piste: 'p4a', date, state: 'great', t: Date.now(), by: b.me.uid, byName: 'Lot' }))).toBe(true);
+    expect(await denied(setDoc(doc(db(a.app), 'snow', 'p1'), { piste: 'p4a', date, state: 'great', t: Date.now(), by: a.me.uid, byName: 'Pim' }))).toBe(true);
+  });
+
   it('an account that never joined the group sees nothing', async () => {
     const app = `outsider-${Date.now()}`;
     const b = createFirebaseBackend({ config, emulator: { host: '127.0.0.1', firestore: 8080, auth: 9099, database: 9000 }, memory: true, name: app });

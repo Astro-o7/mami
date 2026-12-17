@@ -172,6 +172,17 @@ export interface ParkJump {
 
 export type LiftState = 'open' | 'closed' | 'stopped';
 
+/** How a piste is today, from someone who just skied it. */
+export type SnowState = 'great' | 'icy' | 'slushy' | 'moguls' | 'busy';
+export interface SnowReport {
+  piste: string;
+  date: string;
+  state: SnowState;
+  by: string;
+  byName: string;
+  t: number;
+}
+
 /** What the crew knows about a lift today: reported by hand or noticed by a phone in it. */
 export interface LiftStatus {
   lift: string;
@@ -220,6 +231,10 @@ export interface Backend {
 
   setLiftStatus(st: Omit<LiftStatus, 'by' | 'byName'>): Promise<void>;
   onLiftStatus(cb: (s: LiftStatus[]) => void): Unsub;
+
+  /** the latest word on a piste (one per piste, today's counts) */
+  setSnow(r: Omit<SnowReport, 'by' | 'byName'>): Promise<void>;
+  onSnow(cb: (r: SnowReport[]) => void): Unsub;
 
   addJump(j: Omit<ParkJump, 'id' | 'by' | 'byName' | 'color'>): Promise<void>;
   onJumps(date: string, cb: (j: ParkJump[]) => void): Unsub;

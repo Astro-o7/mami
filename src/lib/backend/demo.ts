@@ -8,7 +8,7 @@ import { dateKey } from '../store';
 import { get, set } from '../safeStorage';
 import { VOTE_CATS } from '../fun';
 import { t } from '../i18n';
-import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type LiftStatus, type Member, type MemberStats, type ParkJump, type Photo, type SharedTrack, type Vote, type VoiceMsg } from './types';
+import { AVATAR_COLORS, GROUP_CODE, type Backend, type LiveLocation, type Meetup, type LiftStatus, type Member, type SnowReport, type MemberStats, type ParkJump, type Photo, type SharedTrack, type Vote, type VoiceMsg } from './types';
 
 // Local-only backend: your data lives in this browser, and 5 simulated friends ski around
 // Zettersfeld so every screen can be tried before Firebase is set up.
@@ -245,6 +245,8 @@ export function createDemoBackend(): Backend {
   // ---- lift status: one demo report so the lift card has something to show ----
   let liftStatus: LiftStatus[] = [{ lift: 'schoberkopfl', date: dateKey(), state: 'closed', by: friends[1].uid, byName: friends[1].name, how: 'report', t: Date.now() - 25 * 60_000 }];
   const liftCbs = new Set<(s: LiftStatus[]) => void>();
+  let snow: SnowReport[] = [{ piste: resort.pistes.find((p) => p.difficulty === 'red')?.id ?? '', date: dateKey(), state: 'icy', by: friends[2].uid, byName: friends[2].name, t: Date.now() - 40 * 60_000 }];
+  const snowCbs = new Set<(s: SnowReport[]) => void>();
 
   // ---- fun park: a few jumps from the friends so the park screen isn't empty ----
   let jumps: ParkJump[] = [];
@@ -412,6 +414,17 @@ export function createDemoBackend(): Backend {
       liftCbs.add(cb);
       cb(liftStatus);
       return () => liftCbs.delete(cb);
+    },
+    async setSnow(r) {
+      const u = me();
+      if (!u) return;
+      snow = [...snow.filter((x) => x.piste !== r.piste), { ...r, by: u.uid, byName: u.name }];
+      snowCbs.forEach((cb) => cb(snow));
+    },
+    onSnow(cb) {
+      snowCbs.add(cb);
+      cb(snow);
+      return () => snowCbs.delete(cb);
     },
     async addJump(j) {
       const u = me();

@@ -1,8 +1,9 @@
 // "Today in the crew": what happened, newest first, made only from things the app already
 // knows for certain (no guessing): first lifts, jumps, photos, meetups and lift reports.
 import type { IconName } from '../components/icons';
-import type { LiftStatus, Meetup, MemberStats, ParkJump, Photo } from './backend/types';
-import { liftById } from '../data/resort';
+import type { LiftStatus, Meetup, MemberStats, ParkJump, Photo, SnowReport } from './backend/types';
+import { snowEmoji, snowLabel } from './snow';
+import { liftById, pisteById } from '../data/resort';
 import { t, locale } from './i18n';
 
 export interface FeedItem {
@@ -17,7 +18,7 @@ export interface FeedItem {
 const first = (n: string) => n.split(' ')[0];
 const secs = (ms: number) => (ms / 1000).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export function crewFeed(o: { date: string; me: string; stats: MemberStats[]; jumps: ParkJump[]; photos: Photo[]; meetups: Meetup[]; lifts: LiftStatus[]; sporty: boolean; dayStart: number }): FeedItem[] {
+export function crewFeed(o: { date: string; me: string; stats: MemberStats[]; jumps: ParkJump[]; photos: Photo[]; meetups: Meetup[]; lifts: LiftStatus[]; snow?: SnowReport[]; sporty: boolean; dayStart: number }): FeedItem[] {
   const out: FeedItem[] = [];
   const who = (uid: string) => o.stats.find((s) => s.uid === uid);
   const you = (uid: string, name: string) => (uid === o.me ? t('You', 'Jij') : first(name));
@@ -42,6 +43,12 @@ export function crewFeed(o: { date: string; me: string; stats: MemberStats[]; ju
       const lift = liftById.get(l.lift)?.name ?? l.lift;
       const state = { open: t('is running', 'draait'), closed: t('is closed', 'is dicht'), stopped: t('has stopped', 'staat stil') }[l.state];
       out.push({ t: l.t, icon: 'lift', uid: l.by, name: l.byName, color: s?.color ?? '#94a3b8', text: `${you(l.by, l.byName)}: ${lift} ${state}` });
+    }
+  for (const r of o.snow ?? [])
+    if (r.date === o.date) {
+      const s = who(r.by);
+      const p = pisteById.get(r.piste);
+      out.push({ t: r.t, icon: 'snow', uid: r.by, name: r.byName, color: s?.color ?? '#94a3b8', text: `${you(r.by, r.byName)}: ${p ? (p.label ?? p.number) : ''}${p?.nick ? ` (${p.nick})` : ''} ${t('is', 'is')} ${snowLabel(r.state).toLowerCase()} ${snowEmoji[r.state]}` });
     }
   return out.sort((a, b) => b.t - a.t);
 }

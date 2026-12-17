@@ -24,4 +24,18 @@ describe('crew feed', () => {
     // parents' view: no jumps
     expect(crewFeed({ date: '2027-01-12', me: 'me', stats, jumps, photos, meetups, lifts, sporty: false, dayStart: day }).some((x) => x.icon === 'park')).toBe(false);
   });
+  it('piste reports from today, not yesterday', async () => {
+    const { resort } = await import('../data/resort');
+    const p = resort.pistes[0];
+    const day = new Date(2027, 0, 12).getTime();
+    const snow = [
+      { piste: p.id, date: '2027-01-12', state: 'icy', by: 'a', byName: 'Suze B', t: day + 10 * 3600_000 },
+      { piste: p.id, date: '2027-01-11', state: 'great', by: 'a', byName: 'Suze B', t: day - 3600_000 }
+    ] as never;
+    const f = crewFeed({ date: '2027-01-12', me: 'me', stats: [], jumps: [], photos: [], meetups: [], lifts: [], snow, sporty: true, dayStart: day });
+    expect(f).toHaveLength(1);
+    expect(f[0].icon).toBe('snow');
+    expect(f[0].text).toContain(String(p.label ?? p.number));
+    expect(f[0].text).toMatch(/icy|ijzig/);
+  });
 });

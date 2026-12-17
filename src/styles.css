@@ -918,3 +918,9 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 @media (prefers-reduced-motion: reduce) { .route-line { animation: none; } }
 .my-way { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
 .my-way .route-steps { margin-top: 6px; }
+
+/* "how was it?" on the lift: big enough to tap with gloves, scrolls sideways on small phones */
+.snow-ask { margin: 10px 0 4px; }
+.snow-chips { display: flex; gap: 6px; margin-top: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.snow-chips::-webkit-scrollbar { display: none; }
+.snow-chips .chip { min-height: 40px; padding: 8px 12px; flex: none; font-weight: 600; }

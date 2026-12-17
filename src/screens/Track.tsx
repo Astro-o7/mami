@@ -1,3 +1,4 @@
+import { reportSnow, SNOW_STATES, snowEmoji, snowLabel, todaySnow } from '../lib/snow';
 import { PocketButton } from '../components/PocketMode';
 import { InstallTip } from '../components/InstallTip';
 import { isNative } from '../lib/power';
@@ -654,6 +655,7 @@ function LiftView() {
             <div className="eyebrow">{t('Your last run', 'Je laatste afdaling')}</div>
             {run.primary ? <PisteName id={run.primary} /> : <span className="muted small">{t('off piste', 'buiten de piste')}</span>}
           </div>
+          {run.primary && <SnowAsk piste={run.primary} />}
 
           {fast && sprint && (
             <div className="muted small" style={{ margin: '6px 0 2px' }}>
@@ -808,5 +810,25 @@ function LiftView() {
         )}
       </div>
     </>
+  );
+}
+
+/** "How was it?" One tap on the lift tells the crew how the piste you just skied is. */
+function SnowAsk({ piste }: { piste: string }) {
+  const mine = useStore((s) => {
+    const r = todaySnow(s.snow).get(piste);
+    return r && r.by === s.me?.uid ? r.state : undefined;
+  });
+  return (
+    <div className="snow-ask">
+      <span className="muted small">{t('How was it?', 'Hoe was het?')}</span>
+      <div className="snow-chips">
+        {SNOW_STATES.map((st) => (
+          <button key={st} className={`chip ${mine === st ? 'on' : ''}`} aria-pressed={mine === st} onClick={() => void reportSnow(piste, st)}>
+            <span aria-hidden="true">{snowEmoji[st]}</span> {snowLabel(st)}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
