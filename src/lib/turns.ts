@@ -136,7 +136,16 @@ export interface TurnStats {
   radius: number;
   /** 0–100: lean, rhythm and symmetry together */
   score: number;
+  /** the average turn: how far round, how long, how fast, its radius (m) */
+  avg: { deg: number; ms: number; v: number; radius: number; lean: number; peak: number };
+  /** the hardest turn (most lean), with its radius */
+  max: DayTurn & { radius: number };
+  /** the most g-force in any turn */
+  maxG: number;
 }
+
+/** A turn's radius from its speed and rate of turn, m. */
+export const radiusOf = (x: { v: number; ms: number; deg: number }) => (x.v * x.ms) / 1000 / ((Math.max(1, x.deg) * Math.PI) / 180);
 
 /** below this GPS speed it wasn't a ski turn (walking, a queue, a slow traverse) */
 export const MIN_TURN_SPEED = 4;
@@ -180,9 +189,12 @@ export function turnStats(turns: readonly DayTurn[]): TurnStats | null {
   const m = mean(ds);
   const cv = Math.sqrt(mean(ds.map((d) => (d - m) ** 2))) / m;
   const rhythm = Math.max(0, Math.min(100, 100 - cv * 150));
-  const radius = mean(turns.map((x) => (x.v * x.ms) / 1000 / ((x.deg * Math.PI) / 180)));
+  const radius = mean(turns.map(radiusOf));
   const leanScore = Math.max(0, Math.min(100, ((lean - 10) / 45) * 100)); // 10° nothing, 55° all
   const score = Math.round(0.5 * leanScore + 0.25 * rhythm + 0.25 * symmetry);
   const r1 = (x: number) => Math.round(x * 10) / 10;
-  return { count: turns.length, left: L.length, right: R.length, lean: r1(lean), leanLeft: r1(leanLeft), leanRight: r1(leanRight), symmetry: Math.round(symmetry), rhythm: Math.round(rhythm), radius: Math.round(radius), score };
+  const max = turns.reduce((b, x) => (x.lean > b.lean || (x.lean === b.lean && x.peak > b.peak) ? x : b));
+  const avg = { deg: Math.round(mean(turns.map((x) => x.deg))), ms: Math.round(m), v: r1(mean(turns.map((x) => x.v))), radius: Math.round(radius), lean: r1(lean), peak: Math.round(mean(turns.map((x) => x.peak)) * 100) / 100 };
+  const maxG = Math.max(...turns.map((x) => x.peak));
+  return { count: turns.length, left: L.length, right: R.length, lean: r1(lean), leanLeft: r1(leanLeft), leanRight: r1(leanRight), symmetry: Math.round(symmetry), rhythm: Math.round(rhythm), radius: Math.round(radius), score, avg, max: { ...max, radius: Math.round(radiusOf(max)) }, maxG };
 }

@@ -133,3 +133,15 @@ describe('judgeTurn: the GPS has to back a turn', () => {
     expect(judgeTurn(turn, at(9), { lifts: [{ start: 50_000, end: 98_000 }] })).toBeNull();
   });
 });
+
+describe('turnStats: the average and the hardest turn', () => {
+  it('picks the turn with the most lean, and averages the rest', () => {
+    const mk = (lean: number, peak: number, dir: 1 | -1): DayTurn => ({ t: lean, dir, ms: 1000, deg: 60, lean, peak, v: 10 });
+    const st = turnStats([mk(30, 1.15, 1), mk(44, 1.4, -1), mk(32, 1.5, 1), mk(28, 1.1, -1)])!;
+    expect(st.max.lean).toBe(44);
+    expect(st.max.dir).toBe(-1);
+    expect(st.maxG).toBe(1.5);
+    expect(st.avg).toMatchObject({ deg: 60, ms: 1000, v: 10, lean: 33.5 });
+    expect(st.max.radius).toBe(Math.round(10 / (Math.PI / 3)));
+  });
+});

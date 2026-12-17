@@ -1,6 +1,7 @@
 import { t, locale } from '../lib/i18n';
 import { turnStats, type DayTurn } from '../lib/turns';
 import { Stat } from './ui';
+import { TurnShapes } from './TurnShape';
 
 /**
  * The turns of a day (or one run): the carve score, how far you lean into left and right
@@ -41,10 +42,14 @@ export function TurnCard({ turns, run }: { turns: readonly DayTurn[]; run?: bool
           <div className="muted small">{t('average lean into the turn', 'gemiddelde kanteling in de bocht')}</div>
         </div>
       </div>
+      <TurnShapes avg={st.avg} max={st.max} />
       <div className="grid3 statgrid mt">
         <Stat label={t('Symmetry', 'Symmetrie')} value={st.symmetry} unit="%" />
         <Stat label={t('Rhythm', 'Ritme')} value={st.rhythm} unit="%" />
         <Stat label={t('Turn size', 'Bochtgrootte')} value={st.radius} unit="m" />
+        <Stat label={t('Max lean', 'Max kanteling')} value={Math.round(st.max.lean)} unit="°" />
+        <Stat label={t('Max g-force', 'Max g-kracht')} value={st.maxG.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} unit="g" />
+        <Stat label={t('Turn time', 'Bochtduur')} value={(st.avg.ms / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} unit="s" />
       </div>
       {weak && (
         <div className="muted small" style={{ marginTop: 8 }}>
