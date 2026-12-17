@@ -258,3 +258,32 @@ describe('the 30 km line', () => {
     geo.setCoarseSource(null);
   });
 });
+
+describe('the kicker reminder', () => {
+  it('reminds once a day on arriving at the Speeltuin, only when switched on', async () => {
+    h.native = false;
+    const { store } = await setup();
+    const services = await import('./services');
+    const titles = () => store.get().toasts.map((x) => x.title).filter((x) => /kicker|schans/i.test(x));
+    (await import('./safeStorage')).ls.remove('mami.kickerReminded');
+    const ride = async () => {
+      await services.startTracking();
+      const t0 = Date.now();
+      // down the Speeltuin line at skiing speed, sharp fixes
+      for (let i = 0; i < 6; i++) h.feed?.({ t: t0 + i * 1000, lat: 46.86653 - i * 0.00005, lng: 12.79513 + i * 0.00003, acc: 5, alt: 1890 - i, speed: 6, heading: null } as RawFix);
+      await new Promise((r) => setTimeout(r, 20));
+      await services.stopTracking();
+    };
+    store.set((s) => ({ settings: { ...s.settings, kickerReminder: false }, toasts: [] }));
+    await ride();
+    expect(titles()).toEqual([]);
+    store.set((s) => ({ settings: { ...s.settings, kickerReminder: true }, toasts: [] }));
+    await ride();
+    expect(titles()).toHaveLength(1);
+    expect(store.get().toasts.find((x) => /schans|kicker/i.test(x.title))?.body).toMatch(/Waterpas|Level/);
+    store.set({ toasts: [] });
+    await ride(); // the same day again: no second reminder
+    expect(titles()).toEqual([]);
+  });
+});
+

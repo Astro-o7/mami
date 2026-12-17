@@ -327,6 +327,25 @@ function watchPark(p: RawFix) {
   onPark = next;
   store.set({ onPark: next });
   void syncJumps();
+  if (next) remindKicker();
+}
+
+/** What to measure on the real kicker, so the 3D arcs use its shape instead of a typical one. */
+export const KICKER_TODO = () =>
+  t(
+    'Lip height above the table (m), lip angle and landing angle (lay the phone on the snow, Measure app → Level), table length and landing length (count steps, about 0.8 m each). Send the numbers to the organiser.',
+    'Hoogte van de rand boven de tafel (m), hoek van de rand en van de landing (telefoon plat op de sneeuw, app Meten → Waterpas), lengte van de tafel en van de landing (passen tellen, ongeveer 0,8 m per pas). Stuur de getallen naar de organisator.'
+  );
+
+/** Once a day, on arriving at the Speeltuin, for whoever switched the reminder on. */
+function remindKicker() {
+  const s = store.get();
+  const key = 'mami.kickerReminded';
+  if (!s.settings.kickerReminder || ls.get(key) === dateKey()) return;
+  ls.set(key, dateKey());
+  const title = t('At the Speeltuin: measure the kicker', 'In de Speeltuin: meet de schans op');
+  toast('park', title, KICKER_TODO(), 20_000);
+  if (typeof document !== 'undefined' && document.visibilityState !== 'visible') void showNotification({ id: key, title, body: KICKER_TODO() });
 }
 /**
  * The background jump detector runs on the Speeltuin only (the jumps that count are made there),

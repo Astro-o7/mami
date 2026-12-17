@@ -30,6 +30,8 @@ export interface Settings {
   favs?: string[];
   /** jumps measured all day by the background detector (Android app); unset = on */
   jumps?: boolean;
+  /** remind me at the Speeltuin to measure the real kicker (default off) */
+  kickerReminder?: boolean;
   /** ask about battery saver at the start and end of the ski day (default on) */
   saverReminder?: boolean;
   /** 3D map detail: eco (battery), balanced, high (riding chairs, snowy trees) */
