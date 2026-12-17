@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import type React from 'react';
 import { t, locale } from '../lib/i18n';
 import { sendVoice } from '../lib/services';
 import { toast, useStore } from '../lib/store';
@@ -8,21 +9,14 @@ import { Icon } from './icons';
 
 type Rec = Awaited<ReturnType<typeof record>>;
 
-/**
- * Walkie-talkie: hold the button and talk (up to 15 s), let go to send. The crew hears it
- * straight away when Mami is open, or gets a notification.
- */
-export function Walkie() {
-  const me = useStore((s) => s.me);
-  const voice = useStore((s) => s.voice) ?? [];
+/** Hold-to-talk: press to record (up to 15 s), let go to send. Shared by the Crew card and the map button. */
+export function usePushToTalk() {
   const [rec, setRec] = useState<{ r: Rec; t0: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(0);
-  const [playing, setPlaying] = useState<string | null>(null);
   const tick = useRef<ReturnType<typeof setInterval>>();
   const down = useRef(false);
   const recRef = useRef<{ r: Rec; t0: number } | null>(null);
-
   const start = async () => {
     if (recRef.current || busy) return;
     down.current = true;
@@ -60,27 +54,44 @@ export function Walkie() {
       setBusy(false);
     }
   };
+  const left = rec ? Math.max(0, Math.ceil((VOICE_MAX_MS - (now - rec.t0)) / 1000)) : 0;
+  /** 0…1 of the 15 s used */
+  const used = rec ? Math.min(1, (now - rec.t0) / VOICE_MAX_MS) : 0;
+  const handlers = {
+    onPointerDown: (e: React.PointerEvent) => (e.preventDefault(), void start()),
+    onPointerUp: () => void stop(),
+    onPointerLeave: () => recRef.current && void stop(),
+    onPointerCancel: () => void stop(),
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault()
+  };
+  return { recording: !!rec, busy, left, used, handlers };
+}
+
+/**
+ * Walkie-talkie: hold the button and talk (up to 15 s), let go to send. The crew hears it
+ * straight away when Mami is open, or gets a notification.
+ */
+export function Walkie() {
+  const me = useStore((s) => s.me);
+  const voice = useStore((s) => s.voice) ?? [];
+  const [playing, setPlaying] = useState<string | null>(null);
+  const { recording, busy, left, handlers } = usePushToTalk();
   const listen = async (id: string, data: string) => {
     setPlaying(id);
     await play(data).catch(() => {});
     setPlaying((p) => (p === id ? null : p));
   };
 
-  const left = rec ? Math.max(0, Math.ceil((VOICE_MAX_MS - (now - rec.t0)) / 1000)) : 0;
   return (
     <div className="card">
       <button
-        className={`btn block ${rec ? 'danger' : 'primary'}`}
+        className={`btn block ${recording ? 'danger' : 'primary'}`}
         style={{ padding: '18px 0', fontSize: 17, touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none' }}
-        onPointerDown={(e) => (e.preventDefault(), void start())}
-        onPointerUp={() => void stop()}
-        onPointerLeave={() => recRef.current && void stop()}
-        onPointerCancel={() => void stop()}
-        onContextMenu={(e) => e.preventDefault()}
+        {...handlers}
         disabled={busy}
         aria-label={t('Hold to talk to the crew', 'Ingedrukt houden om tegen de crew te praten')}
       >
-        <Icon name="mic" size={20} /> {busy ? t('Sending…', 'Versturen…') : rec ? t(`Talking… let go to send (${left} s)`, `Praten… loslaten om te sturen (${left} s)`) : t('Hold to talk', 'Ingedrukt houden en praten')}
+        <Icon name="mic" size={20} /> {busy ? t('Sending…', 'Versturen…') : recording ? t(`Talking… let go to send (${left} s)`, `Praten… loslaten om te sturen (${left} s)`) : t('Hold to talk', 'Ingedrukt houden en praten')}
       </button>
       {voice.length === 0 && <div className="muted small" style={{ marginTop: 10 }}>{t('Messages from the last 6 hours show here. Everyone with Mami open hears them straight away.', 'Berichten van de laatste 6 uur staan hier. Iedereen met Mami open hoort ze meteen.')}</div>}
       {voice.slice(0, 8).map((v) => (
@@ -93,6 +104,43 @@ export function Walkie() {
           <Icon name={playing === v.id ? 'stop' : 'play'} size={18} />
         </button>
       ))}
+    </div>
+  );
+}
+
+/**
+ * The walkie-talkie on the map, in thumb reach: hold to talk. A ring fills up over the 15 s and a
+ * label says how long is left; a dot shows when a new message came in the last 10 minutes.
+ */
+export function WalkieFab() {
+  const { recording, busy, left, used, handlers } = usePushToTalk();
+  const me = useStore((s) => s.me);
+  const fresh = useStore((s) => (s.voice ?? []).some((v) => v.by !== s.me?.uid && Date.now() - v.t < 10 * 60_000));
+  if (!me) return null;
+  const R = 25;
+  const C = 2 * Math.PI * R;
+  return (
+    <div className="walkie-fab-wrap">
+      {recording && (
+        <div className="walkie-fab-tip" role="status">
+          {t(`Talking… ${left} s`, `Praten… ${left} s`)}
+        </div>
+      )}
+      <button
+        className={`icon-btn walkie-fab ${recording ? 'on' : ''}`}
+        style={{ touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none' }}
+        {...handlers}
+        disabled={busy}
+        aria-label={t('Walkie-talkie: hold to talk to the crew', 'Walkietalkie: ingedrukt houden om tegen de crew te praten')}
+      >
+        {recording && (
+          <svg className="walkie-ring" viewBox="0 0 56 56" aria-hidden="true">
+            <circle cx="28" cy="28" r={R} strokeDasharray={C} strokeDashoffset={C * (1 - used)} />
+          </svg>
+        )}
+        <Icon name="mic" />
+        {fresh && !recording && <i className="walkie-dot" aria-hidden="true" />}
+      </button>
     </div>
   );
 }

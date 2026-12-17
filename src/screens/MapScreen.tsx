@@ -1,3 +1,4 @@
+import { WalkieFab } from '../components/Walkie';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Seg } from '../components/motion';
 import { t, kmh } from '../lib/i18n';
@@ -202,6 +203,7 @@ export function MapScreen() {
         <button className="icon-btn accent" aria-label={t('New meetup', 'Nieuwe afspraak')} onClick={() => setForm(true)}>
           <Icon name="plus" />
         </button>
+        <WalkieFab />
       </div>
 
       {layersOpen && view === '2d' && (

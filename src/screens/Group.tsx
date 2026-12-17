@@ -137,7 +137,6 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
         {tab === 'together' && (
           <>
             <OnMountain onMap={onShowMap} />
-            <CrewFeed />
             <Section title={t('Walkie-talkie', 'Walkietalkie')}>
               <Walkie />
             </Section>
@@ -151,6 +150,9 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                 <MeetupCard key={m.id} m={m} me={me.uid} people={stats} onMap={onShowMap} onDelete={m.by === me.uid ? () => backend.deleteMeetup(m.id) : undefined} />
               ))}
             </Section>
+
+            {/* what needs an answer (walkie, meetups) first; the feed is to read */}
+            <CrewFeed />
 
             <Section title={t('Tonight’s vote', 'Stemming van vanavond')}>
               <VoteCard date={todayKey} />
