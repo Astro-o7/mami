@@ -8,7 +8,8 @@ const h = vi.hoisted(() => ({
   feed: null as null | ((f: RawFix) => void),
   stopped: 0,
   journal: [] as RawFix[],
-  native: false
+  native: false,
+  spoken: [] as string[]
 }));
 
 vi.mock('./tracker/source', () => ({
@@ -21,6 +22,7 @@ vi.mock('./tracker/source', () => ({
 vi.mock('./power', () => ({
   drainJumps: async () => [],
   drainTurns: async () => [],
+  speak: async (text: string) => void h.spoken.push(text),
   startTurns: async () => false,
   stopTurns: async () => {},
   startJumps: async () => false,
@@ -290,3 +292,34 @@ describe('the kicker reminder', () => {
   });
 });
 
+
+describe('the voice coach', () => {
+  it('talks once per run, after the lift ride is found, not about old runs and not when off', async () => {
+    const { store } = await import('./store');
+    const { coachRun } = await import('./services');
+    const now = Date.now();
+    const run = (start: number) => ({ start, end: start + 120_000, distance: 900, drop: 200, maxSpeed: 15, maxAt: { t: start, lat: 0, lng: 0 }, avgSpeed: 8, pistes: [], bestByPiste: {}, timeByPiste: {}, i0: 0, i1: 1 });
+    const r1 = run(now - 300_000);
+    const day = { runs: [r1], lifts: [] as { start: number }[] } as unknown as import('./tracker/types').DaySummary;
+    const turns = Array.from({ length: 8 }, (_, i) => ({ t: r1.start + 10_000 + i * 1000, dir: (i % 2 ? -1 : 1) as 1 | -1, ms: 1000, deg: 60, lean: 30, peak: 1.2, v: 10 }));
+    store.set({ tracking: true, standby: false, demo: false, todayKey: 'k', days: { k: day }, turns: { k: turns }, settings: { ...store.get().settings, voiceCoach: false, lang: 'nl' } });
+    h.spoken = [];
+    await coachRun(now);
+    expect(h.spoken).toEqual([]); // switched off
+    store.set({ settings: { ...store.get().settings, voiceCoach: true } });
+    await coachRun(now);
+    expect(h.spoken).toEqual([]); // still skiing: no lift yet
+    store.set({ days: { k: { ...day, lifts: [{ start: r1.end + 60_000 }] } as unknown as import('./tracker/types').DaySummary } });
+    await coachRun(now);
+    expect(h.spoken.length).toBe(1);
+    expect(h.spoken[0]).toContain('8 bochten');
+    await coachRun(now);
+    expect(h.spoken.length).toBe(1); // once
+    // a run from long ago (found after a restart): kept quiet
+    const old = run(now);
+    store.set({ days: { k: { runs: [old], lifts: [{ start: old.end + 60_000 }] } as unknown as import('./tracker/types').DaySummary } });
+    await coachRun(now + 3_600_000);
+    expect(h.spoken.length).toBe(1);
+    store.set({ tracking: false });
+  });
+});

@@ -15,6 +15,7 @@ import android.os.BatteryManager;
 import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.speech.tts.TextToSpeech;
 
 import androidx.core.content.ContextCompat;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
@@ -36,6 +37,7 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
+import java.util.Locale;
 
 /**
  * What the web layer cannot do for itself on Android:
@@ -219,6 +221,32 @@ public class MamiPowerPlugin extends Plugin {
         res.put("jumps", JumpSensor.drain(getContext()));
         res.put("running", JumpSensor.isRunning());
         call.resolve(res);
+    }
+
+    // ---- the voice coach: Android's own text-to-speech, also with the screen off ----
+    private TextToSpeech tts;
+    private boolean ttsReady;
+    private String[] ttsPending;
+
+    @PluginMethod
+    public void speak(PluginCall call) {
+        String text = call.getString("text", "");
+        String lang = call.getString("lang", "nl");
+        if (tts == null) {
+            ttsPending = new String[] {text, lang};
+            tts = new TextToSpeech(getContext().getApplicationContext(), status -> {
+                ttsReady = status == TextToSpeech.SUCCESS;
+                if (ttsReady && ttsPending != null) say(ttsPending[0], ttsPending[1]);
+                ttsPending = null;
+            });
+        } else if (ttsReady) say(text, lang);
+        else ttsPending = new String[] {text, lang};
+        call.resolve();
+    }
+
+    private void say(String text, String lang) {
+        tts.setLanguage(new Locale(lang));
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "mami");
     }
 
     /** Turn analysis through the recorded ski day (accelerometer and gyroscope, 25 Hz). */

@@ -32,6 +32,7 @@ const Power = registerPlugin<{
   stopJumps(): Promise<void>;
   drainJumps(o?: { flush?: boolean }): Promise<{ jumps: [number, number][]; running: boolean }>;
   startTurns(): Promise<{ ok: boolean }>;
+  speak(o: { text: string; lang: string }): Promise<void>;
   stopTurns(): Promise<void>;
   drainTurns(o?: { flush?: boolean }): Promise<{ turns: number[][]; running: boolean }>;
   drainBattery(): Promise<{ samples: [number, number, number][] }>;
@@ -187,6 +188,21 @@ export async function drainTurns(o?: { flush?: boolean }): Promise<Turn[]> {
     return ((await Power.drainTurns(o)).turns ?? []).map(([t, dir, ms, deg, lean, peak]) => ({ t, dir: dir < 0 ? -1 : 1, ms, deg, lean, peak }));
   } catch {
     return [];
+  }
+}
+
+// ---- the voice coach ----
+
+/** Says it out loud: the phone's own voice in the apps (also with the screen off), the browser's on the website. */
+export async function speak(text: string, lang: 'nl' | 'en') {
+  if (hasNativePower()) return Power.speak({ text, lang }).catch(() => {});
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang === 'nl' ? 'nl-NL' : 'en-GB';
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  } catch {
+    // no speech here
   }
 }
 

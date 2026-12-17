@@ -2,14 +2,16 @@ import { del, get, ls, set } from './safeStorage';
 import { t, locale, kmh } from './i18n';
 import { getBackend } from './backend';
 import { fmtKm, haversine } from './geo';
-import { askNotifications, batteryNow, hasNativePower, showNotification, drainBattery, drainFixes, drainJumps, drainTurns, startTurns, stopTurns, hideOngoing, onStopTap, showOngoing, startJumps, stopJumps, watchBattery } from './power';
+import { askNotifications, batteryNow, hasNativePower, showNotification, drainBattery, drainFixes, drainJumps, drainTurns, speak, startTurns, stopTurns, hideOngoing, onStopTap, showOngoing, startJumps, stopJumps, watchBattery } from './power';
 import { addBatterySamples, clearBatteryLog } from './batteryLog';
 import { nearPark } from './park';
 import { judgeJump, jumpEstimate, type DayJump } from './jumps';
+import { runTalk } from './coach';
+import { SEG, isSprint, sprintName } from './segments';
 import { judgeTurn, type DayTurn, type Turn } from './turns';
 import { AT_SPOT_M, etaMinutes } from './meetup';
 import { checkLastRides, onLiftStatus, reportMyQueue, watchMyLift } from './liftAlerts';
-import { liftById, resort } from '../data/resort';
+import { liftById, pisteById, resort } from '../data/resort';
 import type { Meetup, MemberStats, Rsvp, SharedTrack, Vote } from './backend/types';
 import { achievementsFor, progressFor } from './achievements';
 import { challengeFor } from './challenges';
@@ -135,6 +137,7 @@ export async function boot() {
   // the native side journals every fix, even when this page was frozen; take them in now and then
   // (and when the notification's Stop is pressed)
   setInterval(() => void catchUp(), 45_000);
+  setInterval(() => void coachRun(), 30_000);
   onStopTap(() => void catchUp());
   document.addEventListener('visibilitychange', () => {
     watchScreen();
@@ -403,6 +406,34 @@ export async function ingestTurns(found?: Turn[], o?: { flush?: boolean }) {
     return { turns: all };
   });
   void set('turns', store.get().turns);
+}
+
+/** The run the voice coach last talked about (its start), so each run is spoken once. */
+let coached = Number(ls.get('mami.coached') ?? 0) || 0;
+
+/**
+ * The voice coach: once a run is over (the next lift ride has been found), a few spoken words
+ * about it. Only when switched on, while recording a real day, and not about old runs.
+ */
+export async function coachRun(now = Date.now()) {
+  const s = store.get();
+  if (!s.settings.voiceCoach || !s.tracking || s.standby || s.demo) return;
+  const day = s.days[s.todayKey];
+  if (!day) return;
+  const run = [...day.runs].reverse().find((r) => day.lifts.some((l) => l.start >= r.end - 2000));
+  if (!run || run.start <= coached) return;
+  coached = run.start;
+  ls.set('mami.coached', String(coached));
+  if (now - run.end > 10 * 60_000) return; // long ago (a restart, a catch-up): not worth saying now
+  const fast = speedOn(s);
+  const turns = (s.turns[s.todayKey] ?? []).filter((x) => x.t > run.start && x.t <= run.end + 1000);
+  const hit = fast ? Object.entries(run.timeByPiste ?? {}).filter(([k]) => isSprint(k)).sort((a, b) => a[1] - b[1])[0] : undefined;
+  const others = s.stats.filter((x) => x.uid !== s.me?.uid);
+  const piste = hit && pisteById.get(hit[0].slice(SEG.length));
+  const sprint = hit && piste
+    ? { name: sprintName(piste.nick ?? piste.name), ms: hit[1], rank: others.filter((x) => (x.bestTimeByPiste?.[hit[0]]?.ms ?? Infinity) < hit[1]).length + 1, of: others.filter((x) => x.bestTimeByPiste?.[hit[0]]).length + 1 }
+    : undefined;
+  await speak(runTalk({ turns, maxSpeed: fast ? run.maxSpeed : undefined, sprint }), s.settings.lang ?? 'nl');
 }
 
 /** After the setting changes: start or stop the detector to match. */

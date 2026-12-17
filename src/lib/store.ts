@@ -34,6 +34,8 @@ export interface Settings {
   turns?: boolean;
   /** remind me at the Speeltuin to measure the real kicker (default off) */
   kickerReminder?: boolean;
+  /** after each run, on the lift: a few spoken words about it */
+  voiceCoach?: boolean;
   /** ask about battery saver at the start and end of the ski day (default on) */
   saverReminder?: boolean;
   /** 3D map detail: eco (battery), balanced, high (riding chairs, snowy trees) */

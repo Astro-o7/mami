@@ -12,7 +12,7 @@ import { downloadStyle, offlineSince, tileList, TILE_STYLES } from '../lib/offli
 import { MAP_STYLES } from '../components/MapView';
 import { resetTour } from '../components/Tour';
 import { PocketCheck } from '../components/PocketCheck';
-import { hasNativePower } from '../lib/power';
+import { hasNativePower, speak } from '../lib/power';
 import { clearSimulated, publishStats, resetAchievements, simulateDay, stopTracking, deleteMyData, refreshJumps, KICKER_TODO } from '../lib/services';
 import { dateKey, isAdmin, SPEED_AGE, speedOn, store, toast, useStore, type MapStyle, type Settings as SettingsT } from '../lib/store';
 
@@ -213,6 +213,15 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
                 onChange={(v) => {
                   set({ turns: v });
                   void refreshJumps();
+                }}
+              />
+            </Row>
+            <Row title={t('Voice coach', 'Spraakcoach')} sub={t('After each run, once you’re on the lift: your carve score, the weaker side, top speed and sprint time, spoken in your earbuds or from your pocket.', 'Na elke afdaling, zodra je in de lift zit: je carvescore, de zwakkere kant, topsnelheid en sprinttijd, gesproken in je oortjes of uit je zak.')}>
+              <Switch
+                checked={!!settings.voiceCoach}
+                onChange={(v) => {
+                  set({ voiceCoach: v });
+                  if (v) void speak(t('Voice coach on. After each run I’ll tell you how it went.', 'Spraakcoach aan. Na elke afdaling vertel ik hoe het ging.'), settings.lang ?? 'nl');
                 }}
               />
             </Row>

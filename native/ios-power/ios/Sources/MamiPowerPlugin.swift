@@ -2,6 +2,7 @@ import Foundation
 import Capacitor
 import CoreLocation
 import CoreMotion
+import AVFoundation
 import UIKit
 import UserNotifications
 
@@ -88,6 +89,7 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
         CAPPluginMethod(name: "stopJumps", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "drainJumps", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "testJumps", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "speak", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "startTurns", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopTurns", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "drainTurns", returnType: CAPPluginReturnPromise),
@@ -489,6 +491,18 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
         call.resolve(["jumps": out])
     }
 
+    // MARK: voice coach
+
+    private let speaker = Speaker()
+
+    /** Says a few words (the voice coach), ducking music, also in the background. */
+    @objc func speak(_ call: CAPPluginCall) {
+        let text = call.getString("text") ?? ""
+        let lang = call.getString("lang") ?? "nl"
+        DispatchQueue.main.async { self.speaker.say(text, lang == "nl" ? "nl-NL" : "en-GB") }
+        call.resolve()
+    }
+
     // MARK: turns
 
     /**
@@ -580,4 +594,28 @@ final class OneShotLocation: NSObject, CLLocationManagerDelegate {
 
     func locationManager(_ m: CLLocationManager, didUpdateLocations locations: [CLLocation]) { finish(locations.last) }
     func locationManager(_ m: CLLocationManager, didFailWithError error: Error) { finish(nil) }
+}
+
+/** Speaks with music turned down, and gives the music back when done. */
+final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
+    private let synth = AVSpeechSynthesizer()
+
+    override init() {
+        super.init()
+        synth.delegate = self
+    }
+
+    func say(_ text: String, _ language: String) {
+        let s = AVAudioSession.sharedInstance()
+        try? s.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers])
+        try? s.setActive(true)
+        let u = AVSpeechUtterance(string: text)
+        u.voice = AVSpeechSynthesisVoice(language: language)
+        synth.stopSpeaking(at: .immediate)
+        synth.speak(u)
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
 }
