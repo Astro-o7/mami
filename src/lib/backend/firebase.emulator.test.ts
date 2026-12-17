@@ -171,7 +171,7 @@ run('Firebase backend with the real security rules', () => {
     await a.b.addJump({ t: Date.now(), date: '2027-01-12', airMs: 640, v: 10, deg: 180, kicker: 'M' });
   });
 
-  it('walkie-talkie: short WAV messages only, from yourself, heard by the crew', async () => {
+  it('walkie-talkie: short speech clips only (AAC, Opus or WAV), from yourself, heard by the crew', async () => {
     const a = await person('Wim');
     const b = await person('Bea');
     const wavData = `data:audio/wav;base64,UklGR${'A'.repeat(160_000)}`;
@@ -182,8 +182,11 @@ run('Firebase backend with the real security rules', () => {
     });
     await a.b.addVoice({ t: Date.now(), ms: 14_800, data: wavData });
     expect(await heard).toBe(14_800);
-    expect(await denied(a.b.addVoice({ t: Date.now(), ms: 3000, data: 'data:audio/webm;base64,AAAA' }))).toBe(true);
-    expect(await denied(a.b.addVoice({ t: Date.now(), ms: 3000, data: `data:audio/wav;base64,${'A'.repeat(200_000)}` }))).toBe(true);
+    expect(await denied(a.b.addVoice({ t: Date.now(), ms: 3000, data: 'data:text/html;base64,AAAA' }))).toBe(true);
+    expect(await denied(a.b.addVoice({ t: Date.now(), ms: 3000, data: 'data:audio/webm;codecs=opus;base64,AAAA' }))).toBe(true);
+    await a.b.addVoice({ t: Date.now(), ms: 3000, data: `data:audio/webm;base64,GkXf${'A'.repeat(400_000)}` });
+    await a.b.addVoice({ t: Date.now(), ms: 3000, data: 'data:audio/mp4;base64,AAAAHGZ0eXA=' });
+    expect(await denied(a.b.addVoice({ t: Date.now(), ms: 3000, data: `data:audio/wav;base64,${'A'.repeat(520_000)}` }))).toBe(true);
     expect(await denied(a.b.addVoice({ t: Date.now(), ms: 60_000, data: wavData }))).toBe(true);
     const { addDoc, collection } = await import('firebase/firestore');
     expect(await denied(addDoc(collection(db(a.app), 'voice'), { by: b.me.uid, byName: 'Bea', color: '#7CC4FF', t: Date.now(), ms: 2000, data: 'data:audio/wav;base64,AA' }))).toBe(true);

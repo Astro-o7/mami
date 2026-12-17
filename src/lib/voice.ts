@@ -58,9 +58,74 @@ export function toDataUrl(bytes: Uint8Array): string {
   return `data:audio/wav;base64,${btoa(s)}`;
 }
 
-/** Records from the microphone until stop() (or 15 s); resolves with the WAV and its length. */
-export async function record(): Promise<{ stop: () => Promise<{ data: string; ms: number } | null>; cancel: () => void }> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+/** Biggest clip as text (the Firestore rule allows a bit more): 15 s at up to ~200 kbit/s. */
+export const VOICE_MAX_CHARS = 500_000;
+/** Speech codec bit rate: like a WhatsApp voice note, clear and small (15 s ≈ 60 kB). */
+const VOICE_BPS = 32_000;
+
+/**
+ * What the phone's own recorder can make, best first. AAC in MP4 plays on every phone, so it comes
+ * first; then Opus (Chrome/Android), which iPhones from iOS 15 also play.
+ */
+export const VOICE_TYPES = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/aac'];
+export function pickType(supported: (t: string) => boolean): string | null {
+  return VOICE_TYPES.find((t) => { try { return supported(t); } catch { return false; } }) ?? null;
+}
+
+/** Drops codec details from a data: URL's type (`data:audio/webm;codecs=opus;base64,` → `data:audio/webm;base64,`). */
+export const plainType = (url: string) => url.replace(/^data:([a-z]+\/[a-z0-9.+-]+)[^,]*?;base64,/i, 'data:$1;base64,');
+
+/** A data: URL for a recording, with the codec part of its type dropped (`data:audio/webm;base64,…`). */
+export function blobUrl(b: Blob): Promise<string> {
+  return new Promise((ok, fail) => {
+    const r = new FileReader();
+    r.onload = () => ok(plainType(String(r.result)));
+    r.onerror = () => fail(r.error);
+    r.readAsDataURL(b);
+  });
+}
+
+type Rec = { stop: () => Promise<{ data: string; ms: number } | null>; cancel: () => void };
+
+/** Records from the microphone until stop(); resolves with a data: URL and the clip's length. */
+export async function record(): Promise<Rec> {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+  const MR = typeof MediaRecorder === 'undefined' ? null : MediaRecorder;
+  const type = MR ? pickType((t) => MR.isTypeSupported(t)) : null;
+  return MR && type ? recordCodec(stream, MR, type) : recordWav(stream);
+}
+
+/** The phone's speech codec (AAC or Opus), like a WhatsApp voice note. */
+function recordCodec(stream: MediaStream, MR: typeof MediaRecorder, type: string): Rec {
+  const rec = new MR(stream, { mimeType: type, audioBitsPerSecond: VOICE_BPS });
+  const parts: Blob[] = [];
+  rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
+  const done = new Promise<void>((ok) => (rec.onstop = () => ok()));
+  const t0 = performance.now();
+  rec.start();
+  let t1 = 0;
+  const end = () => {
+    if (rec.state !== 'inactive') {
+      t1 = performance.now();
+      rec.stop();
+    }
+    stream.getTracks().forEach((tr) => tr.stop());
+  };
+  return {
+    async stop() {
+      end();
+      await done;
+      const ms = Math.min(VOICE_MAX_MS, Math.round(t1 - t0));
+      if (ms < 400 || !parts.length) return null; // a tap, not a message
+      const data = await blobUrl(new Blob(parts, { type: rec.mimeType || type }));
+      return data.length < VOICE_MAX_CHARS ? { data, ms } : null;
+    },
+    cancel: end
+  };
+}
+
+/** Fallback for phones without a recorder (iOS before 14.3): 8 kHz WAV, small but telephone-like. */
+function recordWav(stream: MediaStream): Rec {
   const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   const ctx = new Ctx();
   const src = ctx.createMediaStreamSource(stream);

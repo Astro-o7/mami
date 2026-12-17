@@ -18,7 +18,7 @@ service cloud.firestore {
     function optText(d, k, max) { return !(k in d) || d[k] == null || (d[k] is string && d[k].size() <= max); }
     function color(v) { return v is string && v.matches('^#[0-9A-Fa-f]{6}$'); }
     function image(v, max) { return v is string && v.size() < max && v.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]*$'); }
-    function audio(v, max) { return v is string && v.size() < max && v.matches('^data:audio/wav;base64,[A-Za-z0-9+/=]*$'); }
+    function audio(v, max) { return v is string && v.size() < max && v.matches('^data:audio/(wav|webm|ogg|mp4|aac);base64,[A-Za-z0-9+/=]*$'); }
     function optImage(d, k, max) { return !(k in d) || d[k] == null || image(d[k], max); }
     function num(v, lo, hi) { return v is number && v >= lo && v <= hi; }
     function optNum(d, k, lo, hi) { return !(k in d) || d[k] == null || num(d[k], lo, hi); }
@@ -153,7 +153,7 @@ service cloud.firestore {
       allow delete: if isMember() && resource.data.by == me();
     }
 
-    // ---- walkie-talkie: up to 15 s of 8 kHz WAV inline ----
+    // ---- walkie-talkie: up to 15 s of speech (AAC/Opus, or 8 kHz WAV) inline ----
     match /voice/{id} {
       allow read: if isMember();
       allow create: if isMember()
@@ -162,7 +162,7 @@ service cloud.firestore {
         && text(data().byName, 40)
         && color(data().color)
         && num(data().ms, 300, 16000)
-        && audio(data().data, 180000)
+        && audio(data().data, 520000)
         && notFuture(data().t);
       allow delete: if isMember() && resource.data.by == me();
     }

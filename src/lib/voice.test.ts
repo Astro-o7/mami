@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { downsample, normalize, toDataUrl, VOICE_RATE, wav } from './voice';
+import { downsample, normalize, pickType, plainType, toDataUrl, VOICE_RATE, VOICE_TYPES, wav } from './voice';
 
 describe('walkie-talkie recordings', () => {
   it('downsamples 48 kHz to 8 kHz, keeping a tone', () => {
@@ -27,5 +27,19 @@ describe('walkie-talkie recordings', () => {
     const url = toDataUrl(wav(new Float32Array(15 * VOICE_RATE)));
     expect(url.startsWith('data:audio/wav;base64,UklGR')).toBe(true);
     expect(url.length).toBeLessThan(170_000);
+  });
+  it('records with the phone’s speech codec: AAC where it can (plays everywhere), else Opus, else none (WAV)', () => {
+    expect(pickType(() => true)).toBe('audio/mp4;codecs=mp4a.40.2');
+    const chrome = new Set(['audio/webm;codecs=opus', 'audio/webm']);
+    expect(pickType((t) => chrome.has(t))).toBe('audio/webm;codecs=opus');
+    expect(pickType((t) => t === 'audio/mp4')).toBe('audio/mp4'); // Safari: AAC
+    expect(pickType(() => false)).toBeNull();
+    expect(pickType(() => { throw new Error('old'); })).toBeNull();
+    expect(VOICE_TYPES.every((t) => /^audio\/(webm|ogg|mp4|aac)/.test(t))).toBe(true); // all allowed by the Firestore rule
+  });
+  it('stores the type without codec details, as the Firestore rule expects', () => {
+    expect(plainType('data:audio/webm;codecs=opus;base64,GkXf')).toBe('data:audio/webm;base64,GkXf');
+    expect(plainType('data:audio/mp4;base64,AAAA')).toBe('data:audio/mp4;base64,AAAA');
+    expect(plainType('data:audio/ogg; codecs="opus";base64,T2dn')).toBe('data:audio/ogg;base64,T2dn');
   });
 });
