@@ -172,6 +172,14 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
             <Row title={t('Stop at', 'Stoppen om')} sub={t('Our hotel is on the mountain', 'Ons hotel ligt op de berg')}>
               <input className="input" type="time" value={settings.autoStop} onChange={(e) => set({ autoStop: e.target.value })} style={{ width: 118, height: 40, padding: '0 8px' }} aria-label={t('Stop at', 'Stoppen om')} />
             </Row>
+            <Row title={t('On time home', 'Op tijd naar huis')} sub={t('If your way home needs a lift, a reminder before the lifts close (check the time at the lift)', 'Heb je een lift nodig om thuis te komen, dan een seintje voordat de liften sluiten (check de tijd bij de lift)')}>
+              <div className="flex" style={{ gap: 8 }}>
+                {settings.liftsClose !== '' && (
+                  <input className="input" type="time" value={settings.liftsClose ?? '16:00'} onChange={(e) => set({ liftsClose: e.target.value || '16:00' })} style={{ width: 118, height: 40, padding: '0 8px' }} aria-label={t('Lifts close at', 'Liften sluiten om')} />
+                )}
+                <Switch checked={settings.liftsClose !== ''} onChange={(v) => set({ liftsClose: v ? '16:00' : '' })} />
+              </div>
+            </Row>
             {hasNativePower() && (
               <Row title={t('Battery saver reminders', 'Herinnering batterijbesparing')} sub={t('Off when your ski day starts (it makes the GPS unreliable), back on when it ends', 'Uit als je skidag begint (die maakt de GPS onbetrouwbaar), weer aan als hij stopt')}>
                 <Switch checked={settings.saverReminder !== false} onChange={(v) => set({ saverReminder: v })} />

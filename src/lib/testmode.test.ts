@@ -378,3 +378,30 @@ describe('fall detection', () => {
     store.set({ tracking: false, backend: undefined });
   });
 });
+
+describe('on time home', () => {
+  it('a heads-up at 20 min to spare and when it is time to go, once each a day; off with no closing time', async () => {
+    const { store } = await import('./store');
+    const { homeRun } = await import('./services');
+    const { resort } = await import('../data/resort');
+    const { routeTo } = await import('./route');
+    const b = resort.lifts.find((l) => l.id === 'faschingalm')!.path[0];
+    const close = new Date(2027, 0, 12, 16, 0);
+    const home = resort.pois.find((p) => p.kind === 'home')!;
+    const need = Math.round(routeTo({ lat: b[0], lng: b[1], alt: b[2] }, { lat: home.pos[0], lng: home.pos[1] })!.seconds / 60);
+    const at = (minBefore: number) => new Date(close.getTime() - minBefore * 60_000);
+    const live = (d: Date) => ({ t: d.getTime(), lat: b[0], lng: b[1], alt: b[2], v: 0, acc: 5 });
+    const homeToasts = () => store.get().toasts.filter((x) => /huis|lift/i.test(x.title + x.body));
+    store.set((s) => ({ toasts: [], settings: { ...s.settings, liftsClose: '', lang: 'nl' } }));
+    store.set({ live: live(at(need + 10)) });
+    homeRun(at(need + 10));
+    expect(homeToasts()).toEqual([]); // switched off
+    store.set((s) => ({ settings: { ...s.settings, liftsClose: '16:00' } }));
+    homeRun(at(need + 10));
+    homeRun(at(need + 9)); // not twice
+    expect(homeToasts().map((x) => x.title)).toEqual(['Liften sluiten bijna']);
+    store.set({ live: live(at(need + 2)) });
+    homeRun(at(need + 2));
+    expect(homeToasts().map((x) => x.title).sort()).toEqual(['Liften sluiten bijna', 'Tijd om naar huis te gaan']);
+  });
+});

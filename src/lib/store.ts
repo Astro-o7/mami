@@ -36,6 +36,8 @@ export interface Settings {
   kickerReminder?: boolean;
   /** after each run, on the lift: a few spoken words about it */
   voiceCoach?: boolean;
+  /** when the lifts close ("16:00"), for the on-time-home reminder; '' switches it off */
+  liftsClose?: string;
   /** a hard knock while skiing, then staying down: ask, then SOS (phone apps); unset = on */
   fallDetection?: boolean;
   /** ask about battery saver at the start and end of the ski day (default on) */
