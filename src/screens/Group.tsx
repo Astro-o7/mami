@@ -4,12 +4,14 @@ import { Panel, Rolling, Seg, Swap, Words } from '../components/motion';
 import { t, kmh, locale } from '../lib/i18n';
 import { MeetupForm } from '../components/MeetupForm';
 import { Icon, type IconName } from '../components/icons';
-import { Avatar, EmptyState, Rank, Section } from '../components/ui';
+import { Avatar, EmptyState, PisteName, Rank, Section } from '../components/ui';
 import { difficultyColor, resort, pisteTitle, pisteById } from '../data/resort';
 import { SEG, SPRINT_M, sprintFor, sprintName, sprints } from '../lib/segments';
 import type { Meetup, MemberStats, ParkJump, Rsvp } from '../lib/backend/types';
 import { fmtKm, fmtRace, fmtTime, haversine } from '../lib/geo';
-import { AT_SPOT_M, etaMinutes } from '../lib/meetup';
+import { AT_SPOT_M, travelMinutes } from '../lib/meetup';
+import { routeTo } from '../lib/route';
+import { liftById } from '../data/resort';
 import { rsvp } from '../lib/services';
 import { ls } from '../lib/safeStorage';
 import { liftBuddies } from '../lib/fun';
@@ -374,12 +376,14 @@ function Arrivals({ m, me }: { m: Meetup; me: string }) {
   const rows = going
     .map((uid) => {
       const p = pos(uid);
-      return p && { uid, name: uid === me ? t('You', 'Jij') : p.name.split(' ')[0], d: haversine(p.lat, p.lng, m.lat, m.lng) };
+      if (!p) return null;
+      const d = haversine(p.lat, p.lng, m.lat, m.lng);
+      return { uid, name: uid === me ? t('You', 'Jij') : p.name.split(' ')[0], d, min: d > AT_SPOT_M ? travelMinutes(p, m, d) : 0 };
     })
-    .filter((x): x is { uid: string; name: string; d: number } => !!x);
+    .filter((x): x is { uid: string; name: string; d: number; min: number } => !!x);
   if (!rows.length) return null;
   const there = rows.filter((r) => r.d <= AT_SPOT_M);
-  const away = rows.filter((r) => r.d > AT_SPOT_M).sort((a, b) => b.d - a.d);
+  const away = rows.filter((r) => r.d > AT_SPOT_M).sort((a, b) => b.min - a.min);
   return (
     <div className="arrivals">
       {there.length > 0 && (
@@ -393,12 +397,56 @@ function Arrivals({ m, me }: { m: Meetup; me: string }) {
           {away.slice(0, 4).map((r, i) => (
             <span key={r.uid}>
               {i ? ', ' : ''}
-              {r.name} <span className="muted">~{Math.max(1, etaMinutes(r.d))} min</span>
+              {r.name} <span className="muted">~{r.min} min</span>
             </span>
           ))}
           {away.length > 4 ? ` +${away.length - 4}` : ''}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * How you get to a meetup (or to someone who needs help): lifts and pistes in order, how long it
+ * takes and whether to leave now. Only on the mountain, where the way is over pistes and lifts.
+ */
+function MyWay({ m, startsIn }: { m: Meetup; startsIn: number }) {
+  const live = useStore((s) => s.live);
+  const q = (x?: number) => (x == null ? null : Math.round(x * 3000));
+  const r = useMemo(
+    () => (live && haversine(live.lat, live.lng, m.lat, m.lng) > AT_SPOT_M ? routeTo({ lat: live.lat, lng: live.lng, alt: live.alt }, m) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [q(live?.lat), q(live?.lng), m.lat, m.lng]
+  );
+  if (!r || !r.steps.length) return null;
+  const need = Math.max(1, Math.round(r.seconds / 60));
+  const spare = startsIn - need;
+  return (
+    <div className="my-way">
+      <div className="flex" style={{ gap: 6, fontWeight: 600 }}>
+        <Icon name="compass" size={14} /> {t(`Your way · ~${need} min`, `Jouw route · ~${need} min`)}
+        {m.kind !== 'sos' && startsIn > 0 && spare <= 45 && (
+          <span className={`pill ${spare < 0 ? 'bad' : spare <= 3 ? 'warn' : 'good'}`} style={{ marginLeft: 'auto' }}>
+            {spare < 0 ? t(`~${-spare} min late`, `~${-spare} min te laat`) : spare <= 3 ? t('Leave now', 'Vertrek nu') : t(`Leave in ${spare} min`, `Vertrek over ${spare} min`)}
+          </span>
+        )}
+      </div>
+      <div className="route-steps small">
+        {r.steps.slice(0, 5).map((s, i) => (
+          <span key={i} className="route-step">
+            {i > 0 && <span className="muted" aria-hidden="true">›</span>}
+            {s.kind === 'lift' ? (
+              <span className="flex" style={{ gap: 4 }}>
+                <Icon name="lift" size={14} /> {liftById.get(s.id)?.name ?? ''}
+              </span>
+            ) : (
+              <PisteName id={s.id} size="sm" />
+            )}
+          </span>
+        ))}
+        {r.steps.length > 5 && <span className="muted">…</span>}
+      </div>
     </div>
   );
 }
@@ -428,6 +476,7 @@ function MeetupCard({ m, me, people, onMap, onDelete }: { m: Meetup; me: string;
       </div>
       {m.note && <div style={{ marginTop: 8 }}>{m.note}</div>}
       {!sos && mins <= 25 && mins > -30 && <Arrivals m={m} me={me} />}
+      {mins > -30 && <MyWay m={m} startsIn={mins} />}
       {!sos && (
         <>
           <div className="flex" style={{ gap: 10, marginTop: 12 }}>

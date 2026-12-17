@@ -2,11 +2,19 @@
 // crow flies when skiing there, plus a few minutes for a lift once it's further away.
 import { resort } from '../data/resort';
 import { t } from './i18n';
+import { haversine } from './geo';
+import { routeTo } from './route';
 
 export const AT_SPOT_M = 90;
 
 export function etaMinutes(distM: number) {
   return Math.round((distM / 5 + (distM > 800 ? 240 : 0)) / 60);
+}
+
+/** Minutes to get somewhere: over pistes and lifts when both ends are on the mountain, else the rough guess. */
+export function travelMinutes(from: { lat: number; lng: number; alt?: number }, to: { lat: number; lng: number }, dist = haversine(from.lat, from.lng, to.lat, to.lng)) {
+  const r = dist > AT_SPOT_M ? routeTo(from, to) : null;
+  return Math.max(1, r ? Math.round(r.seconds / 60) : etaMinutes(dist));
 }
 
 export interface QuickMeetup {
