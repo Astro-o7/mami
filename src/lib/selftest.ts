@@ -63,8 +63,9 @@ function jumpSequences(n: number) {
   for (let k = 0; k < n; k++) {
     const s: number[][] = [];
     let t = 5 + r() * 10;
+    const step = k % 2 ? 9 : 18; // the apps' 100 Hz and a slower sensor's ~50 Hz
     const piece = (g: number, ms: number, noise: number) => {
-      for (const end = t + ms; t < end; t += 18 + r() * 6) s.push([Math.max(0, g + (r() - 0.5) * noise), t]);
+      for (const end = t + ms; t < end; t += step + r() * (step / 3)) s.push([Math.max(0, g + (r() - 0.5) * noise), t]);
     };
     for (let j = 0; j < 1 + Math.floor(r() * 3); j++) {
       piece(9.8, 300 + r() * 900, 3);

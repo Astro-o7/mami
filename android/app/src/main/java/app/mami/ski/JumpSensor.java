@@ -15,9 +15,9 @@ import java.io.File;
 import java.io.FileWriter;
 
 /**
- * All-day jump detection: the accelerometer at 50 Hz, delivered in batches (the phone only
- * wakes up every two seconds, which it does for the GPS anyway), through the same detector the
- * app uses. Runs only while a ski day is recorded. Each jump goes into a small journal file the
+ * Jump detection: the accelerometer at 100 Hz (an airtime to about a hundredth of a second),
+ * delivered in batches, through the same detector the app uses. Runs only on the Speeltuin
+ * during a recorded ski day, so the faster rate costs next to nothing. Each jump goes into a small journal file the
  * app reads when it wakes up, like the GPS fixes: [landing time (epoch ms), airtime (ms)].
  */
 final class JumpSensor implements SensorEventListener {
@@ -46,9 +46,9 @@ final class JumpSensor implements SensorEventListener {
             Sensor acc = s.sm == null ? null : s.sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
             if (acc == null) return false;
             s.thread.start();
-            // 50 Hz with readings handed over in 10 s batches: every reading keeps its own timestamp, so the
-            // airtime is just as exact, but the processor wakes five times less often than with 2 s batches
-            s.sm.registerListener(s, acc, 20_000, 10_000_000, new Handler(s.thread.getLooper()));
+            // 100 Hz with readings handed over in 10 s batches: every reading keeps its own timestamp, so the
+            // airtime is just as exact, but the processor wakes far less often (below 200 Hz, so no extra permission)
+            s.sm.registerListener(s, acc, 10_000, 10_000_000, new Handler(s.thread.getLooper()));
             running = s;
             return true;
         }

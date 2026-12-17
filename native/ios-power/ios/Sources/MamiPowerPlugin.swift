@@ -438,7 +438,7 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
         guard motion.isAccelerometerAvailable else { return call.resolve(["ok": false]) }
         if !motion.isAccelerometerActive {
             detector = JumpDetector()
-            motion.accelerometerUpdateInterval = 0.02 // 50 Hz, like Android
+            motion.accelerometerUpdateInterval = 0.01 // 100 Hz, like Android: the airtime to about 0.01 s
             motion.startAccelerometerUpdates(to: motionQueue) { [weak self] data, _ in
                 guard let self = self, let a = data?.acceleration else { return }
                 // CoreMotion gives g; the detector works in m/s², like Android's sensor

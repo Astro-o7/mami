@@ -1,5 +1,5 @@
 // Jumps through the day. The phone measures one thing well: how long you were in the air
-// (accelerometer, to about one reading, ~20 ms). Everything else is worked out from that and
+// (accelerometer, to about one reading: ~10 ms at the apps' 100 Hz). Everything else is worked out from that and
 // the GPS, and shown as an estimate:
 //  - height: in the air for T seconds on flat ground goes up for T/2, so about g·T²/8. On a
 //    kicker with a downhill landing you fly longer for the same height, so this is an upper bound;

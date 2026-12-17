@@ -97,6 +97,23 @@ describe('jump meter', () => {
     console.log(`jump timing: ${n} jumps, worst error ${worst.toFixed(2)} readings`);
   });
 
+  it('at 100 Hz (the apps on the Speeltuin) times a jump about twice as finely as at 50 Hz', () => {
+    const worst = (hz: number) => {
+      let w = 0;
+      for (let seed = 1; seed <= 40; seed++)
+        for (const air of [250, 450, 700, 1000]) {
+          const got = run([[9.8, 600], [16, 90], [1.2, air], [30, 50], [9.8, 600]], hz, 0.8, seed, 0.3);
+          expect(got.length, `${hz} Hz, ${air} ms, seed ${seed}`).toBe(1);
+          w = Math.max(w, Math.abs(got[0] - air));
+        }
+      return w;
+    };
+    const at50 = worst(50);
+    const at100 = worst(100);
+    expect(at100).toBeLessThanOrEqual(12); // about one hundredth of a second
+    expect(at100).toBeLessThan(at50);
+  });
+
   it('times a phone dropped on a bed and a standing hop', () => {
     const drop = run([[9.8, 600], [0.2, 319], [30, 40], [11, 60], [9.8, 600]], 60, 0.4, 3)[0];
     expect(Math.abs(drop - 319)).toBeLessThan(25);
@@ -111,13 +128,16 @@ describe('jump meter', () => {
       for (let t = 0; t < 20_000; t += ms) out.push([hi, ms * 0.6], [lo, dip]);
       return out;
     };
-    expect(run(cycle(7, 15, 520, 90), 60, 1.2, 1)).toEqual([]); // walking
-    expect(run(cycle(3.0, 28, 330, 110), 60, 1.5, 2)).toEqual([]); // running: flight phases are ~110 ms
-    expect(run(cycle(4.2, 17, 260, 150), 60, 1.2, 3)).toEqual([]); // a bus on a bad road
-    const sensor: [number, number][] = [[9.8, 1000], [14, 150], [6, 120], [11, 200], [9.8, 400]]; // picked up
-    expect(run(sensor, 60, 0.6, 4)).toEqual([]);
-    // phone put down on a table: it brakes softly, never weightless
-    expect(run([[9.8, 500], [7.5, 200], [11, 80], [9.8, 800]], 60, 0.3, 5)).toEqual([]);
+    // 60 Hz (a web page) and 100 Hz (the apps on the Speeltuin)
+    for (const hz of [60, 100]) {
+      expect(run(cycle(7, 15, 520, 90), hz, 1.2, 1), `walking ${hz} Hz`).toEqual([]);
+      expect(run(cycle(3.0, 28, 330, 110), hz, 1.5, 2), `running ${hz} Hz`).toEqual([]); // flight phases are ~110 ms
+      expect(run(cycle(4.2, 17, 260, 150), hz, 1.2, 3), `bus ${hz} Hz`).toEqual([]); // a bad road
+      const sensor: [number, number][] = [[9.8, 1000], [14, 150], [6, 120], [11, 200], [9.8, 400]]; // picked up
+      expect(run(sensor, hz, 0.6, 4), `picked up ${hz} Hz`).toEqual([]);
+      // phone put down on a table: it brakes softly, never weightless
+      expect(run([[9.8, 500], [7.5, 200], [11, 80], [9.8, 800]], hz, 0.3, 5), `put down ${hz} Hz`).toEqual([]);
+    }
     expect(r()).toBeGreaterThan(0);
   });
 

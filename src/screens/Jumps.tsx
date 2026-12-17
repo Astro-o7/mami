@@ -157,8 +157,8 @@ export function Jumps({ onBack }: { onBack: () => void }) {
 
       <div className="muted small" style={{ margin: '16px 2px 10px' }}>
         {t(
-          'Measured: the time in the air, by the motion sensor, to about 0.02 s. Estimated: the height (as if landing on flat ground; on a kicker with a downhill landing you were lower) and the distance (GPS speed at take-off × airtime, ±25%). A jump only counts on the Speeltuin, at skiing speed by the GPS, so a dropped phone, a jolt on a lift or a mogul doesn’t.',
-          'Gemeten: de tijd in de lucht, door de bewegingssensor, tot op ongeveer 0,02 s. Geschat: de hoogte (alsof je op vlakke grond landt; op een schans met een aflopende landing was je lager) en de afstand (GPS-snelheid bij de afzet × tijd in de lucht, ±25%). Een sprong telt alleen in de Speeltuin en op skisnelheid volgens de GPS, dus een gevallen telefoon, een schok in de lift of een bult telt niet.'
+          'Measured: the time in the air, by the motion sensor, to about 0.01 s in the app. Estimated: the height (as if landing on flat ground; on a kicker with a downhill landing you were lower) and the distance (GPS speed at take-off × airtime, ±25%). A jump only counts on the Speeltuin, at skiing speed by the GPS, so a dropped phone, a jolt on a lift or a mogul doesn’t.',
+          'Gemeten: de tijd in de lucht, door de bewegingssensor, in de app tot op ongeveer 0,01 s. Geschat: de hoogte (alsof je op vlakke grond landt; op een schans met een aflopende landing was je lager) en de afstand (GPS-snelheid bij de afzet × tijd in de lucht, ±25%). Een sprong telt alleen in de Speeltuin en op skisnelheid volgens de GPS, dus een gevallen telefoon, een schok in de lift of een bult telt niet.'
         )}
       </div>
       <button className="btn ghost block" style={{ marginBottom: 24 }} onClick={() => store.set({ overlay: { kind: 'park' } })}>

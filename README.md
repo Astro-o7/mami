@@ -108,7 +108,7 @@ Battery: a full day of GPS uses roughly 25–40% on a modern phone. Each day's o
 | GPS in your pocket | One location manager with the `location` background mode: about one fix a second while skiing, a 40 m filter while you stand still. Every fix also goes to a journal on disk, so the track has no holes when iOS pauses the page. The blue pill in the status bar shows Mami is measuring. |
 | Starting by itself | With location **Always**, Mami keeps waiting for your first lift in the background, and iOS relaunches it after it was ended in the background (significant location changes). Not after you swipe it away: iOS never relaunches a force-quit app. |
 | Stop from the lock screen | A quiet notification (no sound, no banner) with a **Stop** button, updated through the day. iOS has no notification that can't be swiped away. |
-| Jumps on the Speeltuin | CoreMotion at 50 Hz, switched on by itself on the park, the same detector (ported line for line; the self-test checks Swift against TypeScript on 150 random runs). |
+| Jumps on the Speeltuin | CoreMotion at 100 Hz, switched on by itself on the park, the same detector (ported line for line; the self-test checks Swift against TypeScript on 150 random runs). |
 | Battery per day | From the phone's own level; iOS reports it in 5% steps, so short days are rougher than on Android. |
 | Low Power Mode | Asked to switch off when the ski day starts and back on when it ends. iOS has no link to that switch, so Mami says where it is (Control Centre). |
 | Notifications | Meetups, lift news, the evening summary and SOS as local notifications while Mami runs. Push notifications with the app closed need an Apple Developer account (APNs). |
@@ -222,7 +222,7 @@ CI (`.github/workflows/mami-checks.yml`) runs all three on every push; the Andro
 - **Background tracking and all-day jumps need the Android or iPhone app.** In a browser Mami only measures with the screen on, and jumps only in the Speeltuin.
 - **The iPhone app is tested in the iOS Simulator, not yet on a real iPhone.** The simulator checks GPS, background, restart, sync, the jump detector's logic, the 3D map and the layouts; still to check on a real phone: the motion sensor itself (the simulator has none), real GPS reception in a pocket, how long iOS keeps a locked phone recording over a whole day, battery use, the Stop button on the lock screen, and Low Power Mode. Installing needs Sideloadly/AltStore (7-day signing with a free Apple ID) or a paid Apple Developer account.
 - **iPhone, push with the app closed:** the iPhone app (installed with a cable) gets meetups and SOS while Mami runs; push with it closed needs a paid Apple Developer account. Free alternative: Mami's website on the home screen gets push (see Firebase above).
-- **Jump height and distance are estimates** (height as if landing on flat ground, distance ±25%). Airtime itself is measured to about 0.02 s.
+- **Jump height and distance are estimates** (height as if landing on flat ground, distance ±25%). Airtime itself is measured to about 0.01 s in the apps (accelerometer at 100 Hz on the Speeltuin).
 - **Top speed** is honest but conservative: under trees or with a poor signal you may get no top speed for that run.
 - **Map geometry** comes from OpenStreetMap (`npm run fetch-osm`); check piste numbers against the official piste map.
 - **Firebase must be configured** (see above), otherwise the app stays in demo mode with simulated friends. Anyone who joined before the live map moved to the Realtime Database is put on it automatically at their next sign-in.
