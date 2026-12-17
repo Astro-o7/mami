@@ -34,7 +34,7 @@ const Power = registerPlugin<{
   startTurns(): Promise<{ ok: boolean }>;
   speak(o: { text: string; lang: string }): Promise<void>;
   stopTurns(): Promise<void>;
-  drainTurns(o?: { flush?: boolean }): Promise<{ turns: number[][]; running: boolean }>;
+  drainTurns(o?: { flush?: boolean }): Promise<{ turns: number[][]; impacts?: number[][]; running: boolean }>;
   drainBattery(): Promise<{ samples: [number, number, number][] }>;
   saverNudge(o: { title: string; text: string; button: string; channel: string }): Promise<void>;
   cancelSaverNudge(): Promise<void>;
@@ -181,13 +181,17 @@ export async function drainJumps(o?: { flush?: boolean }): Promise<{ t: number; 
 
 export const startTurns = () => (hasNativePower() ? Power.startTurns().then((r) => r.ok).catch(() => false) : Promise.resolve(false));
 export const stopTurns = () => (hasNativePower() ? Power.stopTurns().catch(() => {}) : Promise.resolve());
-/** Turns the detector found since the last call: [end, dir, ms, deg, lean, peak]. */
-export async function drainTurns(o?: { flush?: boolean }): Promise<Turn[]> {
-  if (!hasNativePower()) return [];
+/** Turns the detector found since the last call ([end, dir, ms, deg, lean, peak]), and hard knocks for the fall detector. */
+export async function drainTurns(o?: { flush?: boolean }): Promise<{ turns: Turn[]; impacts: { t: number; g: number }[] }> {
+  if (!hasNativePower()) return { turns: [], impacts: [] };
   try {
-    return ((await Power.drainTurns(o)).turns ?? []).map(([t, dir, ms, deg, lean, peak]) => ({ t, dir: dir < 0 ? -1 : 1, ms, deg, lean, peak }));
+    const r = await Power.drainTurns(o);
+    return {
+      turns: (r.turns ?? []).map(([t, dir, ms, deg, lean, peak]) => ({ t, dir: dir < 0 ? -1 : 1, ms, deg, lean, peak })),
+      impacts: (r.impacts ?? []).map(([t, g]) => ({ t, g }))
+    };
   } catch {
-    return [];
+    return { turns: [], impacts: [] };
   }
 }
 

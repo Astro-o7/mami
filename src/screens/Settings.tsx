@@ -216,6 +216,9 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
                 }}
               />
             </Row>
+            <Row title={t('Fall detection', 'Valdetectie')} sub={t('Android and iPhone app: a hard knock while skiing and then not moving for 40 s, and Mami asks if you’re OK. No answer in 60 s: your crew gets an SOS with your location.', 'Android- en iPhone-app: een harde klap tijdens het skiën en daarna 40 s niet bewegen, dan vraagt Mami of je oké bent. Geen antwoord binnen 60 s: je crew krijgt een SOS met je locatie.')}>
+              <Switch checked={settings.fallDetection !== false} onChange={(v) => set({ fallDetection: v })} />
+            </Row>
             <Row title={t('Voice coach', 'Spraakcoach')} sub={t('After each run, once you’re on the lift: your carve score, the weaker side, top speed and sprint time, spoken in your earbuds or from your pocket.', 'Na elke afdaling, zodra je in de lift zit: je carvescore, de zwakkere kant, topsnelheid en sprinttijd, gesproken in je oortjes of uit je zak.')}>
               <Switch
                 checked={!!settings.voiceCoach}

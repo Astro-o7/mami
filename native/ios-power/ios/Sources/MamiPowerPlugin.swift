@@ -17,6 +17,7 @@ private let STOP_ACTION = "mami.stop"
 private let FIXES = "fixes.jsonl"
 private let JUMPS = "jumps.jsonl"
 private let TURNS = "turns.jsonl"
+private let IMPACTS = "impacts.jsonl"
 private let BATTERY = "battery.jsonl"
 
 private func nowMs() -> Int64 { Int64((Date().timeIntervalSince1970 * 1000).rounded()) }
@@ -115,6 +116,7 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
     }()
     private var detector = JumpDetector()
     private var turns = TurnDetector()
+    private var lastImpact = -1e12
     private let turnQueue: OperationQueue = {
         let q = OperationQueue()
         q.maxConcurrentOperationCount = 1
@@ -520,6 +522,13 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
                 let k = -9.80665
                 let a = m.gravity, u = m.userAcceleration, r = m.rotationRate
                 let t = m.timestamp * 1000 // ms since boot
+                // a hard knock (≥ 3 g) for the fall detector
+                let g = ((a.x + u.x) * (a.x + u.x) + (a.y + u.y) * (a.y + u.y) + (a.z + u.z) * (a.z + u.z)).squareRoot()
+                if g >= 3, t - self.lastImpact > 5000 {
+                    self.lastImpact = t
+                    let at = nowMs() - Int64((ProcessInfo.processInfo.systemUptime * 1000 - t).rounded())
+                    Journal.append(IMPACTS, "[\(at),\((g * 10).rounded() / 10)]")
+                }
                 guard let turn = self.turns.push(t, (a.x + u.x) * k, (a.y + u.y) * k, (a.z + u.z) * k, r.x, r.y, r.z) else { return }
                 let end = nowMs() - Int64((ProcessInfo.processInfo.systemUptime * 1000 - turn[0]).rounded())
                 Journal.append(TURNS, "[\(end),\(Int(turn[1])),\(Int(turn[2])),\(Int(turn[3])),\(turn[4]),\(turn[5])]")
@@ -535,7 +544,7 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
 
     /** Every turn since the last call: [[end (epoch ms), dir, ms, degrees, lean, peak], …]. */
     @objc func drainTurns(_ call: CAPPluginCall) {
-        call.resolve(["turns": Journal.drain(TURNS), "running": motion.isDeviceMotionActive])
+        call.resolve(["turns": Journal.drain(TURNS), "impacts": Journal.drain(IMPACTS), "running": motion.isDeviceMotionActive])
     }
 
     /** For the self-test: a fresh detector over readings [[t, ax, ay, az, wx, wy, wz], …], the turns it finds. */

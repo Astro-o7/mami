@@ -50,7 +50,7 @@ vi.mock('./power', () => ({
   stopTurns: async () => void (h.turnsOn = false),
   drainTurns: async (o?: { flush?: boolean }) => {
     if (o?.flush) h.turnsFlushed++;
-    return [];
+    return { turns: [], impacts: [] };
   },
   drainJumps: async (o?: { flush?: boolean }) => {
     if (o?.flush) h.flushed++;

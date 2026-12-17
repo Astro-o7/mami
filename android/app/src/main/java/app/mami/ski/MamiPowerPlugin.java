@@ -275,6 +275,7 @@ public class MamiPowerPlugin extends Plugin {
         }
         JSObject res = new JSObject();
         res.put("turns", TurnSensor.drain(getContext()));
+        res.put("impacts", TurnSensor.drainImpacts(getContext()));
         res.put("running", TurnSensor.isRunning());
         call.resolve(res);
     }

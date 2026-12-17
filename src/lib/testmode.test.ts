@@ -9,7 +9,8 @@ const h = vi.hoisted(() => ({
   stopped: 0,
   journal: [] as RawFix[],
   native: false,
-  spoken: [] as string[]
+  spoken: [] as string[],
+  impacts: [] as { t: number; g: number }[]
 }));
 
 vi.mock('./tracker/source', () => ({
@@ -21,7 +22,7 @@ vi.mock('./tracker/source', () => ({
 }));
 vi.mock('./power', () => ({
   drainJumps: async () => [],
-  drainTurns: async () => [],
+  drainTurns: async () => ({ turns: [], impacts: h.impacts.splice(0) }),
   speak: async (text: string) => void h.spoken.push(text),
   startTurns: async () => false,
   stopTurns: async () => {},
@@ -321,5 +322,43 @@ describe('the voice coach', () => {
     await coachRun(now + 3_600_000);
     expect(h.spoken.length).toBe(1);
     store.set({ tracking: false });
+  });
+});
+
+describe('fall detection', () => {
+  it('a knock at speed, then lying still: asks, counts down, then alerts the crew; "I am OK" stops it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { store } = await import('./store');
+    const { ingestTurns, checkFalls, cancelFall } = await import('./services');
+    const sent: { kind: string; title: string }[] = [];
+    const T = Date.now() - 50_000;
+    const pts = [];
+    for (let s = -10; s <= 45; s++) pts.push({ t: T + s * 1000, lat: 46.86 + (s < 0 ? s * 12 : 0) / 111_320, lng: 12.8, alt: 2000, v: s < 0 ? 12 : 0.1, acc: 5 });
+    const backend = { createMeetup: async (m: { kind: string; title: string }) => void sent.push(m) } as unknown as NonNullable<ReturnType<typeof store.get>['backend']>;
+    store.set({ tracking: true, demo: false, standby: false, todayKey: 'k', days: {}, todayPoints: pts, live: undefined, backend, fall: undefined, settings: { ...store.get().settings, lang: 'nl', fallDetection: true } });
+    h.impacts = [{ t: T, g: 4.5 }];
+    h.spoken = [];
+    await ingestTurns();
+    expect(store.get().fall).toBeDefined();
+    expect(h.spoken[0]).toContain('Ben je gevallen');
+    // "I'm OK"
+    cancelFall();
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(sent).toEqual([]);
+    // again, and this time no answer
+    h.impacts = [{ t: T + 1, g: 4.5 }];
+    await ingestTurns();
+    expect(store.get().fall).toBeDefined();
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(sent.map((m) => m.kind)).toEqual(['sos']);
+    expect(store.get().fall).toBeUndefined();
+    // switched off: a knock is ignored
+    store.set({ settings: { ...store.get().settings, fallDetection: false } });
+    h.impacts = [{ t: T + 2, g: 4.5 }];
+    await ingestTurns();
+    checkFalls();
+    expect(store.get().fall).toBeUndefined();
+    vi.useRealTimers();
+    store.set({ tracking: false, backend: undefined });
   });
 });

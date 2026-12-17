@@ -1,3 +1,4 @@
+import { FallAlarm } from './components/FallAlarm';
 import { TestMode } from './screens/TestMode';
 import { useEffect, useState } from 'react';
 import { m } from 'motion/react';
@@ -139,6 +140,7 @@ export function App() {
       <SaverAsk />
       <PocketMode />
       <Toasts />
+      <FallAlarm />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { askNotifications, batteryNow, hasNativePower, showNotification, drainBa
 import { addBatterySamples, clearBatteryLog } from './batteryLog';
 import { nearPark } from './park';
 import { judgeJump, jumpEstimate, type DayJump } from './jumps';
+import { COUNTDOWN_MS, judgeFall, type Impact } from './fall';
 import { runTalk } from './coach';
 import { SEG, isSprint, sprintName } from './segments';
 import { judgeTurn, type DayTurn, type Turn } from './turns';
@@ -137,7 +138,7 @@ export async function boot() {
   // the native side journals every fix, even when this page was frozen; take them in now and then
   // (and when the notification's Stop is pressed)
   setInterval(() => void catchUp(), 45_000);
-  setInterval(() => void coachRun(), 30_000);
+  setInterval(() => (checkFalls(), void coachRun()), 30_000);
   onStopTap(() => void catchUp());
   document.addEventListener('visibilitychange', () => {
     watchScreen();
@@ -387,7 +388,10 @@ async function syncTurns(want?: boolean) {
 
 /** Keeps turns that the GPS backs (skiing speed, not a lift), per day; the last 30 days. */
 export async function ingestTurns(found?: Turn[], o?: { flush?: boolean }) {
-  const list = found ?? (await drainTurns(o));
+  const r = found ? { turns: found, impacts: [] } : await drainTurns(o);
+  if (r.impacts.length && store.get().settings.fallDetection !== false) knocks.push(...r.impacts);
+  checkFalls();
+  const list = r.turns;
   if (!list.length) return;
   const s = store.get();
   const add: Record<string, DayTurn[]> = {};
@@ -406,6 +410,52 @@ export async function ingestTurns(found?: Turn[], o?: { flush?: boolean }) {
     return { turns: all };
   });
   void set('turns', store.get().turns);
+}
+
+// ---- fall detection: a hard knock while skiing, then staying down ----
+
+let knocks: Impact[] = [];
+let fallTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Looks at the knocks still waiting: a fall starts the countdown, the rest are dropped. */
+export function checkFalls(now = Date.now()) {
+  const s = store.get();
+  if (!knocks.length || !s.tracking || s.demo) return void (knocks = []);
+  const lifts = s.days[s.todayKey]?.lifts ?? [];
+  const keep: Impact[] = [];
+  for (const x of knocks) {
+    const v = judgeFall(x, s.todayPoints, lifts, now);
+    if (v === 'wait') keep.push(x);
+    else if (v === 'fall' && !s.fall && now - x.t < 5 * 60_000) startFallAlarm(x, now);
+  }
+  knocks = keep;
+}
+
+function startFallAlarm(x: Impact, now: number) {
+  store.set({ fall: { t: x.t, until: now + COUNTDOWN_MS } });
+  navigator.vibrate?.([600, 200, 600, 200, 600]);
+  void showNotification({ id: 'fall', title: t('Did you fall?', 'Ben je gevallen?'), body: t('Open Mami and tap “I’m OK”, or your crew gets an SOS with your location in 60 s.', 'Open Mami en tik op “Ik ben oké”, anders krijgt je crew over 60 s een SOS met je locatie.') });
+  void speak(t('Did you fall? Tap I am OK, or your crew gets an alert in one minute.', 'Ben je gevallen? Tik op ik ben oké, anders waarschuw ik over een minuut je crew.'), store.get().settings.lang ?? 'nl');
+  clearTimeout(fallTimer);
+  fallTimer = setTimeout(() => void fallSos(), COUNTDOWN_MS);
+}
+
+/** "I'm OK": the countdown stops. */
+export function cancelFall() {
+  clearTimeout(fallTimer);
+  store.set({ fall: undefined });
+}
+
+/** The countdown ran out (or "Send help now"): the crew gets an SOS where you are. */
+export async function fallSos() {
+  clearTimeout(fallTimer);
+  const s = store.get();
+  if (!s.fall) return;
+  store.set({ fall: undefined });
+  const p = s.live ?? s.todayPoints[s.todayPoints.length - 1];
+  if (!p || !s.backend) return;
+  await createMeetup({ kind: 'sos', title: t('Maybe fell', 'Mogelijk gevallen'), place: t('Fall detected', 'Val gedetecteerd'), lat: p.lat, lng: p.lng, at: Date.now() });
+  toast('alert', t('Crew alerted', 'Crew gewaarschuwd'), t('They see where you are on the map.', 'Ze zien op de kaart waar je bent.'), 9000, 'bad');
 }
 
 /** The run the voice coach last talked about (its start), so each run is spoken once. */

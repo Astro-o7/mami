@@ -36,6 +36,8 @@ export interface Settings {
   kickerReminder?: boolean;
   /** after each run, on the lift: a few spoken words about it */
   voiceCoach?: boolean;
+  /** a hard knock while skiing, then staying down: ask, then SOS (phone apps); unset = on */
+  fallDetection?: boolean;
   /** ask about battery saver at the start and end of the ski day (default on) */
   saverReminder?: boolean;
   /** 3D map detail: eco (battery), balanced, high (riding chairs, snowy trees) */
@@ -70,6 +72,8 @@ export interface State {
   gpsStill?: boolean;
   /** the background jump detector is running */
   jumpsLive?: boolean;
+  /** a fall was detected: the countdown to the SOS runs until `until` */
+  fall?: { t: number; until: number };
   /** on the Speeltuin right now (jump detection on) */
   onPark?: boolean;
   /** pocket mode (web): screen black and kept on, sharing your position */
