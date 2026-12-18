@@ -72,7 +72,7 @@ async function setup() {
     backend: {
       mode: 'demo', onAuth: unsub, signIn: noop, signUp: noop, resetPassword: noop, signOut: noop, updateProfile: noop,
       publishLocation: noop, onLocations: unsub, publishStats: noop, onStats: unsub, createMeetup: noop, rsvp: noop,
-      deleteMeetup: noop, onMeetups: unsub, vote: noop, onVotes: unsub, addPhoto: noop, deletePhoto: noop, onPhotos: unsub, addVoice: noop, onVoice: unsub,
+      deleteMeetup: noop, onMeetups: unsub, vote: noop, onVotes: unsub, addPhoto: noop, deletePhoto: noop, onPhotos: unsub, addVoice: noop, onVoice: unsub, deleteVoice: noop,
       addJump: async (j: { airMs: number; kicker: string; v: number }) => void h.shared.push(j), onJumps: unsub, setLiftStatus: noop, onLiftStatus: unsub, setSnow: noop, onSnow: unsub, publishTrack: noop, getTracks: async () => [], enablePush: async () => false, deleteMyData: noop
     }
   });

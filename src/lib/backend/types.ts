@@ -228,6 +228,8 @@ export interface Backend {
   addVoice(v: Omit<VoiceMsg, 'id' | 'by' | 'byName' | 'color'>): Promise<void>;
   /** messages sent since a moment (the last few hours), newest first */
   onVoice(since: number, cb: (v: VoiceMsg[]) => void): Unsub;
+  /** removes your own message for everyone */
+  deleteVoice(id: string): Promise<void>;
 
   setLiftStatus(st: Omit<LiftStatus, 'by' | 'byName'>): Promise<void>;
   onLiftStatus(cb: (s: LiftStatus[]) => void): Unsub;

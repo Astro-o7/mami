@@ -325,6 +325,9 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
       const u = requireMe();
       await addDoc(collection(db, 'voice'), { ...v, by: u.uid, byName: u.name, color: u.color });
     },
+    async deleteVoice(id) {
+      await deleteDoc(doc(db, 'voice', id));
+    },
     onVoice(since, cb) {
       return onSnapshot(query(collection(db, 'voice'), where('t', '>=', since)), (s) => cb(s.docs.map((d) => ({ ...(d.data() as Omit<VoiceMsg, 'id'>), id: d.id })).sort((a, b) => b.t - a.t)), logErr('voice'));
     },

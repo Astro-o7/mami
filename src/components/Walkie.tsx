@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type React from 'react';
 import { t, locale } from '../lib/i18n';
-import { sendVoice } from '../lib/services';
+import { deleteVoice, sendVoice } from '../lib/services';
 import { toast, useStore } from '../lib/store';
 import { play, record, VOICE_MAX_MS } from '../lib/voice';
 import { Avatar } from './ui';
@@ -95,14 +95,21 @@ export function Walkie() {
       </button>
       {voice.length === 0 && <div className="muted small" style={{ marginTop: 10 }}>{t('Messages from the last 6 hours show here. Everyone with Mami open hears them straight away.', 'Berichten van de laatste 6 uur staan hier. Iedereen met Mami open hoort ze meteen.')}</div>}
       {voice.slice(0, 8).map((v) => (
-        <button key={v.id} className="list-item" style={{ width: '100%', textAlign: 'left' }} onClick={() => void listen(v.id, v.data)}>
-          <Avatar uid={v.by} name={v.byName} color={v.color} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 600 }}>{v.by === me?.uid ? t('You', 'Jij') : v.byName}</div>
-            <div className="muted small">{new Date(v.t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} · {Math.max(1, Math.round(v.ms / 1000))} s</div>
-          </div>
-          <Icon name={playing === v.id ? 'stop' : 'play'} size={18} />
-        </button>
+        <div key={v.id} className="list-item voice-row">
+          <button className="voice-play" onClick={() => void listen(v.id, v.data)} aria-label={t(`Play message from ${v.byName}`, `Bericht van ${v.byName} afspelen`)}>
+            <Avatar uid={v.by} name={v.byName} color={v.color} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>{v.by === me?.uid ? t('You', 'Jij') : v.byName}</div>
+              <div className="muted small">{new Date(v.t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} · {Math.max(1, Math.round(v.ms / 1000))} s</div>
+            </div>
+            <Icon name={playing === v.id ? 'stop' : 'play'} size={18} />
+          </button>
+          {v.by === me?.uid && (
+            <button className="icon-btn voice-del" onClick={() => deleteVoice(v)} aria-label={t('Delete for everyone', 'Verwijderen voor iedereen')}>
+              <Icon name="trash" size={18} />
+            </button>
+          )}
+        </div>
       ))}
     </div>
   );

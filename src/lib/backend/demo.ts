@@ -398,6 +398,10 @@ export function createDemoBackend(): Backend {
       voice = [{ ...v, id: crypto.randomUUID(), by: u.uid, byName: u.name, color: u.color }, ...voice];
       voiceCbs.forEach((cb) => cb(voice));
     },
+    async deleteVoice(id) {
+      voice = voice.filter((v) => v.id !== id);
+      voiceCbs.forEach((cb) => cb(voice));
+    },
     onVoice(since, cb) {
       const f = (v: VoiceMsg[]) => cb(v.filter((x) => x.t >= since));
       voiceCbs.add(f);

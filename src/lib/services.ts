@@ -1238,8 +1238,12 @@ const lateWarned = new Set<string>();
 export const VOICE_KEEP = 6 * 3600_000;
 let seenVoice: Set<string> | null = null;
 
-function onVoice(list: VoiceMsg[]) {
+/** your messages deleted here whose undo window is still open */
+const unsaying = new Set<string>();
+
+function onVoice(all: VoiceMsg[]) {
   const { me } = store.get();
+  const list = unsaying.size ? all.filter((v) => !unsaying.has(v.id)) : all;
   store.set({ voice: list });
   if (!seenVoice) {
     seenVoice = new Set(list.map((v) => v.id));
@@ -1264,6 +1268,30 @@ export async function sendVoice(r: { data: string; ms: number }) {
   if (!b) return;
   await b.addVoice({ t: Date.now(), ms: r.ms, data: r.data });
   haptic('tick');
+}
+
+/** Deletes your own voice message for the whole crew, with a few seconds to take it back. */
+export function deleteVoice(v: VoiceMsg) {
+  undoable({
+    icon: 'mic',
+    title: t('Voice message deleted', 'Spraakbericht verwijderd'),
+    body: t('Gone for the whole crew', 'Weg voor de hele crew'),
+    undoLabel: t('Undo', 'Ongedaan maken'),
+    failBody: t('No connection. It is back in the list.', 'Geen verbinding. Het staat weer in de lijst.'),
+    apply: () => {
+      unsaying.add(v.id);
+      store.set((st) => ({ voice: (st.voice ?? []).filter((x) => x.id !== v.id) }));
+      haptic('tick');
+    },
+    revert: () => {
+      unsaying.delete(v.id);
+      store.set((st) => ((st.voice ?? []).some((x) => x.id === v.id) ? {} : { voice: [...(st.voice ?? []), v].sort((a, b) => b.t - a.t) }));
+    },
+    commit: async () => {
+      await store.get().backend?.deleteVoice(v.id);
+      unsaying.delete(v.id);
+    },
+  });
 }
 
 /** meetups cancelled here whose undo window is still open: kept off screen whatever the server says */
