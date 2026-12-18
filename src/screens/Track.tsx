@@ -24,6 +24,7 @@ import { DEFAULT_LIFT_ALERTS, lastRideAt, lastRideOf, reportLift, stateLabel, to
 import { ago } from '../lib/place';
 
 export function Track({ openDay, openCrew }: { openDay: (date: string) => void; openCrew: () => void }) {
+  const extras = useStore((s) => !!s.settings.extras);
   const me = useStore((s) => s.me)!;
   const tracking = useStore((s) => s.tracking);
   const demo = useStore((s) => s.demo);
@@ -71,9 +72,11 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
               {weatherWarnings(wx).length > 0 && <Icon name="alert" size={14} style={{ color: 'var(--warn)' }} />}
             </button>
           )}
-          <button className="icon-btn" aria-label={t('Take a photo', 'Foto maken')} onClick={pickPhoto} style={{ width: 40, height: 40 }}>
-            <Icon name="camera" size={19} />
-          </button>
+          {extras && (
+            <button className="icon-btn" aria-label={t('Take a photo', 'Foto maken')} onClick={pickPhoto} style={{ width: 40, height: 40 }}>
+              <Icon name="camera" size={19} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -559,6 +562,7 @@ const EIFFEL = 330;
  * the run you just did (race time against the crew, records, fun numbers) and what's next.
  */
 function LiftView() {
+  const extras = useStore((s) => !!s.settings.extras);
   const live = useStore((s) => s.live)!;
   const me = useStore((s) => s.me)!;
   const day = useStore((s) => s.days[s.todayKey]);
@@ -655,7 +659,7 @@ function LiftView() {
             <div className="eyebrow">{t('Your last run', 'Je laatste afdaling')}</div>
             {run.primary ? <PisteName id={run.primary} /> : <span className="muted small">{t('off piste', 'buiten de piste')}</span>}
           </div>
-          {run.primary && <SnowAsk piste={run.primary} />}
+          {run.primary && extras && <SnowAsk piste={run.primary} />}
 
           {fast && sprint && (
             <div className="muted small" style={{ margin: '6px 0 2px' }}>

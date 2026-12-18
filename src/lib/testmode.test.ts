@@ -319,7 +319,7 @@ describe('the voice coach', () => {
     const r1 = run(now - 300_000);
     const day = { runs: [r1], lifts: [] as { start: number }[] } as unknown as import('./tracker/types').DaySummary;
     const turns = Array.from({ length: 8 }, (_, i) => ({ t: r1.start + 10_000 + i * 1000, dir: (i % 2 ? -1 : 1) as 1 | -1, ms: 1000, deg: 60, lean: 30, peak: 1.2, v: 10 }));
-    store.set({ tracking: true, standby: false, demo: false, todayKey: 'k', days: { k: day }, turns: { k: turns }, settings: { ...store.get().settings, voiceCoach: false, lang: 'nl' } });
+    store.set({ tracking: true, standby: false, demo: false, todayKey: 'k', days: { k: day }, turns: { k: turns }, settings: { ...store.get().settings, voiceCoach: false, extras: true, lang: 'nl' } });
     h.spoken = [];
     await coachRun(now);
     expect(h.spoken).toEqual([]); // switched off

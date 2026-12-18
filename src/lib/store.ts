@@ -36,6 +36,8 @@ export interface Settings {
   kickerReminder?: boolean;
   /** after each run, on the lift: a few spoken words about it */
   voiceCoach?: boolean;
+  /** the less used features (photos, piste reports, the vote, keeping an eye on someone, the voice coach): off unless switched on in Settings → Extra */
+  extras?: boolean;
   /** crew members to keep an eye on (far away, phone quiet) */
   watch?: string[];
   /** a hard knock while skiing, then staying down: ask, then SOS (phone apps); unset = on */

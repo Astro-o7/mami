@@ -50,6 +50,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
   const stats = useStore((s) => s.stats);
   const meetups = useStore((s) => s.meetups);
   const photos = useStore((s) => s.photos);
+  const extras = useStore((s) => !!s.settings.extras);
   const backend = useStore((s) => s.backend)!;
   const [tab, setTabRaw] = useState<Tab>(() => (ls.get('mami.crewTab') as Tab) || 'together');
   const setTab = (x: Tab) => (ls.set('mami.crewTab', x), setTabRaw(x));
@@ -156,13 +157,17 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
             {/* what needs an answer (walkie, meetups) first; the feed is to read */}
             <CrewFeed />
 
-            <Section title={t('Tonight’s vote', 'Stemming van vanavond')}>
-              <VoteCard date={todayKey} />
-            </Section>
+            {extras && (
+              <>
+                <Section title={t('Tonight’s vote', 'Stemming van vanavond')}>
+                  <VoteCard date={todayKey} />
+                </Section>
 
-            <Section title={t('Photo wall', 'Fotomuur')} action={<span className="muted small">{photos.length}</span>}>
-              <PhotoWall photos={photos} />
-            </Section>
+                <Section title={t('Photo wall', 'Fotomuur')} action={<span className="muted small">{photos.length}</span>}>
+                  <PhotoWall photos={photos} />
+                </Section>
+              </>
+            )}
           </>
         )}
 
@@ -518,6 +523,7 @@ function CrewFeed() {
   const meetups = useStore((s) => s.meetups);
   const lifts = useStore((s) => s.liftStatus);
   const snow = useStore((s) => s.snow);
+  const extras = useStore((s) => !!s.settings.extras);
   const backend = useStore((s) => s.backend)!;
   const fast = useStore(speedOn);
   const today = dateKey();
@@ -525,8 +531,8 @@ function CrewFeed() {
   const [more, setMore] = useState(false);
   useEffect(() => backend.onJumps(today, setJumps), [backend, today]);
   const items = useMemo(
-    () => crewFeed({ date: today, me: me.uid, stats, jumps, photos, meetups, lifts, snow, sporty: fast, dayStart: new Date().setHours(0, 0, 0, 0) }),
-    [today, me.uid, stats, jumps, photos, meetups, lifts, snow, fast]
+    () => crewFeed({ date: today, me: me.uid, stats, jumps, photos: extras ? photos : [], meetups, lifts, snow: extras ? snow : [], sporty: fast, dayStart: new Date().setHours(0, 0, 0, 0) }),
+    [today, me.uid, stats, jumps, photos, meetups, lifts, snow, fast, extras]
   );
   if (!items.length) return null;
   return (

@@ -16,7 +16,7 @@ import { hasNativePower, speak } from '../lib/power';
 import { clearSimulated, publishStats, resetAchievements, simulateDay, stopTracking, deleteMyData, refreshJumps, KICKER_TODO } from '../lib/services';
 import { dateKey, isAdmin, SPEED_AGE, speedOn, store, toast, useStore, type MapStyle, type Settings as SettingsT } from '../lib/store';
 
-type GroupId = 'look' | 'profile' | 'day' | 'offline' | 'speed' | 'privacy' | 'alerts' | 'try' | 'admin' | 'about';
+type GroupId = 'look' | 'profile' | 'day' | 'offline' | 'speed' | 'privacy' | 'alerts' | 'extra' | 'try' | 'admin' | 'about';
 const GROUPS: { id: GroupId; icon: IconName; label: [string, string] }[] = [
   { id: 'look', icon: 'sun', label: ['Display', 'Weergave'] },
   { id: 'profile', icon: 'user', label: ['Profile', 'Profiel'] },
@@ -25,6 +25,7 @@ const GROUPS: { id: GroupId; icon: IconName; label: [string, string] }[] = [
   { id: 'speed', icon: 'gauge', label: ['Speed', 'Snelheid'] },
   { id: 'privacy', icon: 'locate', label: ['Privacy', 'Privacy'] },
   { id: 'alerts', icon: 'bell', label: ['Alerts', 'Meldingen'] },
+  { id: 'extra', icon: 'plus', label: ['Extra', 'Extra'] },
   { id: 'try', icon: 'play', label: ['Try out', 'Uitproberen'] },
   { id: 'admin', icon: 'settings', label: ['Admin', 'Beheer'] },
   { id: 'about', icon: 'heart', label: ['About', 'Over'] }
@@ -219,15 +220,6 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
             <Row title={t('Fall detection', 'Valdetectie')} sub={t('Android and iPhone app: a hard knock while skiing and then not moving for 40 s, and Mami asks if you’re OK. No answer in 60 s: your crew gets an SOS with your location.', 'Android- en iPhone-app: een harde klap tijdens het skiën en daarna 40 s niet bewegen, dan vraagt Mami of je oké bent. Geen antwoord binnen 60 s: je crew krijgt een SOS met je locatie.')}>
               <Switch checked={settings.fallDetection !== false} onChange={(v) => set({ fallDetection: v })} />
             </Row>
-            <Row title={t('Voice coach', 'Spraakcoach')} sub={t('After each run, once you’re on the lift: your carve score, the weaker side, top speed and sprint time, spoken in your earbuds or from your pocket.', 'Na elke afdaling, zodra je in de lift zit: je carvescore, de zwakkere kant, topsnelheid en sprinttijd, gesproken in je oortjes of uit je zak.')}>
-              <Switch
-                checked={!!settings.voiceCoach}
-                onChange={(v) => {
-                  set({ voiceCoach: v });
-                  if (v) void speak(t('Voice coach on. After each run I’ll tell you how it went.', 'Spraakcoach aan. Na elke afdaling vertel ik hoe het ging.'), settings.lang ?? 'nl');
-                }}
-              />
-            </Row>
             <Row title={t('Remind me to measure the kicker', 'Herinner me de schans op te meten')} sub={t('A message the first time each day you’re at the Speeltuin, with what to measure: then the 3D jump arcs follow the real kicker.', 'Een melding de eerste keer per dag dat je in de Speeltuin bent, met wat je moet opmeten: dan volgen de 3D-sprongbogen de echte schans.')}>
               <Switch checked={!!settings.kickerReminder} onChange={(v) => set({ kickerReminder: v })} />
             </Row>
@@ -330,6 +322,25 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
           </Group>
 
 
+
+          <Group id="extra" title={t('Extra', 'Extra')}>
+            <Row title={t('Extra features', 'Extra functies')} sub={t('Less used, so hidden to keep Mami simple: photos (camera button, photo wall, photos on the map), piste reports after a run, the evening vote, “warn me if far away” and the voice coach.', 'Minder gebruikt, dus verstopt om Mami simpel te houden: foto’s (cameraknop, fotomuur, foto’s op de kaart), piste-meldingen na een afdaling, de stemming van de avond, “waarschuw als ver weg” en de spraakcoach.')}>
+              <Switch checked={!!settings.extras} onChange={(v) => set({ extras: v })} />
+            </Row>
+            {settings.extras && (
+              <>
+                <Row title={t('Voice coach', 'Spraakcoach')} sub={t('After each run, once you’re on the lift: your carve score, the weaker side, top speed and sprint time, spoken in your earbuds or from your pocket.', 'Na elke afdaling, zodra je in de lift zit: je carvescore, de zwakkere kant, topsnelheid en sprinttijd, gesproken in je oortjes of uit je zak.')}>
+                  <Switch
+                    checked={!!settings.voiceCoach}
+                    onChange={(v) => {
+                      set({ voiceCoach: v });
+                      if (v) void speak(t('Voice coach on. After each run I’ll tell you how it went.', 'Spraakcoach aan. Na elke afdaling vertel ik hoe het ging.'), settings.lang ?? 'nl');
+                    }}
+                  />
+                </Row>
+              </>
+            )}
+          </Group>
 
           <Group id="try" title={t('Try out', 'Uitproberen')}>
             <button className="btn primary block" style={{ marginBottom: 12 }} onClick={() => store.set({ overlay: { kind: 'test' } })} data-testid="open-test">

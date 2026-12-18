@@ -32,6 +32,7 @@ export const AWARDS: Award[] = [
 
 /** End-of-day summary: your day, the daily challenge and the crew awards. */
 export function Recap({ date, onBack, openDay }: { date: string; onBack: () => void; openDay: (d: string) => void }) {
+  const extras = useStore((s) => !!s.settings.extras);
   const day = useStore((s) => s.days[date]);
   const stats = useStore((s) => s.stats);
   const me = useStore((s) => s.me)!;
@@ -169,13 +170,17 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
         </Section>
       )}
 
-      <Section title={t('Vote', 'Stemmen')}>
-        <VoteCard date={date} />
-      </Section>
+      {extras && (
+        <>
+          <Section title={t('Vote', 'Stemmen')}>
+            <VoteCard date={date} />
+          </Section>
 
-      <Section title={t('Photos of the day', 'Foto’s van de dag')}>
-        <PhotoWall photos={photos} />
-      </Section>
+          <Section title={t('Photos of the day', 'Foto’s van de dag')}>
+            <PhotoWall photos={photos} />
+          </Section>
+        </>
+      )}
 
       {day && (
         <button className="btn block mt2" onClick={() => store.set({ overlay: { kind: 'replay', date } })}>

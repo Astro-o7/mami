@@ -27,6 +27,7 @@ interface Highlight {
  * for the group chat.
  */
 export function Evening({ date, onBack }: { date: string; onBack: () => void }) {
+  const extras = useStore((s) => !!s.settings.extras);
   const me = useStore((s) => s.me)!;
   const backend = useStore((s) => s.backend)!;
   const stats = useStore((s) => s.stats);
@@ -168,9 +169,11 @@ export function Evening({ date, onBack }: { date: string; onBack: () => void }) 
         </Section>
       )}
 
-      <Section title={t('Vote: crash, style & MVP', 'Stemmen: crash, stijl & MVP')}>
-        <VoteCard date={date} />
-      </Section>
+      {extras && (
+        <Section title={t('Vote: crash, style & MVP', 'Stemmen: crash, stijl & MVP')}>
+          <VoteCard date={date} />
+        </Section>
+      )}
 
       {tomorrow && wx && (
         <Section title={t('Tomorrow', 'Morgen')}>
