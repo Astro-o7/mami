@@ -415,6 +415,8 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
             <div className="sub" style={{ marginTop: 8 }}>
               {MOTTO} · {resort.name}
               <br />
+              {t('Made by', 'Gemaakt door')} <b style={{ color: 'var(--text)' }}>Marijn Lagerweij</b>
+              <br />
               {backend.mode === 'demo' ? t('Demo mode: data stays on this device', 'Demomodus: data blijft op dit toestel') : t('Connected to the group', 'Verbonden met de groep')}
               <br />
               {__MAMI_BUILD__ ? `Build ${__MAMI_BUILD__}` : t('Web version', 'Webversie')}
