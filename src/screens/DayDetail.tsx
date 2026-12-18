@@ -6,6 +6,7 @@ import { MapView, speedColor } from '../components/MapView';
 import { SpeedChart } from '../components/SpeedChart';
 import { Icon } from '../components/icons';
 import { TurnCard } from '../components/TurnCard';
+import { DayPass } from '../components/DayPass';
 import { Page, PisteName, Stat } from '../components/ui';
 import { liftById } from '../data/resort';
 import { fmtDuration, fmtKm, fmtRace, fmtTime } from '../lib/geo';
@@ -24,6 +25,7 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
   const day = days[date];
   const fast = useStore(speedOn);
   const dayTurns = useStore((s) => s.turns[date]);
+  const me = useStore((s) => s.me);
 
   useEffect(() => {
     let alive = true;
@@ -57,6 +59,8 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
           ))}
         </div>
       )}
+
+      {day && !run && points.length > 1 && day.runs.length > 0 && <DayPass day={day} points={points} name={me?.name ?? ''} fast={fast} />}
 
       <div className="map-mini">
         {points.length > 1 && (

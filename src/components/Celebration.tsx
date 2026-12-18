@@ -1,32 +1,42 @@
+import { useEffect, useRef } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import { t } from '../lib/i18n';
 import { ACHIEVEMENTS, rarity } from '../lib/achievements';
 import { store, useStore } from '../lib/store';
 import { Icon } from './icons';
 
-const BURST = Array.from({ length: 14 }, (_, i) => (i / 14) * Math.PI * 2);
+const TIER = { bronze: 0, silver: 1, gold: 2 } as const;
 
 /**
- * A badge just unlocked: the medal springs in with a little burst, its tier and how rare it is
- * in the crew. One at a time; tap to carry on.
+ * Badges just unlocked: one quiet card, once. The best one large with its tier and how rare it is
+ * in the crew; any others that came with it in a short list underneath. One tap closes all of
+ * them: a day with four badges is one moment, not four pop-ups.
  */
 export function Celebration() {
   const queue = useStore((s) => s.celebrate) ?? [];
   const crew = useStore((s) => s.stats);
-  const a = ACHIEVEMENTS.find((x) => x.id === queue[0]);
-  const next = () => store.set((s) => ({ celebrate: (s.celebrate ?? []).slice(1) }));
+  const got = queue.map((id) => ACHIEVEMENTS.find((x) => x.id === id)).filter((x): x is (typeof ACHIEVEMENTS)[number] => !!x);
+  const sorted = [...got].sort((x, y) => TIER[y.tier] - TIER[x.tier]);
+  const a = sorted[0];
+  const rest = sorted.slice(1);
+  const done = () => store.set({ celebrate: [] });
   const r = a ? rarity(a.id, crew) : null;
+  // a distinct pattern, only for this: two short taps
+  const buzzed = useRef('');
+  useEffect(() => {
+    if (a && buzzed.current !== a.id) {
+      buzzed.current = a.id;
+      navigator.vibrate?.([24, 70, 24]);
+    }
+  }, [a?.id]);
   return (
     <AnimatePresence>
       {a && (
-        <m.div key={a.id} className="celebrate" role="dialog" aria-label={a.title} onClick={next} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.18 } }}>
-          <m.div className="celebrate-card" initial={{ y: 30, scale: 0.92 }} animate={{ y: 0, scale: 1 }} transition={{ type: 'spring', bounce: 0, visualDuration: 0.3 }}>
-            <div className="eyebrow">{t('Achievement unlocked', 'Prestatie behaald')}</div>
+        <m.div key="celebrate" className="celebrate" role="dialog" aria-label={a.title} onClick={done} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.18 } }}>
+          <m.div className="celebrate-card" initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
+            <div className="eyebrow">{got.length > 1 ? t(`${got.length} achievements`, `${got.length} prestaties`) : t('Achievement', 'Prestatie')}</div>
             <div className={`celebrate-medal tier-${a.tier}`}>
-              {BURST.map((ang, i) => (
-                <m.i key={i} initial={{ x: 0, y: 0, opacity: 1, scale: 1 }} animate={{ x: Math.cos(ang) * 86, y: Math.sin(ang) * 86, opacity: 0, scale: 0.4 }} transition={{ duration: 0.9, ease: [0.2, 0.8, 0.3, 1], delay: 0.15 }} />
-              ))}
-              <m.span initial={{ scale: 0.2, rotate: -25 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', bounce: 0, visualDuration: 0.3, delay: 0.08 }}>
+              <m.span initial={{ scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1], delay: 0.06 }}>
                 <Icon name={a.icon} size={46} />
               </m.span>
             </div>
@@ -34,10 +44,23 @@ export function Celebration() {
             <div className="muted">{a.desc}</div>
             <div className="flex" style={{ justifyContent: 'center', gap: 8, marginTop: 12 }}>
               <span className={`tier-pill ${a.tier}`}>{{ bronze: t('Bronze', 'Brons'), silver: t('Silver', 'Zilver'), gold: t('Gold', 'Goud') }[a.tier]}</span>
-              {r && r.of > 1 && <span className={`rarity-pill ${r.rarity}`}>{r.have <= 1 ? t('First in the crew!', 'Als eerste van de crew!') : `${r.have} ${t('of', 'van')} ${r.of} ${t('in the crew', 'in de crew')}`}</span>}
+              {r && r.of > 1 && <span className={`rarity-pill ${r.rarity}`}>{r.have <= 1 ? t('First in the crew', 'Als eerste van de crew') : `${r.have} ${t('of', 'van')} ${r.of} ${t('in the crew', 'in de crew')}`}</span>}
             </div>
-            <button className="btn primary block" style={{ marginTop: 18 }} onClick={next}>
-              {queue.length > 1 ? t(`Next (${queue.length - 1} more)`, `Volgende (nog ${queue.length - 1})`) : t('Nice!', 'Mooi!')}
+            {rest.length > 0 && (
+              <ul className="celebrate-more" aria-label={t('Also', 'Ook behaald')}>
+                {rest.map((x) => (
+                  <li key={x.id}>
+                    <span className={`celebrate-dot tier-${x.tier}`}>
+                      <Icon name={x.icon} size={16} />
+                    </span>
+                    <b>{x.title}</b>
+                    <span className="muted small">{{ bronze: t('Bronze', 'Brons'), silver: t('Silver', 'Zilver'), gold: t('Gold', 'Goud') }[x.tier]}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button className="btn primary block" style={{ marginTop: 18 }} onClick={done}>
+              {t('Nice', 'Mooi')}
             </button>
           </m.div>
         </m.div>

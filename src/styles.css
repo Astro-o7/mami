@@ -880,7 +880,7 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 /* ---------- unlock celebration ---------- */
 .celebrate { position: fixed; inset: 0; z-index: 2800; display: grid; place-items: center; padding: 24px; background: rgba(6, 12, 28, 0.62); backdrop-filter: blur(6px); }
 .celebrate-card { width: 100%; max-width: 360px; text-align: center; background: var(--surface); border-radius: 24px; padding: 22px 20px 18px; box-shadow: var(--shadow); }
-.celebrate-card h2 { margin: 14px 0 4px; font-size: 22px; }
+.celebrate-card h2 { margin: 14px 0 4px; font: 700 28px/1.1 var(--font-display); }
 .celebrate-medal { position: relative; width: 104px; height: 104px; margin: 14px auto 0; border-radius: 50%; display: grid; place-items: center; color: var(--gold); background: radial-gradient(circle, color-mix(in srgb, var(--gold) 30%, transparent), color-mix(in srgb, var(--gold) 8%, transparent)); box-shadow: 0 0 0 6px color-mix(in srgb, var(--gold) 20%, transparent); }
 .celebrate-medal.tier-bronze { color: var(--tier-bronze); background: radial-gradient(circle, color-mix(in srgb, var(--tier-bronze) 30%, transparent), color-mix(in srgb, var(--tier-bronze) 8%, transparent)); box-shadow: 0 0 0 6px color-mix(in srgb, var(--tier-bronze) 20%, transparent); }
 .celebrate-medal.tier-silver { color: var(--tier-silver); background: radial-gradient(circle, color-mix(in srgb, var(--tier-silver) 32%, transparent), color-mix(in srgb, var(--tier-silver) 10%, transparent)); box-shadow: 0 0 0 6px color-mix(in srgb, var(--tier-silver) 22%, transparent); }
@@ -991,3 +991,33 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .snow-chips { display: flex; gap: 6px; margin-top: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .snow-chips::-webkit-scrollbar { display: none; }
 .snow-chips .chip { min-height: 40px; padding: 8px 12px; flex: none; font-weight: 600; }
+
+/* ---------- the day as a lift pass (DayPass.tsx) ---------- */
+.day-pass { position: relative; isolation: isolate; overflow: hidden; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line-2); box-shadow: var(--shadow); padding: var(--space-4) var(--space-4) var(--space-3); margin-bottom: var(--space-4); }
+.day-pass::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--contour-ink); -webkit-mask: url('/contours.svg') 50% 30% / cover no-repeat; mask: url('/contours.svg') 50% 30% / cover no-repeat; }
+.day-pass header { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
+.day-pass .pass-date { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.day-pass .pass-name { font: 700 26px/1.1 var(--font-display); margin-top: 2px; }
+.pass-route { display: block; width: 100%; height: auto; margin: var(--space-2) 0 var(--space-1); }
+.pass-route .pass-lift line { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 1 3; stroke-linecap: round; }
+.pass-route .pass-lift circle { fill: var(--surface); stroke: var(--muted); stroke-width: 1.4; }
+.pass-route polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.pass-route .pass-casing { stroke: var(--surface); stroke-width: 6; }
+.pass-route .pass-casing.black { stroke: var(--piste-black-ring); stroke-width: 5.5; }
+.pass-route .pass-run { stroke-width: 3; }
+/* the tear-off line, with a notch out of each side like a real ticket */
+.pass-perf { position: relative; height: 1px; margin: var(--space-3) calc(-1 * var(--space-4)); border-top: 1.5px dashed var(--line-2); }
+.pass-perf::before, .pass-perf::after { content: ''; position: absolute; top: -9px; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line-2); }
+.pass-perf::before { left: -9px; }
+.pass-perf::after { right: -9px; }
+.pass-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3) var(--space-2); margin: var(--space-3) 0 0; }
+.pass-stats div { min-width: 0; }
+.pass-stats dt { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pass-stats dd { margin: 2px 0 0; font: 600 24px/1.05 var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pass-stats dd small { font: 500 12px var(--font-ui); color: var(--muted); margin-left: 3px; }
+.celebrate-more { list-style: none; margin: var(--space-4) 0 0; padding: var(--space-3) 0 0; border-top: 1px solid var(--line); display: grid; gap: var(--space-2); text-align: left; }
+.celebrate-more li { display: flex; align-items: center; gap: var(--space-3); }
+.celebrate-more li b { flex: 1; min-width: 0; font-weight: 600; }
+.celebrate-dot { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--gold); background: color-mix(in srgb, var(--gold) 16%, transparent); }
+.celebrate-dot.tier-bronze { color: var(--tier-bronze); background: color-mix(in srgb, var(--tier-bronze) 16%, transparent); }
+.celebrate-dot.tier-silver { color: var(--tier-silver); background: color-mix(in srgb, var(--tier-silver) 18%, transparent); }
