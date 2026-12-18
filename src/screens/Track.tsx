@@ -714,7 +714,7 @@ function LiftView() {
               </div>
               <div style={{ marginTop: 6, fontWeight: 700 }}>
                 {race.rank === 1 && race.of > 1
-                  ? t('Crew record! 🏆', 'Crewrecord! 🏆')
+                  ? t('Crew record', 'Crewrecord')
                   : race.leader
                     ? t(`${((race.ms - race.leader.ms) / 1000).toFixed(1)} s behind ${race.leader.name}`, `${((race.ms - race.leader.ms) / 1000).toFixed(1).replace('.', ',')} s achter ${race.leader.name}`)
                     : t('First time on the board', 'Eerste tijd op het bord')}
@@ -753,11 +753,11 @@ function LiftView() {
             <Stat label={t('Drop', 'Daling')} value={Math.round(run.drop)} unit="m" />
           </div>
           <div className="fun-facts">
-            {fast && <span>{runs.length === 1 ? t('⚡ First run of the day', '⚡ Eerste afdaling van vandaag') : speedRank === 1 ? t('⚡ Fastest run of the day', '⚡ Snelste afdaling van vandaag') : t(`⚡ #${speedRank} of ${runs.length} runs today on speed`, `⚡ #${speedRank} van ${runs.length} afdalingen vandaag op snelheid`)}</span>}
+            {fast && <span>{runs.length === 1 ? t('First run of the day', 'Eerste afdaling van vandaag') : speedRank === 1 ? t('Fastest run of the day', 'Snelste afdaling van vandaag') : t(`#${speedRank} of ${runs.length} runs today on speed`, `#${speedRank} van ${runs.length} afdalingen vandaag op snelheid`)}</span>}
             <span>
-              📏 {fmtKm(run.distance)} km {t('in', 'in')} {fmtDuration(run.end - run.start)}
+              {fmtKm(run.distance)} km {t('in', 'in')} {fmtDuration(run.end - run.start)}
             </span>
-            {run.drop > 60 && <span>🗼 {t(`${(run.drop / EIFFEL).toFixed(1)}× the Eiffel Tower down`, `${(run.drop / EIFFEL).toFixed(1).replace('.', ',')}× de Eiffeltoren naar beneden`)}</span>}
+            {run.drop > 60 && <span>{t(`${(run.drop / EIFFEL).toFixed(1)}× the Eiffel Tower down`, `${(run.drop / EIFFEL).toFixed(1).replace('.', ',')}× de Eiffeltoren naar beneden`)}</span>}
           </div>
         </div>
       ) : (
@@ -810,7 +810,7 @@ function LiftView() {
                 {wx.visibility < 1000 ? ` · ${t('visibility', 'zicht')} ${Math.round(wx.visibility / 50) * 50} m` : ''}
               </b>
             </div>
-            {wx.fresh > 0 && <span className="chip" style={{ padding: '3px 9px' }}>❄ {wx.fresh} cm</span>}
+            {wx.fresh > 0 && <span className="chip" style={{ padding: '3px 9px' }}><Icon name="snow" size={12} /> {wx.fresh} cm</span>}
           </div>
         )}
         <div className="list-item">

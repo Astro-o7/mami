@@ -1,3 +1,4 @@
+import { Icon } from './icons';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../lib/i18n';
 import { setPocket } from '../lib/services';
@@ -104,7 +105,7 @@ export function PocketButton() {
           );
         }}
       >
-        🌙 {t('Pocket mode', 'Zakmodus')}
+        <Icon name="moon" size={18} /> {t('Pocket mode', 'Zakmodus')}
       </button>
       <div className="muted small" style={{ marginTop: 8 }}>
         {tracking
