@@ -25,6 +25,7 @@
 | **🧭 The way there** | Tap a friend on the map: the fastest way over pistes (downhill only) and lifts (up only), with a real travel time; "Show the way" draws it in yellow on the 2D and 3D map. Meetups show your way and when to leave ("leave in 5 min", "~3 min late"). |
 | **🏠 On time home** | Our stay is on the mountain. If your way home needs a lift, a heads-up 20 minutes before the lifts close and again when it's time to go. Settings → Ski day (default 16:00). |
 | **❄️ Piste reports** | On the lift after a run: "How was it?" (great, icy, slushy, moguls, busy). One tap and the crew sees "4a is icy" in today's feed. |
+| **👀 Keep an eye on** | On a friend's card on the map: "Warn me if far away". Mami says so when they get more than 800 m away, or when their phone has been quiet for 15 minutes (while Mami is on screen). For parents with kids in the crew. |
 | **🏁 Rankings** | Podium for top speed, distance, vertical, runs, longest run, airtime and more, for today or the whole trip; tap a category for the full list and tap a person to compare. Server-side limits reject impossible numbers. |
 | **🆚 Head to head** | You vs. one friend: every category side by side, a score, race times on the pistes you both raced and lift rides together. |
 | **📰 Today in the crew** | A feed of what really happened today: first lifts, best jumps, photos, meetups and lift reports. |

@@ -10,6 +10,7 @@ import { COUNTDOWN_MS, judgeFall, type Impact } from './fall';
 import { play } from './voice';
 import { snapPoint } from './snap';
 import { homeCheck, homeMessage } from './homeward';
+import { buddyCheck, type BuddyState } from './buddy';
 import { runTalk } from './coach';
 import { SEG, isSprint, sprintName } from './segments';
 import { judgeTurn, type DayTurn, type Turn } from './turns';
@@ -144,7 +145,7 @@ export async function boot() {
   // the native side journals every fix, even when this page was frozen; take them in now and then
   // (and when the notification's Stop is pressed)
   setInterval(() => void catchUp(), 45_000);
-  setInterval(() => (checkFalls(), void coachRun(), homeRun()), 30_000);
+  setInterval(() => (checkFalls(), void coachRun(), homeRun(), buddyRun()), 30_000);
   onStopTap(() => void catchUp());
   document.addEventListener('visibilitychange', () => {
     watchScreen();
@@ -466,6 +467,24 @@ export async function fallSos() {
 
 /** The run the voice coach last talked about (its start), so each run is spoken once. */
 let coached = Number(ls.get('mami.coached') ?? 0) || 0;
+
+let buddies = new Map<string, BuddyState>();
+/** Someone you keep an eye on got far away or went quiet: say so once. */
+export function buddyRun(now = Date.now()) {
+  const { live, locations, settings } = store.get();
+  const watched = settings.watch ?? [];
+  // the crew's positions only stream while Mami is on screen (that saves battery and data), so
+  // judging from old positions in the background would cry wolf
+  if (!watched.length || (typeof document !== 'undefined' && document.visibilityState !== 'visible')) return;
+  const r = buddyCheck(buddies, watched, locations, live ?? null, now);
+  buddies = r.next;
+  for (const a of r.alerts) {
+    const title = a.kind === 'far' ? t(`${a.name} is far away`, `${a.name} is ver weg`) : t(`No news from ${a.name}`, `Niets van ${a.name} gehoord`);
+    const body = a.kind === 'far' ? t(`${fmtKm(a.dist ?? 0)} km from you. See where on the map.`, `${fmtKm(a.dist ?? 0)} km van je af. Kijk op de kaart waar.`) : t('Their phone hasn’t sent a position for 15 minutes.', 'Hun telefoon heeft al 15 minuten geen positie gestuurd.');
+    navigator.vibrate?.([200, 100, 200]);
+    toast('users', title, body, 10000, 'bad');
+  }
+}
 
 /** Lifts closing and home needs a lift: a heads-up at 20 min to spare, and when it's time to go (once each a day). */
 export function homeRun(now = new Date()) {

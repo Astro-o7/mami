@@ -56,6 +56,7 @@ export function MapScreen() {
   const map = useRef<L.Map | null>(null);
 
   const favs = useStore((s) => s.settings.favs) ?? [];
+  const settingsWatch = useStore((s) => s.settings.watch);
   const [favOnly, setFavOnly] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [showRoute, setShowRoute] = useState(false);
@@ -281,6 +282,8 @@ export function MapScreen() {
             following={following === f.uid}
             onFollow={() => (following === f.uid ? setFollowing(null) : follow(f.uid))}
             onFav={() => toggleFav(f.uid)}
+            watched={(settingsWatch ?? []).includes(f.uid)}
+            onWatch={() => store.set((s) => ({ settings: { ...s.settings, watch: (s.settings.watch ?? []).includes(f.uid) ? (s.settings.watch ?? []).filter((u) => u !== f.uid) : [...(s.settings.watch ?? []), f.uid] } }))}
             onClose={() => setSelected(null)}
             route={route}
             showRoute={showRoute}
@@ -408,7 +411,7 @@ function Seen({ t: at }: { t: number }) {
  * Tapping someone on the map: who, where (in words), how far and how long to get there, how
  * fresh the position is, and follow / favourite.
  */
-function FriendCard({ f, fav, following, onFollow, onFav, onClose, route, showRoute, onRoute }: { f: Friend; fav: boolean; following: boolean; onFollow: () => void; onFav: () => void; onClose: () => void; route: Route | null; showRoute: boolean; onRoute: () => void }) {
+function FriendCard({ f, fav, following, onFollow, onFav, onClose, route, showRoute, onRoute, watched, onWatch }: { f: Friend; fav: boolean; following: boolean; onFollow: () => void; onFav: () => void; onClose: () => void; route: Route | null; showRoute: boolean; onRoute: () => void; watched: boolean; onWatch: () => void }) {
   const fast = useStore(speedOn);
   const place = describePlace(f.lat, f.lng, f.activity);
   const old = freshness(f.t) !== 'live';
@@ -469,6 +472,11 @@ function FriendCard({ f, fav, following, onFollow, onFav, onClose, route, showRo
       {route && route.steps.length > 0 && (
         <button className={`btn sm block ${showRoute ? 'route-on' : ''}`} style={{ marginTop: 8 }} onClick={onRoute} aria-pressed={showRoute}>
           <Icon name="compass" size={15} /> {showRoute ? t('Hide the way', 'Verberg de route') : t('Show the way there', 'Toon de route erheen')}
+        </button>
+      )}
+      {!showRoute && (
+        <button className={`btn sm block ${watched ? 'route-on' : 'ghost'}`} style={{ marginTop: 6 }} onClick={onWatch} aria-pressed={watched}>
+          <Icon name="bell" size={15} /> {watched ? t(`Keeping an eye on ${f.name.split(' ')[0]}`, `Je houdt ${f.name.split(' ')[0]} in de gaten`) : t('Warn me if far away', 'Waarschuw als ver weg')}
         </button>
       )}
       {!showRoute && (
