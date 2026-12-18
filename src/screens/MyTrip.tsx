@@ -9,6 +9,8 @@ import { difficultyColor, liftById, resort, difficultyName } from '../data/resor
 import { fmtKm, fmtRace } from '../lib/geo';
 import { lifetime } from '../lib/services';
 import { speedOn, useStore } from '../lib/store';
+import { ls } from '../lib/safeStorage';
+import { turnStats } from '../lib/turns';
 
 /** Your own numbers for the holiday: totals, each day, and which pistes are still to do. */
 export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
@@ -22,6 +24,7 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
   const todo = resort.pistes.filter((p) => !done.has(p.id));
   const favLift = Object.entries(stats.liftCounts).sort((a, b) => b[1] - a[1])[0];
   const favPiste = Object.entries(stats.pisteCounts).sort((a, b) => b[1] - a[1])[0];
+  const metric = useDayMetric(list);
 
   if (!list.length)
     return (
@@ -81,28 +84,27 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
         )}
       </Section>
 
-      {/* your days first: opening one is what this page is mostly for */}
-      <Section title={t('Days', 'Dagen')}>
-        <div className="card tight">
+      {/* your days first: opening one is what this page is mostly for. One switch for the bars and the list */}
+      <Section title={t('Per day', 'Per dag')} action={metric.switcher}>
+        {list.length > 1 && <DayChart list={list} openDay={openDay} metric={metric} />}
+        <div className="card tight" style={list.length > 1 ? { marginTop: 8 } : undefined}>
           {list.map((d) => (
             <button key={d.date} className="list-item" onClick={() => openDay(d.date)}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600 }}>{new Date(d.date).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'short' })}</div>
                 <div className="muted small">
-                  {d.runs.length} {runsWord(d.runs.length)} · {fast ? `top ${Math.round(d.maxSpeed * 3.6)} ${kmh()}` : `${fmtKm(d.skiDistance)} km`}{d.simulated ? t(' · simulated', ' · gesimuleerd') : ''}
+                  {d.runs.length} {runsWord(d.runs.length)} · {fast && metric.m !== 'speed' ? `top ${Math.round(d.maxSpeed * 3.6)} ${kmh()}` : `${fmtKm(d.skiDistance)} km`}{d.simulated ? t(' · simulated', ' · gesimuleerd') : ''}
                 </div>
               </div>
               <span className="value-cell">
-                {fmtKm(d.skiDistance)}
-                <small>km</small>
+                {metric.label(metric.valueOf(d))}
+                <small>{metric.unit.trim()}</small>
               </span>
               <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
             </button>
           ))}
         </div>
       </Section>
-
-      {list.length > 1 && <DayChart list={list} openDay={openDay} />}
 
       <Records />
 
@@ -200,33 +202,42 @@ function Records() {
   );
 }
 
-type ChartMetric = 'km' | 'vert' | 'runs';
-const chartValue = (d: DaySummary, m: ChartMetric) => (m === 'km' ? d.skiDistance / 1000 : m === 'vert' ? d.vertical : d.runs.length);
+type ChartMetric = 'speed' | 'km' | 'vert' | 'runs' | 'carve';
+const CHART_KEY = 'mami.dayChart';
 
-/** One bar per day; tap a bar to open that day. */
-function DayChart({ list, openDay }: { list: DaySummary[]; openDay: (d: string) => void }) {
-  const [m, setM] = useState<ChartMetric>('km');
-  const asc = list.slice().reverse().slice(-14);
-  const vals = asc.map((d) => chartValue(d, m));
-  const top = Math.max(...vals, 1e-9);
-  const best = vals.indexOf(Math.max(...vals));
+/** What the days are measured by: top speed first (when speed is on), the rest a tap away; one choice for the chart and the list. */
+function useDayMetric(list: DaySummary[]) {
+  const fast = useStore(speedOn);
+  const turnsOn = useStore((s) => s.settings.turns !== false);
+  const turns = useStore((s) => s.turns);
+  const carve = useMemo(() => new Map(list.map((d) => [d.date, turns[d.date]?.length ? turnStats(turns[d.date])?.score ?? 0 : 0])), [turns, list]);
+  const hasCarve = turnsOn && [...carve.values()].some((v) => v > 0);
+  const options: ChartMetric[] = [...(fast ? (['speed'] as const) : []), 'km', 'vert', 'runs', ...(hasCarve ? (['carve'] as const) : [])];
+  const [pick, setPick] = useState<ChartMetric | null>(() => (ls.get(CHART_KEY) as ChartMetric) || null);
+  const m: ChartMetric = pick && options.includes(pick) ? pick : options[0];
+  const setM = (k: ChartMetric) => (ls.set(CHART_KEY, k), setPick(k));
+  const valueOf = (d: DaySummary) => (m === 'speed' ? d.maxSpeed * 3.6 : m === 'km' ? d.skiDistance / 1000 : m === 'vert' ? d.vertical : m === 'runs' ? d.runs.length : carve.get(d.date) ?? 0);
   const label = (v: number) => (m === 'km' ? fmtKm(v * 1000) : Math.round(v).toLocaleString(locale()));
-  const opt = (k: ChartMetric, txt: string) => (
-    <button className={m === k ? 'on' : ''} onClick={() => setM(k)} style={{ padding: '5px 10px', fontSize: 12 }}>
-      {txt}
+  const unit = m === 'speed' ? ` ${kmh()}` : m === 'km' ? ' km' : m === 'vert' ? ' m' : m === 'carve' ? ' / 100' : '';
+  const names: Record<ChartMetric, string> = { speed: t('top', 'top'), km: 'km', vert: t('vert', 'hoogte'), runs: t('runs', 'afd.'), carve: t('turns', 'bochten') };
+  const opt = (k: ChartMetric) => (
+    <button key={k} className={m === k ? 'on' : ''} onClick={() => setM(k)} style={{ padding: '5px 9px', fontSize: 12 }}>
+      {names[k]}
     </button>
   );
+  return { m, valueOf, label, unit, switcher: <Seg style={{ padding: 2 }}>{options.map(opt)}</Seg> };
+}
+
+type DayMetric = ReturnType<typeof useDayMetric>;
+
+/** One bar per day; tap a bar to open that day. */
+function DayChart({ list, openDay, metric }: { list: DaySummary[]; openDay: (d: string) => void; metric: DayMetric }) {
+  const { valueOf, label, unit } = metric;
+  const asc = list.slice().reverse().slice(-14);
+  const vals = asc.map(valueOf);
+  const top = Math.max(...vals, 1e-9);
+  const best = vals.indexOf(Math.max(...vals));
   return (
-    <Section
-      title={t('Per day', 'Per dag')}
-      action={
-        <Seg style={{ padding: 2 }}>
-          {opt('km', 'km')}
-          {opt('vert', t('vert', 'hoogte'))}
-          {opt('runs', t('runs', 'afd.'))}
-        </Seg>
-      }
-    >
       <div className="card day-chart" role="list">
         {asc.map((d, i) => (
           <button
@@ -234,7 +245,7 @@ function DayChart({ list, openDay }: { list: DaySummary[]; openDay: (d: string) 
             role="listitem"
             className={`dc-col ${i === best ? 'best' : ''}`}
             onClick={() => openDay(d.date)}
-            aria-label={`${new Date(d.date).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'short' })}: ${label(vals[i])}${m === 'km' ? ' km' : m === 'vert' ? ' m' : ''}`}
+            aria-label={`${new Date(d.date).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'short' })}: ${label(vals[i])}${unit}`}
           >
             <span className="dc-val num">{label(vals[i])}</span>
             <span className="dc-bar" style={{ height: `${Math.max(4, (vals[i] / top) * 100)}%` }} />
@@ -242,6 +253,5 @@ function DayChart({ list, openDay }: { list: DaySummary[]; openDay: (d: string) 
           </button>
         ))}
       </div>
-    </Section>
   );
 }
