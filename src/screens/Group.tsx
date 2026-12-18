@@ -149,7 +149,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                 </div>
               )}
               {upcoming.map((m) => (
-                <MeetupCard key={m.id} m={m} me={me.uid} people={stats} onMap={onShowMap} onDelete={m.by === me.uid ? () => backend.deleteMeetup(m.id) : undefined} />
+                <MeetupCard key={m.id} m={m} me={me.uid} people={stats} onMap={() => (store.set({ mapMeet: m.id }), onShowMap())} onDelete={m.by === me.uid ? () => backend.deleteMeetup(m.id) : undefined} />
               ))}
             </Section>
 

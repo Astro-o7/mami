@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { t, locale } from '../lib/i18n';
+import { t } from '../lib/i18n';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { difficultyColor, PARK_LINE, pisteLines as linesOf, resort, SHARED_SIGNS, SIGN_MIN_M, pisteTitle } from '../data/resort';
@@ -58,6 +58,8 @@ export interface MapViewProps {
   /** crew photos with a location, shown as thumbnails */
   photos?: Photo[];
   onPhoto?: (id: string) => void;
+  /** a meetup pin was tapped */
+  onMeet?: (id: string) => void;
   pick?: [number, number] | null;
   onPick?: (lat: number, lng: number) => void;
   onReady?: (map: L.Map) => void;
@@ -333,6 +335,8 @@ export function MapView(props: MapViewProps) {
   // meetups: only redrawn when one really changes. The list arrives anew with every position
   // update (about once a second), and redrawing replayed the pins' drop-in animation each time.
   const meetSig = useRef('');
+  const onMeet = useRef(props.onMeet);
+  onMeet.current = props.onMeet;
   useEffect(() => {
     const g = layers.current.meetups as L.LayerGroup;
     const sig = JSON.stringify((props.meetups ?? []).map((m) => [m.id, m.lat, m.lng, m.kind, m.title, m.place, m.at, m.byName]));
@@ -341,7 +345,7 @@ export function MapView(props: MapViewProps) {
     g.clearLayers();
     for (const m of props.meetups ?? []) {
       L.marker([m.lat, m.lng], { icon: L.divIcon({ className: '', html: `<div class="meet-pin ${m.kind === 'sos' ? 'sos' : ''}">${iconHtml(m.kind === 'sos' ? 'alert' : 'users', 14, m.kind === 'sos' ? '#fff' : '#06162f')}</div>`, iconSize: [30, 30], iconAnchor: [15, 34] }), zIndexOffset: 700 })
-        .bindPopup(`<b>${esc(m.title)}</b><br>${esc(m.place)} · ${new Date(m.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}<br><span class="sub">${t('by', 'door')} ${esc(m.byName)}</span>`)
+        .on('click', () => onMeet.current?.(m.id))
         .addTo(g);
     }
   }, [props.meetups]);

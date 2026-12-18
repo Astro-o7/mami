@@ -1,7 +1,7 @@
 import { WalkieFab } from '../components/Walkie';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Seg } from '../components/motion';
-import { t, kmh } from '../lib/i18n';
+import { t, kmh, locale } from '../lib/i18n';
 import type L from 'leaflet';
 import { MAP_STYLES, MapView, tileUrl } from '../components/MapView';
 import type { Mountain3DApi } from '../components/Mountain3D';
@@ -23,7 +23,7 @@ import { freshness } from '../lib/live';
 import { etaMinutes } from '../lib/meetup';
 import { routeTo, type Route } from '../lib/route';
 import { liftById } from '../data/resort';
-import type { LiveLocation } from '../lib/backend/types';
+import type { LiveLocation, Meetup } from '../lib/backend/types';
 import { speedOn, store, useStore } from '../lib/store';
 
 export function MapScreen() {
@@ -60,20 +60,40 @@ export function MapScreen() {
   const [favOnly, setFavOnly] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [showRoute, setShowRoute] = useState(false);
-  // the way to whoever is selected, over pistes and lifts (recomputed only when someone moved ~30 m)
-  const routeGoal = selected ? locations.find((l) => l.uid === selected) : undefined;
+  // a meetup pin that was tapped (or opened from its card in Crew): one card at a time
+  const [meetSel, setMeetSel] = useState<string | null>(null);
+  const meet = meetSel ? meetups.find((x) => x.id === meetSel) : undefined;
+  const selectFriend = (uid: string) => (setMeetSel(null), setSelected(uid));
+  const selectMeet = (id: string) => (setSelected(null), setMeetSel(id));
+  // the way to whoever or wherever is selected, over pistes and lifts (recomputed only when someone moved ~30 m)
+  const routeGoal = selected ? locations.find((l) => l.uid === selected) : meet;
   const q = (x?: number) => (x == null ? null : Math.round(x * 3000));
   const route = useMemo(
     () => (live && routeGoal ? routeTo({ lat: live.lat, lng: live.lng, alt: live.alt }, { lat: routeGoal.lat, lng: routeGoal.lng }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [q(live?.lat), q(live?.lng), q(routeGoal?.lat), q(routeGoal?.lng), selected]
+    [q(live?.lat), q(live?.lng), q(routeGoal?.lat), q(routeGoal?.lng), selected, meetSel]
   );
   const drawn = showRoute && route ? route.line : null;
   const drawnRef = useRef(drawn);
   drawnRef.current = drawn;
   useEffect(() => {
-    if (!selected) setShowRoute(false);
-  }, [selected]);
+    setShowRoute(false);
+  }, [selected, meetSel]);
+  // "Show on map" on a meetup in Crew: open it here
+  const mapMeet = useStore((s) => s.mapMeet);
+  useEffect(() => {
+    if (!mapMeet) return;
+    store.set({ mapMeet: undefined });
+    const x = meetups.find((y) => y.id === mapMeet);
+    if (!x) return;
+    selectMeet(x.id);
+    setFollowing(null);
+    // 2D: the pin in the upper part, above its card; 3D: the map may still be loading, give it a moment
+    const mp = map.current;
+    if (view === '2d' && mp) mp.flyTo(mp.unproject(mp.project([x.lat, x.lng], 16).add([0, 160]), 16), 16, { duration: 1.1, easeLinearity: 0.15 });
+    else setTimeout(() => focus(x.lat, x.lng), 600);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapMeet]);
   useEffect(() => {
     mountain.current?.showRoute(drawn);
   }, [drawn, view]);
@@ -82,7 +102,7 @@ export function MapScreen() {
   useEffect(() => {
     if (!drawn) return;
     setFollowing(null);
-    if (view === '2d') map.current?.fitBounds(drawn, { paddingTopLeft: [40, 110], paddingBottomRight: [40, 300], maxZoom: 16, duration: 0.9 } as L.FitBoundsOptions);
+    if (view === '2d') map.current?.fitBounds(drawn, { paddingTopLeft: [40, 110], paddingBottomRight: [40, 420], maxZoom: 16, duration: 0.9 } as L.FitBoundsOptions);
     else {
       const mid = drawn[Math.floor(drawn.length / 2)];
       mountain.current?.focus(mid[0], mid[1]);
@@ -147,7 +167,8 @@ export function MapScreen() {
         meetups={upcoming}
         photos={photos}
         onPhoto={(id) => store.set({ viewPhoto: id })}
-        onSelect={(uid) => uid !== me.uid && setSelected(uid)}
+        onSelect={(uid) => uid !== me.uid && selectFriend(uid)}
+        onMeet={selectMeet}
         pick={pick}
         route={drawn}
         onReady={(m) => {
@@ -174,7 +195,8 @@ export function MapScreen() {
             onReady={(api) => {
               mountain.current = api;
               api.onUserPan(() => setFollowing(null)); // dragging the map away with two fingers lets go
-              api.onSelect((uid) => uid !== me.uid && setSelected(uid));
+              api.onSelect((uid) => uid !== me.uid && selectFriend(uid));
+              api.onMeet(selectMeet);
               lockedOnce.current = null;
               if (following) setFollowing(following);
               // the 3D map comes up after the switch: draw the way that was already shown
@@ -292,7 +314,9 @@ export function MapScreen() {
         ) : null;
       })()}
 
-      <CrewSheet favs={favs} favOnly={favOnly} onFavOnly={setFavOnly} onToggleFav={toggleFav} following={following} friends={friends} visible={share ? (live ? t('You’re visible', 'Je bent zichtbaar') : t('You’re not tracking', 'Je meet niet')) : t('You’re hidden', 'Je bent verborgen')} onFocus={(uid) => (follow(uid), setSelected(uid))} />
+      {meet && !selected && <MeetCard m={meet} route={route} showRoute={showRoute} onRoute={() => setShowRoute((v) => !v)} onClose={() => setMeetSel(null)} />}
+
+      <CrewSheet favs={favs} favOnly={favOnly} onFavOnly={setFavOnly} onToggleFav={toggleFav} following={following} friends={friends} visible={share ? (live ? t('You’re visible', 'Je bent zichtbaar') : t('You’re not tracking', 'Je meet niet')) : t('You’re hidden', 'Je bent verborgen')} onFocus={(uid) => (follow(uid), selectFriend(uid))} />
 
       {form && (
         <MeetupForm
@@ -437,23 +461,7 @@ function FriendCard({ f, fav, following, onFollow, onFav, onClose, route, showRo
               {f.dist <= 15_000 ? ` · ~${Math.max(1, route ? Math.round(route.seconds / 60) : etaMinutes(f.dist))} min` : ''}
             </div>
           )}
-          {route && route.steps.length > 0 && (
-            <div className="route-steps small" aria-label={t('The way there', 'De weg erheen')}>
-              {route.steps.slice(0, 5).map((s, i) => (
-                <span key={i} className="route-step">
-                  {i > 0 && <span className="muted" aria-hidden="true">›</span>}
-                  {s.kind === 'lift' ? (
-                    <span className="flex" style={{ gap: 4 }}>
-                      <Icon name="lift" size={14} /> {liftById.get(s.id)?.name ?? ''}
-                    </span>
-                  ) : (
-                    <PisteName id={s.id} size="sm" />
-                  )}
-                </span>
-              ))}
-              {route.steps.length > 5 && <span className="muted">…</span>}
-            </div>
-          )}
+          {route && route.steps.length > 0 && <RouteSteps route={route} />}
         </div>
         <button className="icon-btn" aria-label={t('Close', 'Sluiten')} onClick={onClose} style={{ width: 36, height: 36 }}>
           <Icon name="close" size={16} />
@@ -482,6 +490,75 @@ function FriendCard({ f, fav, following, onFollow, onFav, onClose, route, showRo
       {!showRoute && (
         <button className="btn sm ghost block" style={{ marginTop: 6 }} onClick={() => store.set({ overlay: { kind: 'compare', uid: f.uid } })}>
           <Icon name="chart" size={15} /> {t(`Compare with ${f.name.split(' ')[0]}`, `Vergelijk met ${f.name.split(' ')[0]}`)}
+        </button>
+      )}
+    </m.div>
+  );
+}
+
+/** The way there as a row: piste badges and lift names. */
+function RouteSteps({ route }: { route: Route }) {
+  return (
+    <div className="route-steps small" aria-label={t('The way there', 'De weg erheen')}>
+      {route.steps.slice(0, 5).map((s, i) => (
+        <span key={i} className="route-step">
+          {i > 0 && <span className="muted" aria-hidden="true">›</span>}
+          {s.kind === 'lift' ? (
+            <span className="flex" style={{ gap: 4 }}>
+              <Icon name="lift" size={14} /> {liftById.get(s.id)?.name ?? ''}
+            </span>
+          ) : (
+            <PisteName id={s.id} size="sm" />
+          )}
+        </span>
+      ))}
+      {route.steps.length > 5 && <span className="muted">…</span>}
+    </div>
+  );
+}
+
+/** Tapping a meetup pin: what, where, when, and the way there with when to leave. */
+function MeetCard({ m: x, route, showRoute, onRoute, onClose }: { m: Meetup; route: Route | null; showRoute: boolean; onRoute: () => void; onClose: () => void }) {
+  const live = useStore((s) => s.live);
+  const sos = x.kind === 'sos';
+  const mins = Math.round((x.at - Date.now()) / 60_000);
+  const dist = live ? haversine(live.lat, live.lng, x.lat, x.lng) : null;
+  const need = route ? Math.max(1, Math.round(route.seconds / 60)) : dist != null ? etaMinutes(dist) : null;
+  const spare = need != null ? mins - need : null;
+  const time = new Date(x.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return (
+    <m.div className="card friend-card" role="dialog" aria-label={x.title} initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', bounce: 0.15, visualDuration: 0.3 }}>
+      <div className="flex" style={{ gap: 12, alignItems: 'flex-start' }}>
+        <div className={`meet-pin ${sos ? 'sos' : ''}`} style={{ animation: 'none', flex: 'none' }} aria-hidden="true">
+          <Icon name={sos ? 'alert' : 'users'} size={14} color={sos ? '#fff' : '#06162f'} />
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <b style={{ fontSize: 17 }}>{sos ? t(`${x.byName} needs help`, `${x.byName} heeft hulp nodig`) : x.title}</b>
+          <div className="muted small" style={{ marginTop: 2 }}>
+            {x.place} · {time} · {t('by', 'door')} {x.byName}
+          </div>
+          {dist != null && (
+            <div className="small flex" style={{ marginTop: 4, fontWeight: 600, gap: 8, flexWrap: 'wrap' }}>
+              <span>
+                {dist > 1000 ? `${fmtKm(dist)} km` : `${Math.round(dist / 10) * 10} m`}
+                {dist <= 15_000 && need != null ? ` · ~${need} min` : ''}
+              </span>
+              {!sos && spare != null && mins > 0 && spare <= 45 && dist <= 15_000 && (
+                <span className={`pill ${spare < 0 ? 'bad' : spare <= 3 ? 'warn' : 'good'}`}>
+                  {spare < 0 ? t(`~${-spare} min late`, `~${-spare} min te laat`) : spare <= 3 ? t('Leave now', 'Vertrek nu') : t(`Leave in ${spare} min`, `Vertrek over ${spare} min`)}
+                </span>
+              )}
+            </div>
+          )}
+          {route && route.steps.length > 0 && <RouteSteps route={route} />}
+        </div>
+        <button className="icon-btn" aria-label={t('Close', 'Sluiten')} onClick={onClose} style={{ width: 36, height: 36 }}>
+          <Icon name="close" size={16} />
+        </button>
+      </div>
+      {route && route.steps.length > 0 && (
+        <button className={`btn sm block ${showRoute ? 'route-on' : 'primary'}`} style={{ marginTop: 12 }} onClick={onRoute} aria-pressed={showRoute}>
+          <Icon name="compass" size={15} /> {showRoute ? t('Hide the way', 'Verberg de route') : t('Show the way there', 'Toon de route erheen')}
         </button>
       )}
     </m.div>

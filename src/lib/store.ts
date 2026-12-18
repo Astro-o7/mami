@@ -89,6 +89,8 @@ export interface State {
   pocketTest?: boolean;
   /** asks the app to switch to a tab (from a page that isn't the tab bar) */
   goTab?: 'ski' | 'map' | 'crew' | 'me';
+  /** a meetup to open on the map (from its card in Crew) */
+  mapMeet?: string;
   /** achievements just unlocked, to celebrate one by one */
   celebrate?: string[];
   /** asking to switch battery saver off (day start) or back on (day end) */

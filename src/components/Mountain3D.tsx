@@ -33,6 +33,8 @@ export interface Mountain3DApi {
   onUserPan: (cb: (() => void) | null) => void;
   /** called when someone's badge is tapped */
   onSelect: (cb: ((uid: string) => void) | null) => void;
+  /** called when a meetup pin is tapped */
+  onMeet: (cb: ((id: string) => void) | null) => void;
   reset: () => void;
   /** draws the way to a friend over pistes and lifts; null takes it away */
   showRoute: (line: [number, number][] | null) => void;
@@ -81,7 +83,7 @@ export function Mountain3D({
     loadDem().then((dem) => {
       if (disposed) return;
       if (!dem) return setState('missing');
-      cleanup = build(el.current!, dem, dynamic, toWorld, seat, redraw, tweens, store.get().settings.graphics ?? 'balanced', crew, onReady);
+      cleanup = build(el.current!, dem, dynamic, toWorld, seat, redraw, tweens, store.get().settings.graphics ?? 'balanced', crew, pins, onReady);
       setState('ready');
     });
     return () => {
@@ -243,6 +245,7 @@ function build(
   tweensRef: React.MutableRefObject<Tween[]>,
   gfx: Graphics,
   crewRef: React.MutableRefObject<Map<string, { sprite: THREE.Sprite; t: number; me: boolean }>>,
+  pins: React.MutableRefObject<Map<string, THREE.Sprite>>,
   onReady?: (api: Mountain3DApi) => void
 ) {
   const Q = GFX[gfx];
@@ -835,6 +838,7 @@ function build(
   // right-button drag with a mouse
   let userPan: (() => void) | null = null;
   let select: ((uid: string) => void) | null = null;
+  let meet: ((id: string) => void) | null = null;
   const pointers = new Map<number, { x: number; y: number }>();
   let panFrom: { x: number; y: number } | null = null;
   const mid = () => {
@@ -892,6 +896,21 @@ function build(
       tipAt = null;
       tip.hidden = true;
       select(who);
+      redraw();
+      return;
+    }
+    // then a meetup pin (the sprite stands on its tip, so aim a little above the spot)
+    let pin: string | null = null;
+    let pd = 30;
+    for (const [id, s] of pins.current) {
+      const sp = screenOf(s.position);
+      const d = Math.hypot(sp.x - x, sp.y - 22 - y);
+      if (!sp.behind && d < pd) (pd = d), (pin = id);
+    }
+    if (pin && meet) {
+      tipAt = null;
+      tip.hidden = true;
+      meet(pin);
       redraw();
       return;
     }
@@ -975,6 +994,9 @@ function build(
     },
     onSelect: (cb) => {
       select = cb;
+    },
+    onMeet: (cb) => {
+      meet = cb;
     },
     reset: () => {
       const { target, cam } = homeView();
