@@ -127,7 +127,7 @@ export class Recorder {
     }
     this.lastRaw = f;
 
-    const k = this.kf.update(f.t, f.lat, f.lng, f.acc, f.speed, f.heading);
+    const k = this.kf.update(f.t, f.lat, f.lng, f.acc, f.speed, f.heading, f.sacc);
 
     // Doppler speed is the gold standard; fall back to the filter's estimate.
     let v = f.speed != null && f.speed >= 0 ? f.speed : k.speed;
@@ -165,6 +165,7 @@ export class Recorder {
       acc: Math.round(f.acc)
     };
     if (vp != null) p.vp = Math.round(vp * 100) / 100;
+    if (f.sacc != null && f.sacc > 0) p.sa = Math.round(f.sacc * 10) / 10;
     tagPoint(p);
     this.last = p;
     return p;

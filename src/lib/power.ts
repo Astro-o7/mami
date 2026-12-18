@@ -13,7 +13,7 @@ export const isIosApp = () => Capacitor.getPlatform() === 'ios';
  */
 export const hasNativePower = () => isAndroidApp() || isIosApp();
 
-type NativeFix = [number, number, number, number | null, number | null, number | null, number | null];
+type NativeFix = [number, number, number, number | null, number | null, number | null, number | null, (number | null)?];
 const Power = registerPlugin<{
   status(): Promise<{ exempt: boolean; saver: boolean; notifications: boolean; location?: boolean; precise?: boolean; always?: boolean; level?: number; charging?: boolean }>;
   request(): Promise<void>;
@@ -112,7 +112,7 @@ export async function drainFixes(): Promise<{ fixes: RawFix[]; stopAt: number }>
   if (!hasNativePower()) return { fixes: [], stopAt: 0 };
   try {
     const r = await Power.drain();
-    const fixes = (r.fixes ?? []).map(([t, lat, lng, acc, alt, speed, heading]) => ({ t, lat, lng, acc: acc ?? 50, alt, speed, heading }));
+    const fixes = (r.fixes ?? []).map(([t, lat, lng, acc, alt, speed, heading, sacc]) => ({ t, lat, lng, acc: acc ?? 50, alt, speed, heading, sacc }));
     return { fixes, stopAt: r.stopAt ?? 0 };
   } catch {
     return { fixes: [], stopAt: 0 };

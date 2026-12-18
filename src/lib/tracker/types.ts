@@ -7,6 +7,8 @@ export interface RawFix {
   acc: number; // horizontal accuracy, metres (1σ)
   speed: number | null; // Doppler speed, m/s — far more accurate than position deltas
   heading: number | null; // degrees, 0 = north
+  /** how far the Doppler speed may be off, m/s (1σ), when the phone says (iOS, Android 8+) */
+  sacc?: number | null;
 }
 
 /** A filtered, stored point. Short keys keep a full day (~30k points) compact in IndexedDB. */
@@ -19,6 +21,8 @@ export interface TrackPoint {
   acc: number;
   /** speed from raw positions alone over the last few seconds, m/s: checks the Doppler speed */
   vp?: number;
+  /** the phone's own speed accuracy for this fix, m/s (when it reports one) */
+  sa?: number;
   lf?: string; // nearest lift within range
   la?: number; // distance along that lift, m
   pi?: string; // nearest piste within range

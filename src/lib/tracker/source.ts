@@ -105,6 +105,7 @@ interface IosFix {
   alt: number | null;
   speed: number | null;
   heading: number | null;
+  sacc?: number | null;
 }
 
 /**
@@ -121,7 +122,7 @@ async function iosSource(onFix: OnFix, onError: OnError): Promise<FixSource> {
     addListener(e: 'fixError', cb: (e: { message: string }) => void): Promise<{ remove(): Promise<void> }>;
   }>('MamiPower');
   const subs = [
-    await P.addListener('fix', (f) => onFix({ t: f.t, lat: f.lat, lng: f.lng, alt: f.alt, acc: f.acc, speed: f.speed, heading: f.heading })),
+    await P.addListener('fix', (f) => onFix({ t: f.t, lat: f.lat, lng: f.lng, alt: f.alt, acc: f.acc, speed: f.speed, heading: f.heading, sacc: f.sacc })),
     await P.addListener('fixError', (e) => onError(e.message))
   ];
   await P.startFixes({ still: false });

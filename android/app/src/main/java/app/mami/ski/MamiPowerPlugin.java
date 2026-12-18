@@ -152,6 +152,8 @@ public class MamiPowerPlugin extends Plugin {
             a.put(l.hasAltitude() ? (Object) Double.valueOf(l.getAltitude()) : JSONObject.NULL);
             a.put(l.hasSpeed() ? (Object) Double.valueOf(l.getSpeed()) : JSONObject.NULL);
             a.put(l.hasBearing() ? (Object) Double.valueOf(l.getBearing()) : JSONObject.NULL);
+            // how far the speed may be off (Android 8+): a top speed only from fixes the phone trusts
+            a.put(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && l.hasSpeed() && l.hasSpeedAccuracy() ? (Object) Double.valueOf(l.getSpeedAccuracyMetersPerSecond()) : JSONObject.NULL);
             File f = journal(app);
             synchronized (LOCK) {
                 if (f.length() > 8_000_000) f.delete(); // about two days of fixes: something is wrong, start over

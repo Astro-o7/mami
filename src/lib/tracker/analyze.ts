@@ -30,6 +30,8 @@ export function pisteLength(id: string) {
 const MAX_GAP = 90_000; // don't bridge distance over gaps longer than this
 const MAX_SPEED_ACC = 20; // only trust max speed from good fixes
 const HOLD_SPEED = 50 / 3.6;
+/** a top speed only from fixes whose speed the phone itself trusts to within this, m/s (~7 km/h) */
+const MAX_SPEED_SACC = 2;
 
 /** A Doppler speed the raw positions back up (within 25% + 2 m/s), or one we can't check. */
 const backedUp = (p: TrackPoint) => p.vp == null || p.v <= p.vp * 1.25 + 2;
@@ -44,6 +46,7 @@ export function sustainedSpeed(pts: TrackPoint[], i: number): number {
   const q = pts[i - 1];
   if (!q || p.acc > MAX_SPEED_ACC || q.acc > MAX_SPEED_ACC || p.t - q.t > 4000) return 0;
   if (!backedUp(p) || !backedUp(q)) return 0;
+  if ((p.sa ?? 0) > MAX_SPEED_SACC || (q.sa ?? 0) > MAX_SPEED_SACC) return 0;
   return Math.min(p.v, q.v);
 }
 

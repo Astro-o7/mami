@@ -67,7 +67,7 @@ export class Kalman2D {
     this.t = 0;
   }
 
-  update(t: number, lat: number, lng: number, acc: number, speed: number | null, heading: number | null) {
+  update(t: number, lat: number, lng: number, acc: number, speed: number | null, heading: number | null, sacc?: number | null) {
     if (!this.t) this.refLat = lat;
     const [x, y] = toXY(lat, lng, this.refLat);
     const r = Math.max(acc, 2) ** 2;
@@ -86,8 +86,9 @@ export class Kalman2D {
     }
     if (speed != null && heading != null && !Number.isNaN(heading) && speed >= 0) {
       const h = (heading * Math.PI) / 180;
-      // Doppler is good to about half a metre a second under open sky, worse when the fix is poor
-      const rv = Math.max(0.5, acc / 20) ** 2;
+      // Doppler is good to about half a metre a second under open sky, worse when the fix is poor;
+      // when the phone says how good this one is, believe it
+      const rv = (sacc != null && sacc > 0 ? Math.max(0.3, sacc) : Math.max(0.5, acc / 20)) ** 2;
       this.ex.updateVel(speed * Math.sin(h), rv);
       this.ny.updateVel(speed * Math.cos(h), rv);
     }

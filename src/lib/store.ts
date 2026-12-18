@@ -38,8 +38,6 @@ export interface Settings {
   voiceCoach?: boolean;
   /** crew members to keep an eye on (far away, phone quiet) */
   watch?: string[];
-  /** when the lifts close ("16:00"), for the on-time-home reminder; '' switches it off */
-  liftsClose?: string;
   /** a hard knock while skiing, then staying down: ask, then SOS (phone apps); unset = on */
   fallDetection?: boolean;
   /** ask about battery saver at the start and end of the ski day (default on) */

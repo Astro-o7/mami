@@ -212,11 +212,13 @@ public class MamiPowerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDele
             let alt: Double? = l.verticalAccuracy > 0 ? l.altitude : nil
             let speed: Double? = l.speed >= 0 ? l.speed : nil
             let heading: Double? = l.course >= 0 ? l.course : nil
-            Journal.append(FIXES, "[\(t),\(l.coordinate.latitude),\(l.coordinate.longitude),\(num(acc)),\(num(alt)),\(num(speed)),\(num(heading))]")
+            let sacc: Double? = speed != nil && l.speedAccuracy > 0 ? l.speedAccuracy : nil
+            Journal.append(FIXES, "[\(t),\(l.coordinate.latitude),\(l.coordinate.longitude),\(num(acc)),\(num(alt)),\(num(speed)),\(num(heading)),\(num(sacc))]")
             var fix: [String: Any] = ["t": t, "lat": l.coordinate.latitude, "lng": l.coordinate.longitude, "acc": acc!]
             fix["alt"] = alt ?? NSNull()
             fix["speed"] = speed ?? NSNull()
             fix["heading"] = heading ?? NSNull()
+            fix["sacc"] = sacc ?? NSNull()
             notifyListeners("fix", data: fix)
             sampleBattery(t)
         }

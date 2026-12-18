@@ -40,6 +40,9 @@ jobs:
       # the address the group uses (Vercel > Project > Settings > Domains)
       MAMI_SITE: https://mami-tracker.vercel.app
       MAMI_VERSION_CODE: ${{ github.run_number }}
+      # the public Web Push key (Firebase > Cloud Messaging > Web Push certificates), a repository
+      # variable, not a secret: it is in every copy of the site anyway
+      VITE_FIREBASE_VAPID_KEY: ${{ vars.VITE_FIREBASE_VAPID_KEY }}
     steps:
       - uses: actions/checkout@v4
         with:

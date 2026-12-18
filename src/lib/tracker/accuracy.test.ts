@@ -105,6 +105,24 @@ describe('GPS accuracy against the truth', () => {
     expect(day.vertical).toBeLessThan(5);
   });
 
+  it('a burst the phone itself flags as unsure (speed accuracy) does not become the record', () => {
+    setTerrain((lat) => ground(lat));
+    const truth = descent(() => 15, 200);
+    const fs = fixes(truth, 11).map((f, i) => {
+      // seconds 100–105: the Doppler reads 2.5 m/s (9 km/h) too fast, too little for the
+      // positions to tell, but the phone says it is only good to 4 m/s there
+      const bad = i >= 100 && i < 106;
+      const ramp = i === 100 || i === 105 ? 1.2 : 2.5;
+      return { ...f, speed: bad ? 15 + ramp : f.speed, sacc: bad ? 4 : 0.4 };
+    });
+    const top = 15 * Math.hypot(1, GRADE);
+    const day = analyzeDay('2027-01-12', record(fs));
+    expect(Math.abs(day.maxSpeed - top) * 3.6).toBeLessThan(2);
+    // without the phone's own accuracy the same burst would have been the record
+    const blind = analyzeDay('2027-01-12', record(fs.map(({ sacc: _, ...f }) => f)));
+    expect((blind.maxSpeed - top) * 3.6).toBeGreaterThan(5);
+  });
+
   it('a Doppler reflection that reads 30 km/h too fast for a few seconds does not become the record', () => {
     setTerrain((lat) => ground(lat));
     const truth = descent(() => 15, 200);

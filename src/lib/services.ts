@@ -9,7 +9,6 @@ import { judgeJump, jumpEstimate, type DayJump } from './jumps';
 import { COUNTDOWN_MS, judgeFall, type Impact } from './fall';
 import { play } from './voice';
 import { snapPoint } from './snap';
-import { homeCheck, homeMessage } from './homeward';
 import { buddyCheck, type BuddyState } from './buddy';
 import { runTalk } from './coach';
 import { SEG, isSprint, sprintName } from './segments';
@@ -145,7 +144,7 @@ export async function boot() {
   // the native side journals every fix, even when this page was frozen; take them in now and then
   // (and when the notification's Stop is pressed)
   setInterval(() => void catchUp(), 45_000);
-  setInterval(() => (checkFalls(), void coachRun(), homeRun(), buddyRun()), 30_000);
+  setInterval(() => (checkFalls(), void coachRun(), buddyRun()), 30_000);
   onStopTap(() => void catchUp());
   document.addEventListener('visibilitychange', () => {
     watchScreen();
@@ -486,24 +485,6 @@ export function buddyRun(now = Date.now()) {
   }
 }
 
-/** Lifts closing and home needs a lift: a heads-up at 20 min to spare, and when it's time to go (once each a day). */
-export function homeRun(now = new Date()) {
-  const { live, settings } = store.get();
-  const close = settings.liftsClose ?? '16:00';
-  if (!close || !live || now.getTime() - live.t > 3 * 60_000) return;
-  const c = homeCheck(now, live, close);
-  if (!c) return;
-  const key = `${now.toDateString()}|${c.stage}`;
-  const done = ls.get('mami.homeward') ?? '';
-  if (done.split(',').includes(key)) return;
-  ls.set('mami.homeward', [done.split(',').filter((k) => k.startsWith(now.toDateString())).join(','), key].filter(Boolean).join(','));
-  const msg = homeMessage(c, close);
-  navigator.vibrate?.([300, 150, 300]);
-  toast('clock', msg.title, msg.body, 12000, c.stage === 'now' ? 'bad' : undefined);
-  if (typeof document === 'undefined' || document.visibilityState !== 'visible') void showNotification({ id: 'homeward', title: msg.title, body: msg.body });
-  if (settings.voiceCoach) void speak(`${msg.title}. ${msg.body}`, settings.lang ?? 'nl');
-}
-
 /**
  * The voice coach: once a run is over (the next lift ride has been found), a few spoken words
  * about it. Only when switched on, while recording a real day, and not about old runs.
@@ -597,7 +578,6 @@ export function refreshOngoing(force = false) {
   lastOngoingKey = key;
   void showOngoing(o);
 }
-
 
 export async function stopTracking(reason?: string, opts: { manual?: boolean } = {}) {
   if (opts.manual) ls.set(STOPPED_KEY, dateKey());
