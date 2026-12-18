@@ -125,7 +125,7 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
           <Stat label={t('Vertical', 'Hoogtemeters')} value={Math.round(day.vertical).toLocaleString(locale())} unit="m" />
           {fast ? (
             <>
-              <Stat label={t('Top', 'Top')} value={Math.round(day.maxSpeed * 3.6)} unit={kmh()} />
+              <Stat label={t('Top', 'Top')} value={Math.round(day.maxSpeed * 3.6)} unit={day.maxAt?.sa != null ? `${kmh()} ±${Math.max(1, Math.round(day.maxAt.sa * 3.6))}` : kmh()} />
               <Stat label={t('Avg', 'Gem.')} value={Math.round(day.avgSpeed * 3.6)} unit={kmh()} />
             </>
           ) : (

@@ -37,7 +37,8 @@ export interface Run {
   distance: number;
   drop: number;
   maxSpeed: number;
-  maxAt: { t: number; lat: number; lng: number };
+  /** sa: the phone's speed uncertainty there, m/s (1σ), when it reports one */
+  maxAt: { t: number; lat: number; lng: number; sa?: number };
   avgSpeed: number;
   primary?: string; // piste with most points
   pistes: string[]; // pistes covered for ≥ half their length
@@ -74,7 +75,7 @@ export interface DaySummary {
   liftDistance: number;
   vertical: number;
   maxSpeed: number;
-  maxAt?: { t: number; lat: number; lng: number };
+  maxAt?: { t: number; lat: number; lng: number; sa?: number };
   /**
    * The fixes around the top speed, kept as proof: Doppler speed, position-only speed and
    * accuracy. `maxVerified` when the position-only speed backs the Doppler one up.

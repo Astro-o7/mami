@@ -123,6 +123,15 @@ describe('GPS accuracy against the truth', () => {
     expect((blind.maxSpeed - top) * 3.6).toBeGreaterThan(5);
   });
 
+  it('the top speed carries the phone’s own margin, and none when the phone gives none', () => {
+    setTerrain((lat) => ground(lat));
+    const truth = descent(() => 15, 200);
+    const fs = fixes(truth, 11).map((f) => ({ ...f, sacc: 0.6 }));
+    expect(analyzeDay('2027-01-12', record(fs)).maxAt?.sa).toBeCloseTo(0.6, 1);
+    const none = analyzeDay('2027-01-12', record(fixes(truth, 11)));
+    expect(none.maxAt?.sa).toBeUndefined();
+  });
+
   it('a Doppler reflection that reads 30 km/h too fast for a few seconds does not become the record', () => {
     setTerrain((lat) => ground(lat));
     const truth = descent(() => 15, 200);

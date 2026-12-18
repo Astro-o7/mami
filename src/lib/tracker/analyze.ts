@@ -50,6 +50,14 @@ export function sustainedSpeed(pts: TrackPoint[], i: number): number {
   return Math.min(p.v, q.v);
 }
 
+/** The phone's own speed uncertainty at the top speed (worst of the two fixes), when it reports one. */
+function speedMargin(pts: TrackPoint[], i: number): { sa?: number } {
+  const a = pts[i]?.sa;
+  const b = pts[i - 1]?.sa;
+  if (a == null && b == null) return {};
+  return { sa: Math.max(a ?? 0, b ?? 0) };
+}
+
 /**
  * Distance from one fix to the next along the snow. The positions are trusted only as far as
  * the speed says you could have moved: standing in a queue, GPS jitter would otherwise add up
@@ -342,7 +350,7 @@ export function analyzeDay(date: string, pts: TrackPoint[]): DaySummary {
       distance: d,
       drop,
       maxSpeed,
-      maxAt: { t: pts[maxI].t, lat: pts[maxI].lat, lng: pts[maxI].lng },
+      maxAt: { t: pts[maxI].t, lat: pts[maxI].lat, lng: pts[maxI].lng, ...speedMargin(pts, maxI) },
       avgSpeed: moving ? d / (moving / 1000) : 0,
       primary,
       pistes: covered.length ? covered : primary ? [primary] : [],
