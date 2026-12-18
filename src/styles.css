@@ -1061,3 +1061,5 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 @media (prefers-reduced-motion: reduce) { .map-skeleton::before, .skeleton-row i { animation: none; } }
 .offline-note { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); color: var(--muted); font-size: 13px; line-height: 1.35; }
 .offline-note svg { flex: none; margin-top: 1px; color: var(--text); }
+.pass-share { margin: -6px 0 18px; }
+.pass-picture { display: block; width: 100%; height: auto; border-radius: var(--r-md); }

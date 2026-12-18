@@ -1,4 +1,8 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { renderPass, sharePicture } from '../lib/passImage';
+import { toast } from '../lib/store';
+import { Icon } from './icons';
+import { Modal } from './ui';
 import { t, kmh, locale, runsWord } from '../lib/i18n';
 import { difficultyColor, pisteById } from '../data/resort';
 import { fmtKm, fmtTime } from '../lib/geo';
@@ -25,7 +29,30 @@ export function DayPass({ day, points, name, fast }: { day: DaySummary; points: 
     fast ? [t('Lift rides', 'Liftritten'), String(lifts)] : [t('Lifts', 'Liften'), fmtKm(day.liftDistance), 'km'],
     [t('On the mountain', 'Op de berg'), day.firstLift && day.lastRun ? `${fmtTime(day.firstLift)}–${fmtTime(day.lastRun)}` : '–']
   ];
+  const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState<string | null>(null);
+  const share = async () => {
+    setBusy(true);
+    try {
+      const blob = await renderPass({
+        eyebrow: 'Mami · Zettersfeld',
+        date,
+        name,
+        stats,
+        footer: 'mami-tracker.vercel.app',
+        drawing: drawing && { w: W, h: H, lifts: drawing.lifts, runs: drawing.runs.map((r) => ({ pts: r.pts, color: r.paint, black: r.black })) },
+      });
+      const how = await sharePicture(blob, `mami-${day.date}.png`, t('My day on the mountain', 'Mijn dag op de berg'));
+      if (how === 'unsupported') setShown(URL.createObjectURL(blob)); // no share sheet here: show it, to keep or screenshot
+    } catch {
+      toast('alert', t('Could not make the picture', 'Plaatje maken lukte niet'), undefined, 4000, 'bad');
+    } finally {
+      setBusy(false);
+    }
+  };
+  useEffect(() => () => void (shown && URL.revokeObjectURL(shown)), [shown]);
   return (
+    <>
     <section className="day-pass" aria-label={t('Your day', 'Je dag')}>
       <header>
         <span className="eyebrow">Mami · Zettersfeld</span>
@@ -62,6 +89,21 @@ export function DayPass({ day, points, name, fast }: { day: DaySummary; points: 
         ))}
       </dl>
     </section>
+    <button className="btn block pass-share" onClick={share} disabled={busy}>
+      <Icon name="share" size={18} /> {busy ? t('Making the picture', 'Plaatje maken') : t('Share your day', 'Deel je dag')}
+    </button>
+    {shown && (
+      <Modal onClose={() => setShown(null)}>
+        <img src={shown} alt={t('Your day as a picture', 'Je dag als plaatje')} className="pass-picture" />
+        <p className="muted small center" style={{ margin: '10px 0 4px' }}>
+          {t('Press and hold the picture to save or send it.', 'Houd het plaatje ingedrukt om het te bewaren of te versturen.')}
+        </p>
+        <a className="btn block" href={shown} download={`mami-${day.date}.png`}>
+          {t('Download', 'Downloaden')}
+        </a>
+      </Modal>
+    )}
+    </>
   );
 }
 
@@ -89,11 +131,18 @@ function draw(day: DaySummary, pts: TrackPoint[]) {
   const runs = day.runs.map((r) => {
     const i1 = Math.min(r.i1, pts.length - 1);
     const step = Math.max(1, Math.floor((i1 - r.i0) / 120));
-    const line: string[] = [];
-    for (let i = r.i0; i <= i1; i += step) line.push(xy(pts[i]).map((v) => v.toFixed(1)).join(','));
-    line.push(xy(pts[i1]).map((v) => v.toFixed(1)).join(','));
+    const line: [number, number][] = [];
+    for (let i = r.i0; i <= i1; i += step) line.push(xy(pts[i]));
+    line.push(xy(pts[i1]));
     const diff = r.primary ? pisteById.get(r.primary)?.difficulty : undefined;
-    return { d: line.join(' '), color: diff ? (diff === 'black' ? 'var(--piste-black)' : difficultyColor[diff]) : 'var(--muted)', black: diff === 'black' };
+    return {
+      pts: line,
+      d: line.map((q) => q.map((v) => v.toFixed(1)).join(',')).join(' '),
+      color: diff ? (diff === 'black' ? 'var(--piste-black)' : difficultyColor[diff]) : 'var(--muted)',
+      // the same without CSS variables, for the picture
+      paint: diff ? difficultyColor[diff] : '#93a3bd',
+      black: diff === 'black',
+    };
   });
   const lifts = day.lifts.filter((l) => l.i1 < pts.length).map((l) => [xy(pts[l.i0]), xy(pts[l.i1])] as const);
   return { runs, lifts };
