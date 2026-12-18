@@ -190,7 +190,7 @@ run('Firebase backend with the real security rules', () => {
     expect(await denied(a.b.addVoice({ t: Date.now(), ms: 60_000, data: wavData }))).toBe(true);
     const { addDoc, collection } = await import('firebase/firestore');
     expect(await denied(addDoc(collection(db(a.app), 'voice'), { by: b.me.uid, byName: 'Bea', color: '#7CC4FF', t: Date.now(), ms: 2000, data: 'data:audio/wav;base64,AA' }))).toBe(true);
-  });
+  }, 20_000); // about a megabyte of audio through the emulator: 5 s is tight on a CI runner
 
   it('piste reports: in your own name, known states only, heard by the crew', async () => {
     const a = await person('Pim');
