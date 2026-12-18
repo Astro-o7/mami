@@ -1072,3 +1072,6 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 }
 .battery-left { margin-top: 4px; color: var(--muted); }
 .battery-left.short { color: var(--warn); font-weight: 600; }
+/* the crew's fastest today: a quiet ink tick next to your own alpenglow one */
+.speed-scale .rival { position: absolute; top: -6px; bottom: -6px; width: 2px; margin-left: -1px; background: var(--text); opacity: 0.55; border-radius: 1px; transition: left var(--dur-3) var(--ease-in-out); }
+.hero-rival { margin-top: 2px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }

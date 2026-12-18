@@ -2,7 +2,7 @@ import { reportSnow, SNOW_STATES, snowEmoji, snowLabel, todaySnow } from '../lib
 import { PocketButton } from '../components/PocketMode';
 import { InstallTip } from '../components/InstallTip';
 import { isNative } from '../lib/power';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PocketCheck } from '../components/PocketCheck';
 import { t, locale, kmh } from '../lib/i18n';
 import { Icon } from '../components/icons';
@@ -237,6 +237,19 @@ function Hero() {
   const stale = !live || Date.now() - live.t > 20_000;
   const speed = tracking && !standby && !stale ? Math.round(live!.v * 3.6) : 0;
   const top = Math.round((day?.maxSpeed ?? 0) * 3.6);
+  const stats = useStore((s) => s.stats);
+  const meId = useStore((s) => s.me?.uid);
+  const todayKey = useStore((s) => s.todayKey);
+  // the one to beat: the crew's fastest today, not you
+  const rival = useMemo(() => {
+    let best: { name: string; kmh: number } | null = null;
+    for (const m of stats) {
+      if (m.uid === meId || m.today?.date !== todayKey || !m.today.maxSpeed) continue;
+      const v = Math.round(m.today.maxSpeed * 3.6);
+      if (!best || v > best.kmh) best = { name: m.name, kmh: v };
+    }
+    return best;
+  }, [stats, meId, todayKey]);
   const nearest =
     live &&
     resort.lifts
@@ -282,7 +295,16 @@ function Hero() {
         )}
       </div>
 
-      {fast && (tracking || top > 0) && <SpeedScale v={speed} top={top} />}
+      {fast && (tracking || top > 0) && <SpeedScale v={speed} top={top} rival={rival?.kmh} />}
+      {fast && rival && (tracking || top > 0) && (
+        <div className="hero-rival">
+          {top > rival.kmh
+            ? t(`Fastest in the crew today · ${rival.name} has ${rival.kmh}`, `Snelste van de crew vandaag · ${rival.name} staat op ${rival.kmh}`)
+            : top === rival.kmh
+              ? t(`Level with ${rival.name} at ${rival.kmh} ${kmh()}`, `Gelijk met ${rival.name} op ${rival.kmh} ${kmh()}`)
+              : t(`To beat: ${rival.name} ${rival.kmh} ${kmh()} · ${rival.kmh - top} to go`, `Te verslaan: ${rival.name} ${rival.kmh} ${kmh()} · nog ${rival.kmh - top}`)}
+        </div>
+      )}
 
       <div className="hero-where">
         {tracking && live && !standby ? (
@@ -318,14 +340,15 @@ function Hero() {
  * The speed as an instrument: a flat dial with a tick every 10 km/h, the speed now as a bar in
  * the colour of the piste you're on, and a mark where today's top speed stands.
  */
-function SpeedScale({ v, top }: { v: number; top: number }) {
-  const max = Math.max(60, Math.ceil((Math.max(top, v) + 5) / 20) * 20);
+function SpeedScale({ v, top, rival }: { v: number; top: number; rival?: number }) {
+  const max = Math.max(60, Math.ceil((Math.max(top, v, rival ?? 0) + 5) / 20) * 20);
   const ticks = Array.from({ length: max / 10 + 1 }, (_, i) => i * 10);
   const pct = (x: number) => `${Math.min(100, (x / max) * 100)}%`;
   return (
     <div className="speed-scale" aria-hidden="true">
       <div className="track">
         <i className="fill" style={{ width: pct(v) }} />
+        {!!rival && <i className="rival" style={{ left: pct(rival) }} />}
         {top > 0 && <i className="top" style={{ left: pct(top) }} />}
       </div>
       <div className="ticks">
