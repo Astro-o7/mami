@@ -17,7 +17,7 @@ import { ls } from '../lib/safeStorage';
 import { liftBuddies } from '../lib/fun';
 import { PhotoWall, VoteCard } from '../components/Games';
 import { crewFeed } from '../lib/feed';
-import { dateKey, speedOn, store, useStore } from '../lib/store';
+import { dateKey, extraOn, speedOn, store, useStore } from '../lib/store';
 
 type Today = NonNullable<MemberStats['today']>;
 interface MetricDef {
@@ -50,7 +50,8 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
   const stats = useStore((s) => s.stats);
   const meetups = useStore((s) => s.meetups);
   const photos = useStore((s) => s.photos);
-  const extras = useStore((s) => !!s.settings.extras);
+  const vote = useStore((s) => extraOn(s, 'vote'));
+  const photoWall = useStore((s) => extraOn(s, 'photos'));
   const online = useOnline();
   const [tab, setTabRaw] = useState<Tab>(() => (ls.get('mami.crewTab') as Tab) || 'together');
   const setTab = (x: Tab) => (ls.set('mami.crewTab', x), setTabRaw(x));
@@ -162,16 +163,15 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
             {/* what needs an answer (walkie, meetups) first; the feed is to read */}
             <CrewFeed />
 
-            {extras && (
-              <>
-                <Section title={t('Tonight’s vote', 'Stemming van vanavond')}>
-                  <VoteCard date={todayKey} />
-                </Section>
-
-                <Section title={t('Photo wall', 'Fotomuur')} action={<span className="muted small">{photos.length}</span>}>
-                  <PhotoWall photos={photos} />
-                </Section>
-              </>
+            {vote && (
+              <Section title={t('Tonight’s vote', 'Stemming van vanavond')}>
+                <VoteCard date={todayKey} />
+              </Section>
+            )}
+            {photoWall && (
+              <Section title={t('Photo wall', 'Fotomuur')} action={<span className="muted small">{photos.length}</span>}>
+                <PhotoWall photos={photos} />
+              </Section>
             )}
           </>
         )}
@@ -514,7 +514,8 @@ function CrewFeed() {
   const meetups = useStore((s) => s.meetups);
   const lifts = useStore((s) => s.liftStatus);
   const snow = useStore((s) => s.snow);
-  const extras = useStore((s) => !!s.settings.extras);
+  const showPhotos = useStore((s) => extraOn(s, 'photos'));
+  const showSnow = useStore((s) => extraOn(s, 'snow'));
   const backend = useStore((s) => s.backend)!;
   const fast = useStore(speedOn);
   const today = dateKey();
@@ -522,8 +523,8 @@ function CrewFeed() {
   const [more, setMore] = useState(false);
   useEffect(() => backend.onJumps(today, setJumps), [backend, today]);
   const items = useMemo(
-    () => crewFeed({ date: today, me: me.uid, stats, jumps, photos: extras ? photos : [], meetups, lifts, snow: extras ? snow : [], sporty: fast, dayStart: new Date().setHours(0, 0, 0, 0) }),
-    [today, me.uid, stats, jumps, photos, meetups, lifts, snow, fast, extras]
+    () => crewFeed({ date: today, me: me.uid, stats, jumps, photos: showPhotos ? photos : [], meetups, lifts, snow: showSnow ? snow : [], sporty: fast, dayStart: new Date().setHours(0, 0, 0, 0) }),
+    [today, me.uid, stats, jumps, photos, meetups, lifts, snow, fast, showPhotos, showSnow]
   );
   if (!items.length) return null;
   return (

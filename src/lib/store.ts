@@ -36,7 +36,9 @@ export interface Settings {
   kickerReminder?: boolean;
   /** after each run, on the lift: a few spoken words about it */
   voiceCoach?: boolean;
-  /** the less used features (photos, piste reports, the vote, keeping an eye on someone, the voice coach): off unless switched on in Settings → Extra */
+  /** the less used features, each with its own switch in Settings → Extra (off unless switched on) */
+  extra?: Partial<Record<Extra, boolean>>;
+  /** the old single switch for all of them: still honoured until a feature gets its own answer */
   extras?: boolean;
   /** crew members to keep an eye on (far away, phone quiet) */
   watch?: string[];
@@ -192,6 +194,13 @@ export const SPEED_AGE = 25;
  * The sporty bits (speed, race times, jumps) as this person has them set: off by default above
  * 25. This is what gets published.
  */
+export type Extra = 'photos' | 'snow' | 'vote' | 'watch';
+
+/** Is this less used feature switched on? (Its own switch, or else the old one-for-all switch.) */
+export function extraOn(s: State, k: Extra): boolean {
+  return s.settings.extra?.[k] ?? !!s.settings.extras;
+}
+
 export function ownSpeedOn(s: State = state): boolean {
   if (s.settings.showSpeed != null) return s.settings.showSpeed;
   const y = s.me?.birthYear;

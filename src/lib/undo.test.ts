@@ -43,3 +43,15 @@ describe('undo instead of confirm', () => {
     expect(log).toEqual(['apply', 'commit']);
   });
 });
+
+describe('each extra feature has its own switch', () => {
+  it('its own answer wins; without one the old one-for-all switch decides', async () => {
+    const { extraOn } = await import('./store');
+    const st = (settings: object) => ({ ...store.get(), settings: { ...store.get().settings, ...settings } });
+    expect(extraOn(st({ extras: undefined, extra: undefined }), 'photos')).toBe(false);
+    expect(extraOn(st({ extras: true, extra: undefined }), 'vote')).toBe(true);
+    expect(extraOn(st({ extras: true, extra: { vote: false } }), 'vote')).toBe(false);
+    expect(extraOn(st({ extras: true, extra: { vote: false } }), 'photos')).toBe(true);
+    expect(extraOn(st({ extras: false, extra: { snow: true } }), 'snow')).toBe(true);
+  });
+});

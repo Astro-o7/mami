@@ -23,14 +23,15 @@ import { freshness } from '../lib/live';
 import { etaMinutes } from '../lib/meetup';
 import { routeTo, type Route } from '../lib/route';
 import type { LiveLocation, Meetup } from '../lib/backend/types';
-import { speedOn, store, useStore } from '../lib/store';
+import { extraOn, speedOn, store, useStore } from '../lib/store';
 
 export function MapScreen() {
   const me = useStore((s) => s.me)!;
   const locations = useStore((s) => s.locations);
   const meetups = useStore((s) => s.meetups);
   const photos = useStore((s) => s.photos);
-  const extras = useStore((s) => !!s.settings.extras);
+  const showPhotos = useStore((s) => extraOn(s, 'photos'));
+  const extras = useStore((s) => extraOn(s, 'watch'));
   const live = useStore((s) => s.live);
   const myActivity = useStore((s) => s.activity);
   const share = useStore((s) => s.settings.shareLocation);
@@ -180,7 +181,7 @@ export function MapScreen() {
         members={everyone}
         meUid={me.uid}
         meetups={upcoming}
-        photos={extras ? photos : []}
+        photos={showPhotos ? photos : []}
         onPhoto={(id) => store.set({ viewPhoto: id })}
         onSelect={(uid) => uid !== me.uid && selectFriend(uid)}
         onMeet={selectMeet}

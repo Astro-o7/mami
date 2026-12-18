@@ -14,7 +14,7 @@ import { resetTour } from '../components/Tour';
 import { PocketCheck } from '../components/PocketCheck';
 import { hasNativePower, speak } from '../lib/power';
 import { clearSimulated, publishStats, resetAchievements, simulateDay, stopTracking, deleteMyData, refreshJumps, KICKER_TODO } from '../lib/services';
-import { dateKey, isAdmin, SPEED_AGE, speedOn, store, toast, useStore, type MapStyle, type Settings as SettingsT } from '../lib/store';
+import { dateKey, extraOn, isAdmin, SPEED_AGE, speedOn, store, type Extra, toast, useStore, type MapStyle, type Settings as SettingsT } from '../lib/store';
 
 type GroupId = 'look' | 'profile' | 'day' | 'offline' | 'speed' | 'privacy' | 'alerts' | 'extra' | 'try' | 'admin' | 'about';
 const GROUPS: { id: GroupId; icon: IconName; label: [string, string] }[] = [
@@ -44,6 +44,12 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
   const admin = useStore(isAdmin);
   const previewParent = useStore((s) => s.previewParent);
   const set = (p: Partial<SettingsT>) => store.set({ settings: { ...settings, ...p } });
+  // one feature at a time; the others keep what the old one-for-all switch gave them
+  const setExtra = (k: Extra, v: boolean) => {
+    const st = store.get();
+    const all = Object.fromEntries((['photos', 'snow', 'vote', 'watch'] as const).map((x) => [x, extraOn(st, x)]));
+    set({ extra: { ...all, [k]: v } });
+  };
   const [active, setActive] = useState<GroupId>('look');
   const [edit, setEdit] = useState(false);
   const [pocket, setPocket] = useState(false);
@@ -324,22 +330,30 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
 
 
           <Group id="extra" title={t('Extra', 'Extra')}>
-            <Row title={t('Extra features', 'Extra functies')} sub={t('Less used, so hidden to keep Mami simple: photos (camera button, photo wall, photos on the map), piste reports after a run, the evening vote, “warn me if far away” and the voice coach.', 'Minder gebruikt, dus verstopt om Mami simpel te houden: foto’s (cameraknop, fotomuur, foto’s op de kaart), piste-meldingen na een afdaling, de stemming van de avond, “waarschuw als ver weg” en de spraakcoach.')}>
-              <Switch checked={!!settings.extras} onChange={(v) => set({ extras: v })} />
+            <div className="muted small" style={{ margin: '0 0 6px' }}>
+              {t('Less used, so off by default to keep Mami simple. Switch on what you want.', 'Minder gebruikt, dus standaard uit om Mami simpel te houden. Zet aan wat je wilt.')}
+            </div>
+            <Row title={t('Photos', 'Foto’s')} sub={t('Camera button on the ski screen, the photo wall, photos on the map and in the recap.', 'Cameraknop op het skischerm, de fotomuur, foto’s op de kaart en in het dagoverzicht.')}>
+              <Switch checked={extraOn(store.get(), 'photos')} onChange={(v) => setExtra('photos', v)} />
             </Row>
-            {settings.extras && (
-              <>
-                <Row title={t('Voice coach', 'Spraakcoach')} sub={t('After each run, once you’re on the lift: your carve score, the weaker side, top speed and sprint time, spoken in your earbuds or from your pocket.', 'Na elke afdaling, zodra je in de lift zit: je carvescore, de zwakkere kant, topsnelheid en sprinttijd, gesproken in je oortjes of uit je zak.')}>
-                  <Switch
-                    checked={!!settings.voiceCoach}
-                    onChange={(v) => {
-                      set({ voiceCoach: v });
-                      if (v) void speak(t('Voice coach on. After each run I’ll tell you how it went.', 'Spraakcoach aan. Na elke afdaling vertel ik hoe het ging.'), settings.lang ?? 'nl');
-                    }}
-                  />
-                </Row>
-              </>
-            )}
+            <Row title={t('Piste reports', 'Piste-meldingen')} sub={t('On the lift after a run: “How was it?” (icy, slushy, moguls…). The crew sees it in the feed.', 'In de lift na een afdaling: “Hoe was het?” (ijzig, papsneeuw, bulten…). De crew ziet het in de feed.')}>
+              <Switch checked={extraOn(store.get(), 'snow')} onChange={(v) => setExtra('snow', v)} />
+            </Row>
+            <Row title={t('Evening vote', 'Stemming van de avond')} sub={t('Vote for the crash, the style and the MVP of the day.', 'Stem op de crash, de stijl en de MVP van de dag.')}>
+              <Switch checked={extraOn(store.get(), 'vote')} onChange={(v) => setExtra('vote', v)} />
+            </Row>
+            <Row title={t('Warn me if far away', 'Waarschuw als ver weg')} sub={t('On a friend’s card on the map: a warning when they’re more than 800 m away or their phone goes quiet.', 'Op de kaart van een vriend: een melding als die meer dan 800 m weg is of de telefoon stil valt.')}>
+              <Switch checked={extraOn(store.get(), 'watch')} onChange={(v) => setExtra('watch', v)} />
+            </Row>
+            <Row title={t('Voice coach', 'Spraakcoach')} sub={t('After each run, once you’re on the lift: your carve score, the weaker side, top speed and sprint time, spoken in your earbuds or from your pocket.', 'Na elke afdaling, zodra je in de lift zit: je carvescore, de zwakkere kant, topsnelheid en sprinttijd, gesproken in je oortjes of uit je zak.')}>
+              <Switch
+                checked={!!settings.voiceCoach}
+                onChange={(v) => {
+                  set({ voiceCoach: v });
+                  if (v) void speak(t('Voice coach on. After each run I’ll tell you how it went.', 'Spraakcoach aan. Na elke afdaling vertel ik hoe het ging.'), settings.lang ?? 'nl');
+                }}
+              />
+            </Row>
           </Group>
 
           <Group id="try" title={t('Try out', 'Uitproberen')}>

@@ -5,7 +5,7 @@ import { Avatar, CountUp, Page, PisteName, Section, Stat } from '../components/u
 import type { MemberStats } from '../lib/backend/types';
 import { challengeFor } from '../lib/challenges';
 import { fmtKm, fmtRace, fmtTime } from '../lib/geo';
-import { dateKey, speedOn, store, useStore } from '../lib/store';
+import { dateKey, extraOn, speedOn, store, useStore } from '../lib/store';
 import { liftBuddies } from '../lib/fun';
 import { PhotoWall, VoteCard } from '../components/Games';
 
@@ -32,7 +32,8 @@ export const AWARDS: Award[] = [
 
 /** End-of-day summary: your day, the daily challenge and the crew awards. */
 export function Recap({ date, onBack, openDay }: { date: string; onBack: () => void; openDay: (d: string) => void }) {
-  const extras = useStore((s) => !!s.settings.extras);
+  const vote = useStore((s) => extraOn(s, 'vote'));
+  const showPhotos = useStore((s) => extraOn(s, 'photos'));
   const day = useStore((s) => s.days[date]);
   const stats = useStore((s) => s.stats);
   const me = useStore((s) => s.me)!;
@@ -170,16 +171,15 @@ export function Recap({ date, onBack, openDay }: { date: string; onBack: () => v
         </Section>
       )}
 
-      {extras && (
-        <>
-          <Section title={t('Vote', 'Stemmen')}>
-            <VoteCard date={date} />
-          </Section>
-
-          <Section title={t('Photos of the day', 'Foto’s van de dag')}>
-            <PhotoWall photos={photos} />
-          </Section>
-        </>
+      {vote && (
+        <Section title={t('Vote', 'Stemmen')}>
+          <VoteCard date={date} />
+        </Section>
+      )}
+      {showPhotos && (
+        <Section title={t('Photos of the day', 'Foto’s van de dag')}>
+          <PhotoWall photos={photos} />
+        </Section>
       )}
 
       {day && (

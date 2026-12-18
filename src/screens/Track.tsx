@@ -12,7 +12,7 @@ import { difficultyColor, liftById, pisteById, resort } from '../data/resort';
 import { SEG, isSprint, sprintName } from '../lib/segments';
 import { fmtDuration, fmtKm, fmtRace, fmtTime, haversine, pathLength } from '../lib/geo';
 import { EVENING_HOUR, startTracking, stopTracking } from '../lib/services';
-import { speedOn, store, useStore } from '../lib/store';
+import { extraOn, speedOn, store, useStore } from '../lib/store';
 import { challengeFor } from '../lib/challenges';
 import { useWeather, weatherIcon, weatherWarnings } from '../lib/weather';
 import { WeatherSheet, warningText } from '../components/WeatherSheet';
@@ -615,7 +615,7 @@ const EIFFEL = 330;
  * the run you just did (race time against the crew, records, fun numbers) and what's next.
  */
 function LiftView() {
-  const extras = useStore((s) => !!s.settings.extras);
+  const extras = useStore((s) => extraOn(s, 'snow'));
   const live = useStore((s) => s.live)!;
   const me = useStore((s) => s.me)!;
   const day = useStore((s) => s.days[s.todayKey]);

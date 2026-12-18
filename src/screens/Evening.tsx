@@ -7,7 +7,7 @@ import { AWARDS } from './Recap';
 import type { KickerSize, MemberStats, ParkJump } from '../lib/backend/types';
 import { fmtKm } from '../lib/geo';
 import { flight, KICKERS, spin } from '../lib/park';
-import { speedOn, toast, useStore } from '../lib/store';
+import { extraOn, speedOn, toast, useStore } from '../lib/store';
 import { useWeather, weatherIcon } from '../lib/weather';
 import { liftById } from '../data/resort';
 import { NO_QUEUE } from '../lib/queue';
@@ -27,7 +27,7 @@ interface Highlight {
  * for the group chat.
  */
 export function Evening({ date, onBack }: { date: string; onBack: () => void }) {
-  const extras = useStore((s) => !!s.settings.extras);
+  const extras = useStore((s) => extraOn(s, 'vote'));
   const me = useStore((s) => s.me)!;
   const backend = useStore((s) => s.backend)!;
   const stats = useStore((s) => s.stats);

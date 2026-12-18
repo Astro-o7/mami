@@ -21,7 +21,7 @@ import { achievementsFor, progressFor } from './achievements';
 import { challengeFor } from './challenges';
 import { saverDayEnd, saverDayStart } from './saver';
 import { achievementsFrom, airFrom, daysFrom, setAchievementsFrom } from './achieveFrom';
-import { bumpFlag, dateKey, ownSpeedOn, speedOn, store, toast, undoable } from './store';
+import { bumpFlag, dateKey, extraOn, ownSpeedOn, speedOn, store, toast, undoable } from './store';
 import { analyzeDay, currentActivity } from './tracker/analyze';
 import { Recorder, setTerrain } from './tracker/recorder';
 import { haptic } from './haptics';
@@ -474,7 +474,7 @@ let buddies = new Map<string, BuddyState>();
 /** Someone you keep an eye on got far away or went quiet: say so once. */
 export function buddyRun(now = Date.now()) {
   const { live, locations, settings } = store.get();
-  const watched = settings.extras ? (settings.watch ?? []) : [];
+  const watched = extraOn(store.get(), 'watch') ? (settings.watch ?? []) : [];
   // the crew's positions only stream while Mami is on screen (that saves battery and data), so
   // judging from old positions in the background would cry wolf
   if (!watched.length || (typeof document !== 'undefined' && document.visibilityState !== 'visible')) return;
@@ -494,7 +494,7 @@ export function buddyRun(now = Date.now()) {
  */
 export async function coachRun(now = Date.now()) {
   const s = store.get();
-  if (!s.settings.extras || !s.settings.voiceCoach || !s.tracking || s.standby || s.demo) return;
+  if (!s.settings.voiceCoach || !s.tracking || s.standby || s.demo) return;
   const day = s.days[s.todayKey];
   if (!day) return;
   const run = [...day.runs].reverse().find((r) => day.lifts.some((l) => l.start >= r.end - 2000));

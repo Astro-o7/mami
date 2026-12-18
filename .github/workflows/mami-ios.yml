@@ -92,7 +92,7 @@ jobs:
             CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=1.0.${{ github.run_number }} \
             build -quiet
       - name: Helper for the notification permission in the simulator
-        run: brew tap wix/brew >/dev/null && brew install applesimutils >/dev/null || echo "applesimutils not installed"
+        run: brew tap wix/brew >/dev/null && (brew trust wix/brew >/dev/null 2>&1 || true) && brew install applesimutils >/dev/null || echo "applesimutils not installed"
       - name: Self-test in the iOS Simulator
         if: ${{ !inputs.dev_url }}
         # on the demo version of the web part: with the real Firebase in the build, the test would
