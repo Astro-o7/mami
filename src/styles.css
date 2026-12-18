@@ -413,7 +413,24 @@ button.piste-badge { border: 0; transition: transform 0.12s, opacity 0.12s; }
 button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badge-ring), 0 0 0 4px var(--accent); }
 
 /* ---------- ski screen hero ---------- */
-.hero { padding: 6px 2px 4px; }
+.hero { padding: 6px 2px 4px; --run: var(--accent); }
+/* the instrument: a flat speed dial under the big number */
+.speed-scale { margin-top: 14px; }
+.speed-scale .track { position: relative; height: 10px; border-radius: 999px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.speed-scale .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: var(--run); transition: width var(--dur-2) var(--ease-in-out); }
+.hero.on-black .speed-scale .fill { box-shadow: 0 0 0 1.5px var(--piste-black-ring); }
+.speed-scale .top { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--glow-accent); transition: left var(--dur-3) var(--ease-in-out); }
+.speed-scale .ticks { position: relative; height: 22px; margin-top: 4px; }
+.speed-scale .ticks span { position: absolute; top: 0; transform: translateX(-50%); font: 600 13px/1 var(--font-display); color: var(--muted); font-variant-numeric: tabular-nums; }
+.speed-scale .ticks span::before { content: ''; display: block; width: 1px; height: 5px; margin: 0 auto 3px; background: var(--line-2); }
+.speed-scale .ticks span.minor::before { height: 3px; }
+.speed-scale .ticks span:first-child { transform: none; }
+.speed-scale .ticks span:first-child::before { margin-left: 0; }
+.speed-scale .ticks span:last-child { transform: translateX(-100%); }
+.speed-scale .ticks span:last-child::before { margin-right: 0; }
+/* on a piste: a thin band in its colour along the left of the instrument */
+.hero[class*='on-'] { box-shadow: inset 3px 0 0 var(--run); padding-left: 14px; border-radius: 2px; }
+.hero.on-black { box-shadow: inset 3px 0 0 var(--run), inset 4px 0 0 var(--piste-black-ring); }
 .hero-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; }
 .hero-status .live { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--muted); }
 .hero-status .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--glow-accent); animation: pulse 1.6s infinite; }

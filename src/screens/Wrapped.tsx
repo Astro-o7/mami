@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { t, kmh, locale } from '../lib/i18n';
+import { t, kmh, locale, runsWord } from '../lib/i18n';
 import { LogoMark, MOTTO } from '../brand/Logo';
 import { Icon } from '../components/icons';
 import { PisteName } from '../components/ui';
@@ -59,7 +59,7 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
           <LogoMark size={72} />
           <Big>{t('Your Zettersfeld Wrapped', 'Jouw Zettersfeld Wrapped')}</Big>
           <Small>
-            {st.days} {st.days === 1 ? t('day', 'dag') : t('days', 'dagen')} {t('on the mountain', 'op de berg')} · {st.runs} {t('runs', 'afdalingen')}
+            {st.days} {st.days === 1 ? t('day', 'dag') : t('days', 'dagen')} {t('on the mountain', 'op de berg')} · {st.runs} {runsWord(st.runs)}
           </Small>
         </>
       )

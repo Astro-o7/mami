@@ -8,7 +8,7 @@ import { t, locale, kmh } from '../lib/i18n';
 import { Icon } from '../components/icons';
 import { Modal, PisteName, Stat } from '../components/ui';
 import { Rolling, Swap, Words } from '../components/motion';
-import { liftById, pisteById, resort } from '../data/resort';
+import { difficultyColor, liftById, pisteById, resort } from '../data/resort';
 import { SEG, isSprint, sprintName } from '../lib/segments';
 import { fmtDuration, fmtKm, fmtRace, fmtTime, haversine, pathLength } from '../lib/geo';
 import { EVENING_HOUR, startTracking, stopTracking } from '../lib/services';
@@ -244,9 +244,12 @@ function Hero() {
       .map((l) => ({ l, d: haversine(live.lat, live.lng, l.path[0][0], l.path[0][1]) }))
       .sort((a, b) => a.d - b.d)[0];
   const dist = (m: number) => (m > 1000 ? `${fmtKm(m)} km` : `${Math.round(m / 10) * 10} m`);
+  // the piste you're on gives the instrument its colour: meaning, not decoration
+  const diff = tracking && !standby && live?.pi ? pisteById.get(live.pi)?.difficulty : undefined;
+  const runColor = diff ? difficultyColor[diff] : undefined;
 
   return (
-    <div className="hero">
+    <div className={`hero ${diff ? `on-${diff}` : ''}`} style={runColor ? ({ '--run': runColor } as React.CSSProperties) : undefined}>
       <div className="hero-status">
         <span className="live">
           {tracking ? (
@@ -279,6 +282,8 @@ function Hero() {
         )}
       </div>
 
+      {fast && (tracking || top > 0) && <SpeedScale v={speed} top={top} />}
+
       <div className="hero-where">
         {tracking && live && !standby ? (
           live.pi ? (
@@ -304,6 +309,31 @@ function Hero() {
         ) : (
           <span>{t('Ready when you are', 'Klaar als jij het bent')}</span>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The speed as an instrument: a flat dial with a tick every 10 km/h, the speed now as a bar in
+ * the colour of the piste you're on, and a mark where today's top speed stands.
+ */
+function SpeedScale({ v, top }: { v: number; top: number }) {
+  const max = Math.max(60, Math.ceil((Math.max(top, v) + 5) / 20) * 20);
+  const ticks = Array.from({ length: max / 10 + 1 }, (_, i) => i * 10);
+  const pct = (x: number) => `${Math.min(100, (x / max) * 100)}%`;
+  return (
+    <div className="speed-scale" aria-hidden="true">
+      <div className="track">
+        <i className="fill" style={{ width: pct(v) }} />
+        {top > 0 && <i className="top" style={{ left: pct(top) }} />}
+      </div>
+      <div className="ticks">
+        {ticks.map((k) => (
+          <span key={k} style={{ left: pct(k) }} className={k % 20 ? 'minor' : ''}>
+            {k % 20 ? '' : k}
+          </span>
+        ))}
       </div>
     </div>
   );

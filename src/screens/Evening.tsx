@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { locale, t } from '../lib/i18n';
+import { locale, t, runsWord } from '../lib/i18n';
 import { Icon, type IconName } from '../components/icons';
 import { Avatar, CountUp, Page, Section } from '../components/ui';
 import { VoteCard } from '../components/Games';
@@ -83,7 +83,7 @@ export function Evening({ date, onBack }: { date: string; onBack: () => void }) 
   const share = async () => {
     const lines = [
       `${t('Mami evening summary', 'Mami avondoverzicht')} · ${new Date(date).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}`,
-      `${today.length} ${t('skiers', 'skiërs')} · ${fmtKm(total.km)} km · ${num(total.vertical)} ${t('m down', 'm omlaag')} · ${total.runs} ${t('runs', 'afdalingen')}`,
+      `${today.length} ${t('skiers', 'skiërs')} · ${fmtKm(total.km)} km · ${num(total.vertical)} ${t('m down', 'm omlaag')} · ${total.runs} ${runsWord(total.runs)}`,
       '',
       ...highlights.map((h) => `• ${h.title}: ${h.who.me ? me.name.split(' ')[0] : h.who.name} (${h.value})`),
       ...(park ? [`• ${t('Speeltuin', 'Speeltuin')}: ${park.n} ${t('jumps', 'sprongen')}, ${t('highest', 'hoogste')} ${park.high.j.byName.split(' ')[0]} ${num(park.high.f.height, 1)} m`] : []),
@@ -120,7 +120,7 @@ export function Evening({ date, onBack }: { date: string; onBack: () => void }) 
           <span> km {t('together', 'samen')}</span>
         </div>
         <div className="muted">
-          {today.length} {t('skiers', 'skiërs')} · {num(total.vertical)} {t('m down', 'm omlaag')} · {total.runs} {t('runs', 'afdalingen')} · {total.lifts} {t('lift rides', 'liftritten')}
+          {today.length} {t('skiers', 'skiërs')} · {num(total.vertical)} {t('m down', 'm omlaag')} · {total.runs} {runsWord(total.runs)} · {total.lifts} {t('lift rides', 'liftritten')}
         </div>
         <div className="evening-faces">
           {today.slice(0, 14).map((s) => (

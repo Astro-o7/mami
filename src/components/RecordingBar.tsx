@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
-import { t } from '../lib/i18n';
+import { t, runsWord } from '../lib/i18n';
 import { fmtKm } from '../lib/geo';
 import { stopTracking } from '../lib/services';
 import { useStore } from '../lib/store';
@@ -29,7 +29,7 @@ export function RecordingBar() {
     ? t('Demo ride', 'Demorit')
     : standby
       ? t('Waiting for your first lift', 'Wacht op je eerste lift')
-      : `${t('Recording', 'Opname loopt')} · ${day?.runs.length ?? 0} ${t('runs', 'afdalingen')} · ${fmtKm(day?.skiDistance ?? 0)} km`;
+      : `${t('Recording', 'Opname loopt')} · ${day?.runs.length ?? 0} ${runsWord(day?.runs.length ?? 0)} · ${fmtKm(day?.skiDistance ?? 0)} km`;
   const stop = () => {
     if (!armed) return setArmed(true);
     setArmed(false);

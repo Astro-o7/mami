@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { t, kmh, locale } from '../lib/i18n';
+import { t, kmh, locale, runsWord } from '../lib/i18n';
 import { Icon, type IconName } from '../components/icons';
 import { Avatar, CountUp, Page, PisteName, Section, Stat } from '../components/ui';
 import type { MemberStats } from '../lib/backend/types';
@@ -24,7 +24,7 @@ interface Award {
 export const AWARDS: Award[] = [
   { icon: 'bolt', title: ['Speed of the day', 'Snelste van de dag'], pick: (t) => t.maxSpeed, speed: true, fmt: (v) => `${Math.round(v * 3.6)} ${kmh()}` },
   { icon: 'ski', title: ['Most kilometres', 'Meeste kilometers'], pick: (t) => t.skiDistance, fmt: (v) => `${fmtKm(v)} km` },
-  { icon: 'repeat', title: ['Lap machine', 'Rondjesmachine'], pick: (d) => d.runs, fmt: (v) => `${v} ${t('runs', 'afdalingen')}` },
+  { icon: 'repeat', title: ['Lap machine', 'Rondjesmachine'], pick: (d) => d.runs, fmt: (v) => `${v} ${runsWord(v)}` },
   { icon: 'sunrise', title: ['First up', 'Eerste in de lift'], pick: (t) => t.firstLift, lowest: true, fmt: (v) => fmtTime(v) },
   { icon: 'sunset', title: ['Last down', 'Laatste beneden'], pick: (t) => t.lastRun, fmt: (v) => fmtTime(v) },
   { icon: 'kids', title: ['Pannenkoeken champion', 'Pannenkoekenkampioen'], pick: (d) => d.liftCounts?.['bidner'] || undefined, fmt: (v) => `${v} ${t('rides', 'ritten')}` }

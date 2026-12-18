@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Seg } from '../components/motion';
 import type { DaySummary } from '../lib/tracker/types';
-import { t, kmh, locale } from '../lib/i18n';
+import { t, kmh, locale, runsWord } from '../lib/i18n';
 import { MapView } from '../components/MapView';
 import { Icon, type IconName } from '../components/icons';
 import { EmptyState, PisteName, Section, Stat } from '../components/ui';
@@ -111,7 +111,7 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600 }}>{new Date(d.date).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'short' })}</div>
                 <div className="muted small">
-                  {d.runs.length} {t('runs', 'afdalingen')} · {fast ? `top ${Math.round(d.maxSpeed * 3.6)} ${kmh()}` : `${fmtKm(d.skiDistance)} km`}{d.simulated ? t(' · simulated', ' · gesimuleerd') : ''}
+                  {d.runs.length} {runsWord(d.runs.length)} · {fast ? `top ${Math.round(d.maxSpeed * 3.6)} ${kmh()}` : `${fmtKm(d.skiDistance)} km`}{d.simulated ? t(' · simulated', ' · gesimuleerd') : ''}
                 </div>
               </div>
               <span className="value-cell">
@@ -170,7 +170,7 @@ function Records() {
   const rows: { icon: IconName; label: string; value: string; when: string; checked?: boolean }[] = [];
   if (fast && speedDay?.maxSpeed) rows.push({ icon: 'bolt', label: t('Top speed', 'Topsnelheid'), value: `${Math.round(speedDay.maxSpeed * 3.6)} ${kmh()}`, when: date(speedDay.maxAt?.t ?? speedDay.start), checked: speedDay.maxVerified });
   if (longRun) rows.push({ icon: 'ruler', label: t('Longest run', 'Langste afdaling'), value: `${fmtKm(longRun.distance)} km`, when: `${date(longRun.start)} · ${Math.round(longRun.drop)} m ${t('down', 'omlaag')}` });
-  if (bigDay) rows.push({ icon: 'ski', label: t('Biggest day', 'Grootste dag'), value: `${fmtKm(bigDay.skiDistance)} km`, when: `${date(bigDay.start)} · ${bigDay.runs.length} ${t('runs', 'afdalingen')}` });
+  if (bigDay) rows.push({ icon: 'ski', label: t('Biggest day', 'Grootste dag'), value: `${fmtKm(bigDay.skiDistance)} km`, when: `${date(bigDay.start)} · ${bigDay.runs.length} ${runsWord(bigDay.runs.length)}` });
   if (vertDay) rows.push({ icon: 'descent', label: t('Most vertical in a day', 'Meeste hoogtemeters op een dag'), value: `${Math.round(vertDay.vertical).toLocaleString(locale())} m`, when: date(vertDay.start) });
   if (fast && holdDay?.hold50) rows.push({ icon: 'timer', label: t('Held 50 km/h for', '50 km/u vastgehouden'), value: `${holdDay.hold50} s`, when: date(holdDay.start) });
   if (fast && jump) rows.push({ icon: 'park', label: t('Longest jump', 'Langste sprong'), value: `${(jump.ms / 1000).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s`, when: date(jump.t) });
