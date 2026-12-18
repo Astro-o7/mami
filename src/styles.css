@@ -1063,3 +1063,10 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .offline-note svg { flex: none; margin-top: 1px; color: var(--text); }
 .pass-share { margin: -6px 0 18px; }
 .pass-picture { display: block; width: 100%; height: auto; border-radius: var(--r-md); }
+
+/* snow glare, part two: phones set to "increase contrast" get firmer lines, darker grey text and no texture */
+@media (prefers-contrast: more) {
+  :root { --muted: #c3cedd; --faint: #a9b6c8; --line: rgba(255, 255, 255, 0.22); --line-2: rgba(255, 255, 255, 0.4); --contour-ink: transparent; }
+  :root[data-theme='light'] { --muted: #1f2a3c; --faint: #2e3a4e; --line: rgba(10, 18, 34, 0.28); --line-2: rgba(10, 18, 34, 0.5); --contour-ink: transparent; }
+  .card, .toast, .seg { border: 1px solid var(--line-2); }
+}
