@@ -226,3 +226,31 @@ export async function sharePicture(blob: Blob, fileName: string, title: string):
     return (e as Error)?.name === 'AbortError' ? 'cancelled' : 'unsupported';
   }
 }
+
+/**
+ * The week as a drawing: every piste you skied, in its colour, and every lift you rode, from
+ * the resort map itself (no stored tracks needed). Pistes skied more often draw on top.
+ */
+export function tripDrawing(
+  pistes: { id: string; path: readonly (readonly number[])[]; difficulty: string }[],
+  lifts: { id: string; path: readonly (readonly number[])[] }[],
+  pisteCounts: Record<string, number>,
+  liftCounts: Record<string, number>,
+  colorOf: (difficulty: string) => string,
+): PassDrawing | null {
+  const used = pistes.filter((p) => pisteCounts[p.id]).sort((a, b) => pisteCounts[a.id] - pisteCounts[b.id]);
+  const rode = lifts.filter((l) => liftCounts[l.id] && l.path.length > 1);
+  if (!used.length) return null;
+  const all = [...used.flatMap((p) => p.path), ...rode.flatMap((l) => l.path)];
+  const lat0 = all.reduce((a, q) => a + q[0], 0) / all.length;
+  const k = Math.cos((lat0 * Math.PI) / 180);
+  const n = Math.max(...all.map((q) => q[0]));
+  const w = Math.min(...all.map((q) => q[1]));
+  const xy = (q: readonly number[]): [number, number] => [(q[1] - w) * k * 1e4, (n - q[0]) * 1e4];
+  return {
+    w: 1,
+    h: 1,
+    runs: used.map((p) => ({ pts: p.path.map(xy), color: colorOf(p.difficulty), black: p.difficulty === 'black' })),
+    lifts: rode.map((l) => [xy(l.path[0]), xy(l.path[l.path.length - 1])] as const),
+  };
+}

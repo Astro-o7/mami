@@ -3,7 +3,8 @@ import { t, kmh, locale, runsWord } from '../lib/i18n';
 import { LogoMark, MOTTO } from '../brand/Logo';
 import { Icon } from '../components/icons';
 import { PisteName } from '../components/ui';
-import { liftById } from '../data/resort';
+import { difficultyColor, liftById, pisteById, resort } from '../data/resort';
+import { renderPass, sharePicture, tripDrawing } from '../lib/passImage';
 import { achievementsFor } from '../lib/achievements';
 import { fmtKm, fmtRace, pathLength } from '../lib/geo';
 import { lifetime } from '../lib/services';
@@ -24,6 +25,8 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
   const unlocked = useStore((s) => s.unlocked);
   const st = useMemo(() => lifetime(), [days]);
   const [i, setI] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState<string | null>(null);
 
   const rank = (f: (s: (typeof crew)[number]) => number) => {
     const sorted = crew.filter((s) => f(s) > 0).sort((a, b) => f(b) - f(a));
@@ -221,6 +224,33 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
   }, [i, slides.length]);
 
   const s = slides[i];
+  const shareWeek = async () => {
+    setBusy(true);
+    try {
+      const first = Object.keys(days).sort()[0];
+      const range = first ? `${new Date(first).toLocaleDateString(locale(), { day: 'numeric', month: 'long' })} – ${new Date().toLocaleDateString(locale(), { day: 'numeric', month: 'long' })}` : '';
+      const fav = favPiste ? pisteById.get(favPiste[0]) : undefined;
+      const blob = await renderPass({
+        eyebrow: 'Mami · Zettersfeld Wrapped',
+        date: range,
+        name: me.name,
+        footer: 'mami-tracker.vercel.app',
+        stats: [
+          [t('Skied', 'Geskied'), fmtKm(st.skiDistance), 'km'],
+          [t('Vertical', 'Hoogtemeters'), Math.round(st.vertical).toLocaleString(locale()), 'm'],
+          fast ? [t('Top', 'Top'), String(Math.round(st.maxSpeed * 3.6)), kmh()] : [t('Days', 'Dagen'), String(st.days)],
+          [runsWord(st.runs).replace(/^./, (c) => c.toUpperCase()), String(st.runs)],
+          fast ? [t('Days', 'Dagen'), String(st.days)] : [t('Lift rides', 'Liftritten'), String(Object.values(st.liftCounts).reduce((a, b) => a + b, 0))],
+          [t('Favourite piste', 'Favoriete piste'), fav ? String(fav.label ?? fav.number) : '–', fav ? `${favPiste![1]}×` : undefined],
+        ],
+        drawing: tripDrawing(resort.pistes, resort.lifts, st.pisteCounts, st.liftCounts, (d) => difficultyColor[d as keyof typeof difficultyColor] ?? '#93a3bd'),
+      });
+      const how = await sharePicture(blob, 'mami-wrapped.png', t('My week on Zettersfeld', 'Mijn week op Zettersfeld'));
+      if (how === 'unsupported') setShown(URL.createObjectURL(blob));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <div className="wrapped" style={{ background: s.bg }} onClick={(e) => setI((n) => (e.clientX > window.innerWidth / 3 ? Math.min(slides.length - 1, n + 1) : Math.max(0, n - 1)))}>
       <div className="wrapped-bars">
@@ -238,6 +268,23 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
       >
         <Icon name="close" size={22} />
       </button>
+      <button
+        className="wrapped-close wrapped-share"
+        aria-label={t('Share your week', 'Deel je week')}
+        disabled={busy}
+        onClick={(e) => {
+          e.stopPropagation();
+          void shareWeek();
+        }}
+      >
+        <Icon name="share" size={20} />
+      </button>
+      {shown && (
+        <div className="wrapped-picture" onClick={(e) => (e.stopPropagation(), setShown(null))}>
+          <img src={shown} alt={t('Your week as a picture', 'Je week als plaatje')} />
+          <span>{t('Press and hold to save or send. Tap to close.', 'Houd ingedrukt om te bewaren of te versturen. Tik om te sluiten.')}</span>
+        </div>
+      )}
       <div className="wrapped-body" key={i}>
         {s.body}
       </div>
