@@ -212,7 +212,7 @@ a { color: var(--accent); }
 .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .chips::-webkit-scrollbar { display: none; }
 .seg { display: flex; background: var(--seg-bg); border: 1px solid var(--line); border-radius: var(--r-md); padding: 3px; gap: 3px; }
-.seg button { flex: 1; min-height: 40px; padding: 8px 10px; border-radius: var(--r-sm); font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.seg button { flex: 1; min-height: 44px; padding: 8px 10px; border-radius: var(--r-sm); font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .seg button.on { background: var(--seg-on); color: var(--text); box-shadow: var(--seg-shadow); }
 
 /* ---------- buttons ---------- */
@@ -229,7 +229,7 @@ a { color: var(--accent); }
 .btn.xl { height: 60px; border-radius: 18px; font-size: 16.5px; }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--accent); }
 .btn.block { width: 100%; }
-.btn.sm { height: 40px; padding: 0 12px; font-size: 13px; border-radius: var(--r-sm); }
+.btn.sm { height: 44px; padding: 0 12px; font-size: 13px; border-radius: var(--r-sm); }
 .icon-btn { flex: none; width: 44px; height: 44px; border-radius: var(--r-md); display: grid; place-items: center; background: var(--glass); border: 1px solid var(--line-2); color: var(--text); backdrop-filter: blur(10px); box-shadow: var(--shadow); }
 .icon-btn svg { width: 20px; height: 20px; }
 .icon-btn.accent { background: var(--accent); color: var(--accent-ink); border: 0; }
@@ -583,7 +583,7 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .forecast { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; text-align: center; }
 .forecast > div { display: grid; justify-items: center; gap: 4px; padding: 10px 0; border-radius: var(--radius-sm); background: var(--surface-2); }
 
-.queue-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); width: 100%; text-align: left; }
+.queue-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; min-height: var(--tap); border-top: 1px solid var(--line); width: 100%; text-align: left; }
 .queue-row:first-of-type { border-top: 0; }
 .queue-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .queue-dot.short, .queue-time.short { --q: var(--good); }
@@ -1026,3 +1026,7 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .toast > div:nth-child(2) { flex: 1; min-width: 0; }
 .toast-act { flex: none; min-height: var(--tap); padding: 0 14px; margin: -6px -6px -6px 0; border-radius: var(--r-sm); background: transparent; color: var(--glow-accent); font: 700 14px/1 var(--font-ui); letter-spacing: 0.01em; }
 .toast-act:active { background: var(--glow-soft); }
+
+/* glove mode: the small Stop pill keeps its look but takes taps from a 48 px area around it */
+.rec-stop { position: relative; }
+.rec-stop::before { content: ''; position: absolute; inset: -10px -6px; }
