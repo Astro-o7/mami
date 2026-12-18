@@ -12,6 +12,7 @@ import { fmtKm, fmtRace, fmtTime, haversine } from '../lib/geo';
 import { AT_SPOT_M, travelMinutes } from '../lib/meetup';
 import { routeTo } from '../lib/route';
 import { cancelMeetup, rsvp } from '../lib/services';
+import { useOnline } from '../lib/offline';
 import { ls } from '../lib/safeStorage';
 import { liftBuddies } from '../lib/fun';
 import { PhotoWall, VoteCard } from '../components/Games';
@@ -50,6 +51,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
   const meetups = useStore((s) => s.meetups);
   const photos = useStore((s) => s.photos);
   const extras = useStore((s) => !!s.settings.extras);
+  const online = useOnline();
   const [tab, setTabRaw] = useState<Tab>(() => (ls.get('mami.crewTab') as Tab) || 'together');
   const setTab = (x: Tab) => (ls.set('mami.crewTab', x), setTabRaw(x));
   const [scope, setScope] = useState<'today' | 'all'>('today');
@@ -121,6 +123,11 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
         </button>
       </div>
 
+      {!online && (
+        <div className="offline-note" role="status">
+          <Icon name="noSignal" size={15} /> {t('No reception. You see the last known state; what you send goes out once there is signal.', 'Geen bereik. Je ziet de laatste stand; wat je verstuurt gaat mee zodra er bereik is.')}
+        </div>
+      )}
       <Seg style={{ marginBottom: 6 }}>
         {(
           [

@@ -34,6 +34,7 @@ export function MapScreen() {
   const live = useStore((s) => s.live);
   const myActivity = useStore((s) => s.activity);
   const share = useStore((s) => s.settings.shareLocation);
+  const tracking = useStore((s) => s.tracking);
   const mapStyle = useStore((s) => s.settings.mapStyle) ?? 'snow';
   const graphics = useStore((s) => s.settings.graphics) ?? 'balanced';
   const [layersOpen, setLayersOpen] = useState(false);
@@ -332,7 +333,7 @@ export function MapScreen() {
 
       {meet && !selected && <MeetCard m={meet} route={route} showRoute={showRoute} onRoute={() => setShowRoute((v) => !v)} onClose={() => setMeetSel(null)} />}
 
-      <CrewSheet favs={favs} favOnly={favOnly} onFavOnly={setFavOnly} onToggleFav={toggleFav} following={following} friends={friends} visible={share ? (live ? t('You’re visible', 'Je bent zichtbaar') : t('You’re not tracking', 'Je meet niet')) : t('You’re hidden', 'Je bent verborgen')} onFocus={(uid) => (follow(uid), selectFriend(uid))} />
+      <CrewSheet favs={favs} favOnly={favOnly} onFavOnly={setFavOnly} onToggleFav={toggleFav} following={following} friends={friends} visible={share ? (live ? t('You’re visible', 'Je bent zichtbaar') : tracking ? t('Waiting for GPS', 'Wacht op GPS') : t('You’re not tracking', 'Je meet niet')) : t('You’re hidden', 'Je bent verborgen')} onFocus={(uid) => (follow(uid), selectFriend(uid))} />
 
       {form && (
         <MeetupForm
