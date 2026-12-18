@@ -1,3 +1,4 @@
+import { crownHolders, myCrowns } from '../lib/crowns';
 import { Walkie } from '../components/Walkie';
 import { useEffect, useMemo, useState } from 'react';
 import { Panel, Rolling, Seg, Swap, Words } from '../components/motion';
@@ -90,6 +91,9 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
           .filter((s) => s.bestByPiste[piste])
           .map((s) => ({ s, v: s.bestByPiste[piste].speed, t: s.bestByPiste[piste].t }))
           .sort((x, y) => y.v - x.v);
+
+  const crowns = useMemo(() => crownHolders(stats), [stats]);
+  const mine = myCrowns(crowns, me.uid);
 
   const buddies = useMemo(() => {
     const since = scope === 'today' ? new Date().setHours(0, 0, 0, 0) : 0;
@@ -267,9 +271,18 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                   {resort.pistes.filter((p) => slopeBy !== 'sprint' || sprintFor(p.id)).map((p) => (
                     <button key={p.id} className={`piste-badge ${p.difficulty} ${piste === p.id ? 'on' : ''}`} style={{ background: difficultyColor[p.difficulty], opacity: piste === p.id ? 1 : 0.55 }} onClick={() => setPiste(p.id)} aria-label={pisteTitle(p)}>
                       {p.label}
+                      {slopeBy === 'time' && crowns.get(p.id)?.uid === me.uid && <Icon name="crown" size={11} className="badge-crown" />}
                     </button>
                   ))}
                 </div>
+                {slopeBy === 'time' && crowns.size > 0 && (
+                  <div className="muted small crown-line">
+                    <Icon name="crown" size={15} />
+                    {mine.length
+                      ? t(`You hold ${mine.length} of ${crowns.size} crowns: the crew's fastest run on that piste.`, `Je hebt ${mine.length} van de ${crowns.size} kroontjes: de snelste afdaling van de crew op die piste.`)
+                      : t(`Fastest top to bottom on a piste wins its crown. ${crowns.size} taken so far, none yours yet.`, `De snelste van boven tot beneden krijgt de kroon van die piste. ${crowns.size} vergeven, nog geen van jou.`)}
+                  </div>
+                )}
                 {slopeBy === 'sprint' && sprintFor(piste) && (
                   <div className="muted small" style={{ padding: '2px 4px 6px' }}>
                     {sprintName(pisteById.get(piste)?.nick ?? pisteById.get(piste)?.name ?? '')}: {t(`the steepest ${SPRINT_M} m, ${sprintFor(piste)!.drop} m down. Timed by itself on every run past it.`, `de steilste ${SPRINT_M} m, ${sprintFor(piste)!.drop} m omlaag. Wordt los geklokt bij elke afdaling erlangs.`)}
@@ -282,7 +295,10 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                     <Rank i={i} />
                     <Avatar uid={s.uid} name={s.name} color={s.color} />
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontWeight: 600 }}>{s.uid === me.uid ? t('You', 'Jij') : s.name}</div>
+                      <div style={{ fontWeight: 600 }}>
+                        {s.uid === me.uid ? t('You', 'Jij') : s.name}
+                        {slopeBy === 'time' && i === 0 && <Icon name="crown" size={14} className="row-crown" aria-label={t('Crown', 'Kroon')} />}
+                      </div>
                       <div className="muted small">{new Date(at).toLocaleDateString(locale(), { weekday: 'short' })} {fmtTime(at)}</div>
                     </div>
                     <div className="value-cell">

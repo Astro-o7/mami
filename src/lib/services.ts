@@ -1,7 +1,7 @@
 import { del, get, ls, set } from './safeStorage';
 import { t, locale, kmh } from './i18n';
 import { getBackend } from './backend';
-import { fmtKm, haversine } from './geo';
+import { fmtKm, fmtRace, haversine } from './geo';
 import { askNotifications, batteryNow, hasNativePower, showNotification, drainBattery, drainFixes, drainJumps, drainTurns, speak, startTurns, stopTurns, hideOngoing, onStopTap, showOngoing, startJumps, stopJumps, watchBattery } from './power';
 import { addBatterySamples, clearBatteryLog } from './batteryLog';
 import { nearPark } from './park';
@@ -26,6 +26,7 @@ import { analyzeDay, currentActivity } from './tracker/analyze';
 import { Recorder, setTerrain } from './tracker/recorder';
 import { haptic } from './haptics';
 import { crewTopNews, speedRecordNews } from './speedRecord';
+import { crownNews } from './crowns';
 import { heightAt, loadDem } from './dem';
 import { noisyFix, rng, simulateFixes, skier, type SimState } from './tracker/sim';
 import { startFixSource, STILL_DISTANCE, type FixSource, type GpsMode } from './tracker/source';
@@ -858,11 +859,38 @@ function onCrewStats(stats: MemberStats[]) {
   lastStats = stats;
   store.set({ stats });
   if (!speedOn(s) || s.demo) return;
+  checkCrowns(stats, s.me?.uid);
   const key = `mami.crewTop.${s.todayKey}`;
   const news = crewTopNews(prev, stats, s.me?.uid, s.todayKey, Number(ls.get(key) ?? 0));
   if (!news) return;
   ls.set(key, String(news.kmh));
   toast('bolt', t(`${news.name} is fastest today`, `${news.name} is nu de snelste vandaag`), t(`${news.kmh} ${kmh()} · the top was ${news.was}`, `${news.kmh} ${kmh()} · de top was ${news.was}`), 5000);
+}
+
+/** Crowns (crew's fastest full run per piste): say when you win one, and when one is taken from you. */
+function checkCrowns(stats: MemberStats[], me: string | undefined) {
+  const key = 'mami.crowns';
+  let held: string[] | null = null;
+  try {
+    const raw = ls.get(key);
+    held = raw ? JSON.parse(raw) : null;
+  } catch {
+    held = null;
+  }
+  const news = crownNews(held, stats, me);
+  if (!news) return;
+  ls.set(key, JSON.stringify(news.now));
+  const label = (id: string) => pisteById.get(id)?.label ?? id;
+  for (const { piste, by } of news.lost.slice(0, 2)) {
+    const title = t(`${by.name.split(' ')[0]} took your crown on ${label(piste)}`, `${by.name.split(' ')[0]} pakte je kroon op ${label(piste)}`);
+    const body = t(`${fmtRace(by.ms)} top to bottom. Win it back?`, `${fmtRace(by.ms)} van boven tot beneden. Terugpakken?`);
+    toast('crown', title, body, 6000);
+    if (isHidden()) void showNotification({ id: `crown-${piste}`, title, body });
+  }
+  if (news.won.length) {
+    const names = news.won.map(label).join(', ');
+    toast('crown', t(`Crown on ${names}`, `Kroon op ${names}`), t('Fastest of the crew top to bottom', 'Snelste van de crew van boven tot beneden'), 5000);
+  }
 }
 
 async function finalizeToday() {
