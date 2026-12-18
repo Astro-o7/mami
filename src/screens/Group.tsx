@@ -117,7 +117,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
           </div>
           <Words as="h1" text="Crew" />
         </div>
-        <button className="btn sm primary" onClick={() => setForm(true)}>
+        <button className="btn sm" onClick={() => setForm(true)}>
           <Icon name="plus" size={16} /> {t('Meetup', 'Afspraak')}
         </button>
       </div>
