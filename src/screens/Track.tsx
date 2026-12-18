@@ -24,7 +24,7 @@ import { DEFAULT_LIFT_ALERTS, lastRideAt, lastRideOf, reportLift, stateLabel, to
 import { ago } from '../lib/place';
 
 export function Track({ openDay, openCrew }: { openDay: (date: string) => void; openCrew: () => void }) {
-  const extras = useStore((s) => !!s.settings.extras);
+  const extras = useStore((s) => extraOn(s, 'photos'));
   const me = useStore((s) => s.me)!;
   const tracking = useStore((s) => s.tracking);
   const demo = useStore((s) => s.demo);
@@ -167,30 +167,8 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
       <InstallTip />
       {!isNative() && !demo && <PocketButton />}
 
-      {!onLift && new Date().getHours() >= EVENING_HOUR && (
-        <button className="card next-up evening-card" style={{ marginTop: 12 }} onClick={() => store.set({ overlay: { kind: 'evening', date: todayKey } })}>
-          <span className="count">
-            <Icon name="sunset" size={26} />
-          </span>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <b style={{ display: 'block', fontSize: 16 }}>{t('Evening summary', 'Avondoverzicht')}</b>
-            <span className="muted small">{t('The crew’s day, the winners and tomorrow’s weather', 'De dag van de crew, de winnaars en het weer van morgen')}</span>
-          </span>
-          <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
-        </button>
-      )}
-      {!onLift && <ParkCard />}
-      {!onLift && <LiftsCard />}
-      {!onLift && <NextUp onOpen={openCrew} />}
-      <Collected />
-      <ChallengeCard />
-
-      {!tracking && !!day?.runs.length && (
-        <button className="btn block" style={{ marginTop: 10 }} onClick={() => store.set({ overlay: { kind: 'recap', date: todayKey } })}>
-          <Icon name="trophy" size={18} /> {t('Today’s recap and crew awards', 'Dagoverzicht en crew-awards')}
-        </button>
-      )}
-
+      {/* by how often it's needed: today's runs and speed graph, then what's coming up (a meetup,
+         the evening), then what depends on where you are (park, lifts), then the day's challenge */}
       {!!day?.runs.length && (
         <button className="card list-item" style={{ marginTop: 10, padding: '12px 14px' }} onClick={() => openDay(todayKey)}>
           <div className="ico-tile">
@@ -203,6 +181,27 @@ export function Track({ openDay, openCrew }: { openDay: (date: string) => void; 
           <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
         </button>
       )}
+      {!onLift && <NextUp onOpen={openCrew} />}
+      {!onLift && new Date().getHours() >= EVENING_HOUR && (
+        <button className="card next-up evening-card" style={{ marginTop: 12 }} onClick={() => store.set({ overlay: { kind: 'evening', date: todayKey } })}>
+          <span className="count">
+            <Icon name="sunset" size={26} />
+          </span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <b style={{ display: 'block', fontSize: 16 }}>{t('Evening summary', 'Avondoverzicht')}</b>
+            <span className="muted small">{t('The crew’s day, the winners and tomorrow’s weather', 'De dag van de crew, de winnaars en het weer van morgen')}</span>
+          </span>
+          <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
+        </button>
+      )}
+      {!tracking && !!day?.runs.length && (
+        <button className="btn block" style={{ marginTop: 10 }} onClick={() => store.set({ overlay: { kind: 'recap', date: todayKey } })}>
+          <Icon name="trophy" size={18} /> {t('Today’s recap and crew awards', 'Dagoverzicht en crew-awards')}
+        </button>
+      )}
+      {!onLift && <ParkCard />}
+      {!onLift && <LiftsCard />}
+      <ChallengeCard />
 
       {tracking ? (
         <div style={{ marginTop: 22 }}>
@@ -428,21 +427,26 @@ function LiftsCard() {
   const all = useStore((s) => s.liftStatus);
   const watched = useStore((s) => s.settings.liftAlerts) ?? DEFAULT_LIFT_ALERTS;
   const [pick, setPick] = useState<string | null>(null);
+  const [every, setEvery] = useState(false);
   const qs = new Map(liftQueues(stats, locations).map((q) => [q.lift, q]));
   const status = todayStatus(all);
-  const ids = resort.lifts.map((l) => l.id).filter((id) => !NO_QUEUE.has(id)).filter((id) => watched.includes(id) || qs.has(id) || (status.get(id)?.state ?? 'open') !== 'open');
+  // only lifts with news from the crew; the lifts you follow come out when you want to report one
+  const news = (id: string) => qs.has(id) || (status.get(id)?.state ?? 'open') !== 'open';
+  const ids = resort.lifts.map((l) => l.id).filter((id) => !NO_QUEUE.has(id)).filter((id) => news(id) || (every && watched.includes(id)));
   // the next last ride among the lifts you follow, from an hour before
   const soonest = watched
     .map((id) => ({ hhmm: lastRideOf(id), ms: lastRideAt(lastRideOf(id)) - Date.now() }))
     .filter((x) => x.ms > 0 && x.ms <= 60 * 60_000)
     .sort((a, b) => a.ms - b.ms)[0];
-  if (!ids.length) return null;
   return (
     <div className="card" style={{ marginTop: 12 }}>
-      <div className="between" style={{ marginBottom: 6 }}>
+      <div className="between" style={{ marginBottom: ids.length || soonest ? 6 : 0 }}>
         <b>{t('Lifts now', 'Liften nu')}</b>
-        <span className="muted small">{t('tap to report', 'tik om te melden')}</span>
+        <button className="btn sm ghost" style={{ marginRight: -8 }} onClick={() => setEvery((x) => !x)} aria-expanded={every}>
+          {every ? t('Done', 'Klaar') : t('Report a lift', 'Lift melden')}
+        </button>
       </div>
+      {!ids.length && !soonest && <div className="muted small">{t('No news from the crew: all running as far as we know.', 'Geen nieuws van de crew: alles draait, voor zover we weten.')}</div>}
       {soonest && (
         <div className="last-ride-note">
           <Icon name="clock" size={14} /> {t('Last ride', 'Laatste rit')} {soonest.hhmm} · {t('in', 'over')} {Math.ceil(soonest.ms / 60_000)} min
@@ -551,29 +555,6 @@ function ParkCard() {
       </span>
       <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
     </button>
-  );
-}
-
-/** Today's pistes as round signs, in the order you first skied them (like stamps on a pass). */
-function Collected() {
-  const day = useStore((s) => s.days[s.todayKey]);
-  const ids: string[] = [];
-  for (const r of day?.runs ?? []) for (const id of [...r.pistes, r.primary ?? '']) if (id && pisteById.has(id) && !ids.includes(id)) ids.push(id);
-  if (!ids.length) return null;
-  return (
-    <div className="card" style={{ marginTop: 12 }}>
-      <div className="between" style={{ marginBottom: 12 }}>
-        <b>{t('Skied today', 'Vandaag gedaan')}</b>
-        <span className="muted small">
-          {ids.length} {t('of', 'van')} {resort.pistes.length}
-        </span>
-      </div>
-      <div className="collected">
-        {ids.map((id) => (
-          <PisteName key={id} id={id} />
-        ))}
-      </div>
-    </div>
   );
 }
 

@@ -81,6 +81,27 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
         )}
       </Section>
 
+      {/* your days first: opening one is what this page is mostly for */}
+      <Section title={t('Days', 'Dagen')}>
+        <div className="card tight">
+          {list.map((d) => (
+            <button key={d.date} className="list-item" onClick={() => openDay(d.date)}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 600 }}>{new Date(d.date).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'short' })}</div>
+                <div className="muted small">
+                  {d.runs.length} {runsWord(d.runs.length)} · {fast ? `top ${Math.round(d.maxSpeed * 3.6)} ${kmh()}` : `${fmtKm(d.skiDistance)} km`}{d.simulated ? t(' · simulated', ' · gesimuleerd') : ''}
+                </div>
+              </div>
+              <span className="value-cell">
+                {fmtKm(d.skiDistance)}
+                <small>km</small>
+              </span>
+              <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
+            </button>
+          ))}
+        </div>
+      </Section>
+
       {list.length > 1 && <DayChart list={list} openDay={openDay} />}
 
       <Records />
@@ -104,25 +125,6 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
         </Section>
       )}
 
-      <Section title={t('Days', 'Dagen')}>
-        <div className="card tight">
-          {list.map((d) => (
-            <button key={d.date} className="list-item" onClick={() => openDay(d.date)}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 600 }}>{new Date(d.date).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'short' })}</div>
-                <div className="muted small">
-                  {d.runs.length} {runsWord(d.runs.length)} · {fast ? `top ${Math.round(d.maxSpeed * 3.6)} ${kmh()}` : `${fmtKm(d.skiDistance)} km`}{d.simulated ? t(' · simulated', ' · gesimuleerd') : ''}
-                </div>
-              </div>
-              <span className="value-cell">
-                {fmtKm(d.skiDistance)}
-                <small>km</small>
-              </span>
-              <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
-            </button>
-          ))}
-        </div>
-      </Section>
 
       <Section title={t('Pistes done', 'Pistes gedaan')} action={<span className="muted small num">{done.size} / {resort.pistes.length}</span>}>
         <div className="map-mini" style={{ height: 260 }}>

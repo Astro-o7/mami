@@ -14,8 +14,8 @@ const STEPS: { icon: IconName; title: [string, string]; body: [string, string] }
     icon: 'ski',
     title: ['Ski: it measures by itself', 'Ski: meet vanzelf'],
     body: [
-      'From your first lift Mami records your runs, speed and race times. Phone in your pocket, nothing to press. Lifts now and the weather are there too.',
-      'Vanaf je eerste lift neemt Mami je afdalingen, snelheid en racetijden op. Telefoon in je zak, niets indrukken. Hier zie je ook de liften en het weer.'
+      'From your first lift Mami records your runs, speed and race times. Phone in your pocket, nothing to press. The weather and lift news are there too.',
+      'Vanaf je eerste lift neemt Mami je afdalingen, snelheid en racetijden op. Telefoon in je zak, niets indrukken. Hier zie je ook het weer en liftnieuws.'
     ]
   },
   {
@@ -27,11 +27,19 @@ const STEPS: { icon: IconName; title: [string, string]; body: [string, string] }
     ]
   },
   {
+    icon: 'trophy',
+    title: ['Rankings: who is fastest', 'Ranglijst: wie is het snelst'],
+    body: [
+      'Top speed, distance, jumps and more, today or the whole trip. Per piste the fastest run wins its crown.',
+      'Topsnelheid, afstand, sprongen en meer, vandaag of de hele reis. Per piste krijgt de snelste afdaling de kroon.'
+    ]
+  },
+  {
     icon: 'users',
     title: ['Crew: together', 'Crew: samen'],
     body: [
-      'Meetups, the evening vote, the photo wall and the rankings. Every evening from 17:00 there’s a summary of the day.',
-      'Afspraken, de stemming van de avond, de fotomuur en de ranglijsten. Elke avond vanaf 17:00 staat er een overzicht van de dag klaar.'
+      'The walkie-talkie, meetups and what happened today. Every evening from 17:00 there’s a summary of the day.',
+      'De walkietalkie, afspraken en wat er vandaag gebeurde. Elke avond vanaf 17:00 staat er een overzicht van de dag klaar.'
     ]
   },
   {
@@ -44,7 +52,7 @@ const STEPS: { icon: IconName; title: [string, string]; body: [string, string] }
   }
 ];
 
-/** A short welcome after signing in: what each tab is for, in four steps. */
+/** A short welcome after signing in: what each tab is for, in five steps. */
 export function Tour({ onClose }: { onClose: () => void }) {
   const [i, setI] = useState(0);
   const step = STEPS[i];

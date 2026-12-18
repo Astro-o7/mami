@@ -14,7 +14,6 @@ import { AT_SPOT_M, travelMinutes } from '../lib/meetup';
 import { routeTo } from '../lib/route';
 import { cancelMeetup, rsvp } from '../lib/services';
 import { useOnline } from '../lib/offline';
-import { ls } from '../lib/safeStorage';
 import { liftBuddies } from '../lib/fun';
 import { PhotoWall, VoteCard } from '../components/Games';
 import { crewFeed } from '../lib/feed';
@@ -44,9 +43,9 @@ const METRICS: MetricDef[] = [
 const SPEED_METRICS = new Set(['speed', 'avg', 'air']);
 
 type Tab = 'together' | 'ranks';
-const TAB_ORDER: Tab[] = ['together', 'ranks'];
 
-export function Group({ onShowMap }: { onShowMap: () => void }) {
+/** The crew, as two tabs of their own: what's happening together, and how everyone ranks. */
+export function Group({ onShowMap, view }: { onShowMap: () => void; view: Tab }) {
   const me = useStore((s) => s.me)!;
   const stats = useStore((s) => s.stats);
   const meetups = useStore((s) => s.meetups);
@@ -54,8 +53,8 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
   const vote = useStore((s) => extraOn(s, 'vote'));
   const photoWall = useStore((s) => extraOn(s, 'photos'));
   const online = useOnline();
-  const [tab, setTabRaw] = useState<Tab>(() => (ls.get('mami.crewTab') as Tab) || 'together');
-  const setTab = (x: Tab) => (ls.set('mami.crewTab', x), setTabRaw(x));
+  const tab = view;
+  const buddiesOn = useStore((s) => extraOn(s, 'buddies'));
   const [scope, setScope] = useState<'today' | 'all'>('today');
   const [allMetrics, setAllMetrics] = useState(false);
   const [openMetric, setOpenMetric] = useState<string | null>(null);
@@ -121,11 +120,13 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
           <div className="muted small" style={{ fontWeight: 500 }}>
             Snow happy together · {stats.length} {t('in the crew', 'in de crew')}
           </div>
-          <Words as="h1" text="Crew" />
+          <Words as="h1" text={tab === 'ranks' ? t('Rankings', 'Ranglijst') : 'Crew'} />
         </div>
-        <button className="btn sm" onClick={() => setForm(true)}>
-          <Icon name="plus" size={16} /> {t('Meetup', 'Afspraak')}
-        </button>
+        {tab === 'together' && (
+          <button className="btn sm" onClick={() => setForm(true)}>
+            <Icon name="plus" size={16} /> {t('Meetup', 'Afspraak')}
+          </button>
+        )}
       </div>
 
       {!online && (
@@ -133,20 +134,8 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
           <Icon name="noSignal" size={15} /> {t('No reception. You see the last known state; what you send goes out once there is signal.', 'Geen bereik. Je ziet de laatste stand; wat je verstuurt gaat mee zodra er bereik is.')}
         </div>
       )}
-      <Seg style={{ marginBottom: 6 }}>
-        {(
-          [
-            ['together', t('Together', 'Samen')],
-            ['ranks', t('Rankings', 'Ranglijst')]
-          ] as [Tab, string][]
-        ).map(([id, label]) => (
-          <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
-            {label}
-          </button>
-        ))}
-      </Seg>
 
-      <Panel id={tab} index={TAB_ORDER.indexOf(tab)}>
+      <>
         {tab === 'together' && (
           <>
             <OnMountain onMap={onShowMap} />
@@ -318,6 +307,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
             </Section>
             )}
 
+            {buddiesOn && (
             <Section title={t('Lift buddies', 'Liftmaatjes')} action={scopeToggle}>
               <div className="card tight">
                 {myBuddies.length === 0 && <div className="empty small">{t('Nobody shared a chair with you yet. Ride with someone and they show up here.', 'Nog niemand zat met jou in een stoeltje. Neem er een samen en die verschijnt hier.')}</div>}
@@ -349,9 +339,10 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                 )}
               </div>
             </Section>
+            )}
           </>
         )}
-      </Panel>
+      </>
 
       {form && <MeetupForm onClose={() => setForm(false)} />}
     </div>

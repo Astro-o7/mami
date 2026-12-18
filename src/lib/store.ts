@@ -92,7 +92,7 @@ export interface State {
   /** pocket mode for the location test */
   pocketTest?: boolean;
   /** asks the app to switch to a tab (from a page that isn't the tab bar) */
-  goTab?: 'ski' | 'map' | 'crew' | 'me';
+  goTab?: 'ski' | 'map' | 'ranks' | 'crew' | 'me';
   /** a meetup to open on the map (from its card in Crew) */
   mapMeet?: string;
   /** achievements just unlocked, to celebrate one by one */
@@ -194,7 +194,7 @@ export const SPEED_AGE = 25;
  * The sporty bits (speed, race times, jumps) as this person has them set: off by default above
  * 25. This is what gets published.
  */
-export type Extra = 'photos' | 'snow' | 'vote' | 'watch';
+export type Extra = 'photos' | 'snow' | 'vote' | 'watch' | 'buddies';
 
 /** Is this less used feature switched on? (Its own switch, or else the old one-for-all switch.) */
 export function extraOn(s: State, k: Extra): boolean {

@@ -20,6 +20,8 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
   const progress = useMemo(() => achievementProgress(), [days, flags, unlocked, air, crew]);
   const [edit, setEdit] = useState(false);
   const [detail, setDetail] = useState<Achievement | null>(null);
+  // one collection open at a time; 37 medals at once buried everything under them
+  const [openSet, setOpenSet] = useState<string | null>(null);
   const fast = useStore(speedOn);
   const achs = useMemo(() => achievementsFor(fast), [fast]);
   const count = achs.filter((a) => unlocked[a.id]).length;
@@ -78,8 +80,8 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
           if (!list.length) return null;
           const got = list.filter((a) => unlocked[a.id]).length;
           return (
-            <div key={c.id} className="ach-collection">
-              <div className="ach-head">
+            <div key={c.id} className={`ach-collection ${openSet === c.id ? 'open' : ''}`}>
+              <button className="ach-head" onClick={() => setOpenSet(openSet === c.id ? null : c.id)} aria-expanded={openSet === c.id}>
                 <Icon name={c.icon} size={16} />
                 <b>{t(...c.title)}</b>
                 <span className="muted small num">
@@ -88,7 +90,9 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
                 <span className="ach-bar" aria-hidden="true">
                   <i style={{ width: `${(got / list.length) * 100}%` }} />
                 </span>
-              </div>
+                <Icon name="chevron" size={14} className="ach-chev" />
+              </button>
+              {openSet === c.id && (
               <div className="ach-grid">
                 {list
                   .slice()
@@ -97,6 +101,7 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
                     <Medal key={a.id} a={a} p={unlocked[a.id] ? 1 : progress[a.id] ?? 0} onClick={() => setDetail(a)} />
                   ))}
               </div>
+              )}
             </div>
           );
         })}

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { m } from 'motion/react';
 import { t } from './lib/i18n';
 import { LogoMark, Wordmark } from './brand/Logo';
-import { IconGauge, IconMap, IconUser, IconUsers } from './components/icons';
+import { IconGauge, IconMap, IconTrophy, IconUser, IconUsers } from './components/icons';
 import { Toasts } from './components/ui';
 import { store, useStore } from './lib/store';
 import { ls } from './lib/safeStorage';
@@ -30,10 +30,12 @@ import { RecordingBar } from './components/RecordingBar';
 import { Celebration } from './components/Celebration';
 import { PhotoViewer } from './components/Games';
 
-type Tab = 'ski' | 'map' | 'crew' | 'me';
+// By how often each is used: the live speed first, then where everyone is, how you rank, the crew, you.
+type Tab = 'ski' | 'map' | 'ranks' | 'crew' | 'me';
 const TABS: { id: Tab; label: [string, string]; Icon: typeof IconGauge }[] = [
   { id: 'ski', label: ['Ski', 'Ski'], Icon: IconGauge },
   { id: 'map', label: ['Map', 'Kaart'], Icon: IconMap },
+  { id: 'ranks', label: ['Ranks', 'Ranglijst'], Icon: IconTrophy },
   { id: 'crew', label: ['Crew', 'Crew'], Icon: IconUsers },
   { id: 'me', label: ['Me', 'Ik'], Icon: IconUser }
 ];
@@ -101,7 +103,8 @@ export function App() {
       <RecordingBar />
       {tab === 'ski' && <Track openDay={setDay} openCrew={() => setTab('crew')} />}
       {tab === 'map' && <MapScreen />}
-      {tab === 'crew' && <Group onShowMap={() => setTab('map')} />}
+      {tab === 'ranks' && <Group key="ranks" view="ranks" onShowMap={() => setTab('map')} />}
+      {tab === 'crew' && <Group key="crew" view="together" onShowMap={() => setTab('map')} />}
       {tab === 'me' && <Me openDay={setDay} />}
 
       <nav className="nav">

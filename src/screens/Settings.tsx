@@ -47,7 +47,7 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
   // one feature at a time; the others keep what the old one-for-all switch gave them
   const setExtra = (k: Extra, v: boolean) => {
     const st = store.get();
-    const all = Object.fromEntries((['photos', 'snow', 'vote', 'watch'] as const).map((x) => [x, extraOn(st, x)]));
+    const all = Object.fromEntries((['photos', 'snow', 'vote', 'watch', 'buddies'] as const).map((x) => [x, extraOn(st, x)]));
     set({ extra: { ...all, [k]: v } });
   };
   const [active, setActive] = useState<GroupId>('look');
@@ -344,6 +344,9 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
             </Row>
             <Row title={t('Warn me if far away', 'Waarschuw als ver weg')} sub={t('On a friend’s card on the map: a warning when they’re more than 800 m away or their phone goes quiet.', 'Op de kaart van een vriend: een melding als die meer dan 800 m weg is of de telefoon stil valt.')}>
               <Switch checked={extraOn(store.get(), 'watch')} onChange={(v) => setExtra('watch', v)} />
+            </Row>
+            <Row title={t('Lift buddies', 'Liftmaatjes')} sub={t('In Rankings: who you shared the most chairs with, and the crew’s closest duo.', 'In Ranglijst: met wie je het vaakst in een stoeltje zat, en het hechtste duo van de crew.')}>
+              <Switch checked={extraOn(store.get(), 'buddies')} onChange={(v) => setExtra('buddies', v)} />
             </Row>
             <Row title={t('Voice coach', 'Spraakcoach')} sub={t('After each run, once you’re on the lift: your carve score, the weaker side, top speed and sprint time, spoken in your earbuds or from your pocket.', 'Na elke afdaling, zodra je in de lift zit: je carvescore, de zwakkere kant, topsnelheid en sprinttijd, gesproken in je oortjes of uit je zak.')}>
               <Switch

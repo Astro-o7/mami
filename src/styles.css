@@ -175,7 +175,7 @@ a { color: var(--accent); }
   position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
   width: 100%; max-width: 560px; z-index: 1000;
   height: calc(var(--nav-h) + var(--safe-b)); padding: 6px 8px calc(6px + var(--safe-b));
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   border-top: 1px solid var(--line);
 }
@@ -866,7 +866,10 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 /* ---------- achievements: collections, tiers, rarity ---------- */
 :root { --tier-bronze: #c9834a; --tier-silver: #9aa7b8; --tier-gold: var(--gold); }
 .ach-collection { margin-bottom: 16px; }
-.ach-head { display: flex; align-items: center; gap: 8px; margin: 2px 2px 8px; }
+.ach-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--tap); margin: 0; padding: 0 2px; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
+.ach-collection.open .ach-head { margin-bottom: 8px; }
+.ach-chev { color: var(--faint) !important; transition: transform var(--dur-fast, .15s); }
+.ach-collection.open .ach-chev { transform: rotate(90deg); }
 .ach-head svg { color: var(--accent); }
 .ach-bar { flex: 1; height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; margin-left: 4px; }
 .ach-bar i { display: block; height: 100%; background: var(--gold); border-radius: 4px; transition: width var(--dur-3) var(--ease-out); }

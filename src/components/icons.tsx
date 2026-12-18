@@ -106,6 +106,7 @@ const mk = (name: IconName) => (p: SVGProps<SVGSVGElement>) => <Icon name={name}
 export const IconGauge = mk('gauge');
 export const IconMap = mk('map');
 export const IconUsers = mk('users');
+export const IconTrophy = mk('trophy');
 export const IconChart = mk('chart');
 export const IconUser = mk('user');
 export const IconLocate = mk('locate');

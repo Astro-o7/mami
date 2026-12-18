@@ -254,7 +254,7 @@ async function phaseTour(): Promise<Check[]> {
     'map-3d': () => (tab('Map', 'Kaart'), setTimeout(() => byText('.view-toggle button', '3D')?.click(), 300)),
     'map-2d': () => byText('.view-toggle button', '2D')?.click(),
     crew: () => tab('Crew'),
-    ranks: () => byText('button', 'Rankings', 'Ranglijst')?.click(),
+    ranks: () => tab('Ranks', 'Ranglijst'),
     me: () => tab('Me', 'Ik'),
     settings: () => document.querySelector<HTMLElement>('button[aria-label="Settings"], button[aria-label="Instellingen"]')?.click()
   };
