@@ -25,6 +25,7 @@ import { bumpFlag, dateKey, ownSpeedOn, speedOn, store, toast, undoable } from '
 import { analyzeDay, currentActivity } from './tracker/analyze';
 import { Recorder, setTerrain } from './tracker/recorder';
 import { haptic } from './haptics';
+import { speedRecordNews } from './speedRecord';
 import { heightAt, loadDem } from './dem';
 import { noisyFix, rng, simulateFixes, skier, type SimState } from './tracker/sim';
 import { startFixSource, STILL_DISTANCE, type FixSource, type GpsMode } from './tracker/source';
@@ -707,6 +708,7 @@ function onPoint(fix: RawFix) {
     daysDirty = true;
     store.set((st) => ({ days: { ...st.days, [st.todayKey]: day } }));
     checkChallenge(day);
+    if (s.activity !== 'ski' && !s.demo) checkSpeedRecord(day);
     // a ride that just started: a long queue (or a short one after a long one) is news
     const newest = day.lifts[day.lifts.length - 1];
     if (newest && newest.start !== lastRideStart && !s.demo) {
@@ -830,6 +832,18 @@ async function persist(days = true) {
     daysDirty = false;
     await set('days', s.days);
   }
+}
+
+/** A new personal top speed: told once, after the run, with the record pulse. */
+function checkSpeedRecord(day: DaySummary) {
+  const s = store.get();
+  if (!ownSpeedOn(s)) return;
+  const key = `mami.speedPb.${day.date}`;
+  const news = speedRecordNews(day, s.days, Number(ls.get(key) ?? 0));
+  if (!news) return;
+  ls.set(key, String(news.kmh));
+  toast('bolt', t('New personal record', 'Nieuw persoonlijk record'), t(`${news.kmh} ${kmh()} · it was ${news.was}`, `${news.kmh} ${kmh()} · het was ${news.was}`), 7000, 'gold');
+  haptic('record');
 }
 
 async function finalizeToday() {
