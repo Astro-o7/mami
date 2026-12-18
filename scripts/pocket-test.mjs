@@ -131,10 +131,16 @@ async function run(withWakeLock) {
   await page.waitForTimeout(4000); // the next fix brings the day's analysis up to date
   check('holding a finger on it unlocks', !(await pocket.isVisible().catch(() => false)));
 
-  const screen = await page.locator('.screen').first().innerText();
-  // (the distance is a rolling counter: its text holds every digit, so read the plain numbers)
-  const top = Number(screen.match(/top vandaag (\d+) km\/u/)?.[1] ?? 0);
-  const vert = Number(screen.match(/Hoogtemeters\s*([\d.]+)\s*m/)?.[1]?.replace('.', '') ?? 0);
+  // (the distance is a rolling counter: its text holds every digit, so read the plain numbers;
+  // a slow runner can take a few more fixes to bring the day's analysis up to date)
+  let screen = '', top = 0, vert = 0;
+  for (let k = 0; k < 15; k++) {
+    screen = await page.locator('.screen').first().innerText();
+    top = Number(screen.match(/top vandaag (\d+) km\/u/)?.[1] ?? 0);
+    vert = Number(screen.match(/Hoogtemeters\s*([\d.]+)\s*m/)?.[1]?.replace('.', '') ?? 0);
+    if (top > 0 && vert > 0) break;
+    await page.waitForTimeout(1000);
+  }
   check('recorded the run while the screen was black', /Opnemen/.test(screen) && top >= 35 && top <= 60 && vert > 50, { recording: /Opnemen/.test(screen), topKmh: top, verticalM: vert });
   check('no errors on the page', errors.length === 0, errors.slice(0, 3));
 
