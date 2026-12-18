@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Seg } from '../components/motion';
 import { t, kmh, locale } from '../lib/i18n';
 import { Icon } from '../components/icons';
-import { Avatar } from '../components/ui';
+import { Avatar, MapSkeleton, SkeletonRows } from '../components/ui';
 import type { Mountain3DApi, ReplayTrack } from '../components/Mountain3D';
 import { trackAt } from '../lib/trackAt';
 import { fmtTime } from '../lib/geo';
@@ -84,7 +84,7 @@ export function Replay({ date, onClose }: { date: string; onClose: () => void })
 
   return (
     <div className="screen full" style={{ position: 'fixed', inset: 0, zIndex: 1800, background: 'var(--bg)' }}>
-      <Suspense fallback={<div className="map" />}>
+      <Suspense fallback={<MapSkeleton />}>
         <Mountain3D members={[]} meUid={me.uid} meetups={[]} replay={tracks ?? undefined} replayT={time} onReady={(a) => (api.current = a)} />
       </Suspense>
 
@@ -98,7 +98,7 @@ export function Replay({ date, onClose }: { date: string; onClose: () => void })
       </div>
 
       <div className="replay-bar">
-        {tracks === null && <div className="muted center">{t('Loading the day…', 'De dag wordt geladen…')}</div>}
+        {tracks === null && <SkeletonRows rows={2} />}
         {tracks?.length === 0 && <div className="muted center">{t('No tracks for this day yet.', 'Nog geen routes voor deze dag.')}</div>}
         {!!tracks?.length && (
           <>

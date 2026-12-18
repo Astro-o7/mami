@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Rolling, Seg } from '../components/motion';
 import { AnimatePresence, m } from 'motion/react';
 import { locale, t } from '../lib/i18n';
-import { Avatar, Page } from '../components/ui';
+import { Avatar, MapSkeleton, Page } from '../components/ui';
 import { JumpTest } from '../components/JumpTest';
 import { Icon } from '../components/icons';
 import { flight, KICKERS, spin, startParkTracker } from '../lib/park';
@@ -155,7 +155,7 @@ export function Park({ onBack }: { onBack: () => void }) {
         )}
 
         <div className="park-stage">
-          <Suspense fallback={<div className="park-scene" />}>
+          <Suspense fallback={<MapSkeleton className="park-scene" />}>
             <ParkScene kicker={KICKERS[kicker]} jumps={scene} selected={selected} play={play} />
           </Suspense>
           {!shown.length && <div className="park-empty muted small">{onKicker.length ? t('Everyone is switched off.', 'Iedereen staat uit.') : t('No jumps on this kicker today yet.', 'Nog geen sprongen op deze schans vandaag.')}</div>}

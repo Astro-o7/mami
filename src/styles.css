@@ -1043,3 +1043,19 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .route-line .leg-min { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; }
 .my-way .route-line .node { background: var(--surface-2); }
 .my-way .route-line li.end .node { border-color: var(--surface-2); }
+
+/* ---------- skeletons: the shape of what is coming, no spinners ---------- */
+.map-skeleton { display: grid; place-items: end center; padding-bottom: 38vh; overflow: hidden; isolation: isolate; }
+.map-skeleton::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; background: var(--contour-ink);
+  -webkit-mask: url('/contours.svg') 50% 50% / cover no-repeat; mask: url('/contours.svg') 50% 50% / cover no-repeat;
+  filter: brightness(1.8); animation: sk-breathe 1.8s var(--ease-in-out) infinite alternate;
+}
+.map-skeleton span { color: var(--muted); font-size: 13px; letter-spacing: 0.02em; }
+.skeleton-rows { display: grid; gap: 12px; padding: 4px 0; }
+.skeleton-row { display: flex; align-items: center; gap: 10px; }
+.skeleton-row i { display: block; border-radius: 999px; background: var(--surface-2); animation: sk-breathe 1.2s var(--ease-in-out) infinite alternate; }
+.skeleton-row .sk-dot { width: 28px; height: 28px; flex: none; }
+.skeleton-row .sk-line { height: 12px; }
+@keyframes sk-breathe { from { opacity: 0.45; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .map-skeleton::before, .skeleton-row i { animation: none; } }

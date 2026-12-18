@@ -94,6 +94,29 @@ export function RouteLine({ steps, to, max = 5 }: { steps: { kind: 'ski' | 'lift
   );
 }
 
+/** While the 3D mountain loads: the real contour lines, breathing slowly, and a quiet line of text. */
+export function MapSkeleton({ className = 'map' }: { className?: string }) {
+  return (
+    <div className={`${className} map-skeleton`} role="status" aria-label={t('Loading the mountain', 'De berg wordt geladen')}>
+      <span>{t('Loading the mountain', 'De berg wordt geladen')}</span>
+    </div>
+  );
+}
+
+/** Rows shaped like what is coming, instead of a spinner. */
+export function SkeletonRows({ rows = 3 }: { rows?: number }) {
+  return (
+    <div className="skeleton-rows" aria-hidden="true">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="skeleton-row">
+          <i className="sk-dot" />
+          <i className="sk-line" style={{ width: `${70 - i * 12}%` }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <>

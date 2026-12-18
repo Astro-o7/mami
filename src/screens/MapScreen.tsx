@@ -15,7 +15,7 @@ import { m } from 'motion/react';
 const Mountain3D = lazy(() => import('../components/Mountain3D').then((m) => ({ default: m.Mountain3D })));
 import { MeetupForm, SosModal } from '../components/MeetupForm';
 import { Icon } from '../components/icons';
-import { Avatar, PisteName, RouteLine } from '../components/ui';
+import { Avatar, PisteName, MapSkeleton, RouteLine } from '../components/ui';
 import { pisteById, resort } from '../data/resort';
 import { fmtKm, haversine } from '../lib/geo';
 import { ago, describePlace } from '../lib/place';
@@ -200,7 +200,7 @@ export function MapScreen() {
         }
       />
       ) : (
-        <Suspense fallback={<div className="map" />}>
+        <Suspense fallback={<MapSkeleton />}>
           <Mountain3D
             key={graphics}
             members={everyone}
