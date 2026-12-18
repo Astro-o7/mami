@@ -242,7 +242,25 @@ function BatteryLine({ date }: { date: string }) {
           {u.startLevel}% → {u.endLevel}% · {t(`${pct(u.used)}% in ${hours} h of measuring`, `${pct(u.used)}% in ${hours} u meten`)}
           {u.charged ? ` · ${t('charging time not counted', 'oplaadtijd niet meegeteld')}` : ''}
         </div>
+        {tracking && now && !now[2] && u.perHour > 0.5 && <BatteryLeft level={now[1]} perHour={u.perHour} />}
       </div>
+    </div>
+  );
+}
+
+/** Battery honesty: at this rate, when does it reach 10 %? Said plainly, with the last lift as yardstick. */
+function BatteryLeft({ level, perHour }: { level: number; perHour: number }) {
+  const hoursLeft = Math.max(0, (level - 10) / perHour);
+  const until = new Date(Date.now() + hoursLeft * 3_600_000);
+  const close = new Date();
+  close.setHours(16, 30, 0, 0);
+  const time = until.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+  const enough = until >= close || hoursLeft > 12;
+  return (
+    <div className={`small battery-left ${enough ? '' : 'short'}`}>
+      {enough
+        ? t('At this rate it lasts the whole ski day.', 'In dit tempo houdt hij de hele skidag vol.')
+        : t(`At this rate it reaches 10% around ${time}. The map in 2D and the screen off save the most.`, `In dit tempo zit je rond ${time} op 10%. Kaart in 2D en scherm uit sparen het meest.`)}
     </div>
   );
 }
