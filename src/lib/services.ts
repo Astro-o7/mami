@@ -12,7 +12,7 @@ import { snapPoint } from './snap';
 import { buddyCheck, type BuddyState } from './buddy';
 import { runTalk } from './coach';
 import { SEG, isSprint, sprintName } from './segments';
-import { judgeTurn, type DayTurn, type Turn } from './turns';
+import { judgeTurn, turnStats, type DayTurn, type Turn } from './turns';
 import { AT_SPOT_M, etaMinutes } from './meetup';
 import { checkLastRides, onLiftStatus, reportMyQueue, watchMyLift } from './liftAlerts';
 import { liftById, pisteById, resort } from '../data/resort';
@@ -1098,6 +1098,9 @@ export async function setPocket(on: boolean): Promise<'lock' | 'video' | null> {
 // ---------- stats & achievements ----------
 
 /** Your totals over all days, or over the days and jumps given (achievements pass a cut-down view). */
+/** a day needs this many measured turns before its carve score counts in the rankings */
+const MIN_CARVE_TURNS = 20;
+
 export function lifetime(src?: { days: Record<string, DaySummary>; air: Record<string, DayJump[]> }): MemberStats {
   const s = store.get();
   const allDays = src?.days ?? s.days;
@@ -1149,6 +1152,10 @@ export function lifetime(src?: { days: Record<string, DaySummary>; air: Record<s
     for (const r of d.runs) out.longestRun = Math.max(out.longestRun ?? 0, r.distance);
   }
   for (const jumps of Object.values(allAir)) for (const j of jumps) (out.air!.count++, (out.air!.best = Math.max(out.air!.best, j.ms)));
+  // carve score per day, only from days with enough turns to mean something, and only with turn analysis on
+  const carveOf = (date: string) => (s.settings.turns !== false && (s.turns[date]?.length ?? 0) >= MIN_CARVE_TURNS ? turnStats(s.turns[date])?.score ?? 0 : 0);
+  for (const d of days) out.carve = Math.max(out.carve ?? 0, carveOf(d.date));
+  if (!out.carve) delete out.carve;
   const today = allDays[s.todayKey];
   if (today)
     out.today = {
@@ -1166,6 +1173,7 @@ export function lifetime(src?: { days: Record<string, DaySummary>; air: Record<s
       longestRun: Math.max(0, ...today.runs.map((r) => r.distance)),
       lifts: today.lifts.length,
       huts: (today.huts ?? []).map((h) => h.id),
+      ...(carveOf(today.date) ? { carve: carveOf(today.date) } : {}),
       air: { count: (s.air[today.date] ?? []).length, best: Math.max(0, ...(s.air[today.date] ?? []).map((j) => j.ms)) },
       waits: today.lifts.filter((l) => l.wait != null).slice(-4).map((l) => ({ l: l.liftId, t: l.start, s: Math.round(l.wait! / 1000) }))
     };

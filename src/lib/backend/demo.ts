@@ -95,6 +95,8 @@ function fakeStats(i: number, name: string, color: string): MemberStats {
   const maxSpeed = Math.max(...Object.values(bestByPiste).map((b) => b.speed), 0);
   const skiDistance = runs * (1400 + r() * 600);
   const vertical = runs * (230 + r() * 80);
+  // about half the crew has the app with turn analysis
+  const carve = r() < 0.6 ? Math.round(45 + r() * 45) : 0;
   const s: MemberStats = {
     uid: `demo-${i}`,
     name,
@@ -111,6 +113,7 @@ function fakeStats(i: number, name: string, color: string): MemberStats {
     bestByPiste,
     bestTimeByPiste,
     achievements: [],
+    ...(carve ? { carve } : {}),
     today: {
       date: dateKey(),
       skiDistance: skiDistance / days,
@@ -120,7 +123,8 @@ function fakeStats(i: number, name: string, color: string): MemberStats {
       firstLift: new Date().setHours(8, 40 + Math.floor(r() * 70), 0, 0),
       lastRun: new Date().setHours(15, 20 + Math.floor(r() * 55), 0, 0),
       liftCounts: Object.fromEntries(Object.entries(liftCounts).map(([k, v]) => [k, Math.round(v / days)])),
-      challengeDone: r() < 0.4
+      challengeDone: r() < 0.4,
+      ...(carve ? { carve: Math.max(30, carve - Math.round(r() * 12)) } : {})
     },
     updatedAt: Date.now()
   };

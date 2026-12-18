@@ -39,6 +39,8 @@ export interface MemberStats {
   huts?: Record<string, number>;
   /** jumps measured by the motion sensors: count and longest airtime in ms */
   air?: { count: number; best: number };
+  /** carve score (0–100) of the best day, from the turn analysis in the phone apps */
+  carve?: number;
   /** most kilometres skied in a single day */
   bestDay?: number;
   /** the longest single run, metres */
@@ -60,6 +62,8 @@ export interface MemberStats {
     longestRun?: number;
     lifts?: number;
     huts?: string[];
+    /** today's carve score (0–100), from the turn analysis */
+    carve?: number;
     air?: { count: number; best: number };
     /** recent lift queues: lift, boarding time, seconds waited */
     waits?: { l: string; t: number; s: number }[];

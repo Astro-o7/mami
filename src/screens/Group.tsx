@@ -37,6 +37,7 @@ const METRICS: MetricDef[] = [
   { id: 'avg', title: ['Best average speed', 'Hoogste gemiddelde'], icon: 'gauge', all: (s) => (s.skiTime ? s.skiDistance / (s.skiTime / 1000) : 0), today: (t) => t.avgSpeed ?? 0, fmt: (v) => [`${Math.round(v * 3.6)}`, kmh()] },
   { id: 'run', title: ['Longest run', 'Langste afdaling'], icon: 'ruler', all: (s) => s.longestRun ?? 0, today: (t) => t.longestRun ?? 0, fmt: (v) => [fmtKm(v), 'km'] },
   { id: 'day', title: ['Biggest day', 'Grootste dag'], icon: 'calendar', all: (s) => s.bestDay ?? 0, fmt: (v) => [fmtKm(v), 'km'] },
+  { id: 'carve', title: ['Best turns', 'Beste bochten'], icon: 'target', all: (s) => s.carve ?? 0, today: (t) => t.carve ?? 0, fmt: (v) => [String(Math.round(v)), '/ 100'] },
   { id: 'air', title: ['Longest airtime', 'Langste sprong'], icon: 'park', all: (s) => s.air?.best ?? 0, today: (t) => t.air?.best ?? 0, fmt: (v) => [(v / 1000).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }), 's'] }
 ];
 
