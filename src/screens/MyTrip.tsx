@@ -108,7 +108,7 @@ export function MyTrip({ openDay }: { openDay: (d: string) => void }) {
 
       <Records />
 
-      {Object.keys(stats.bestTimeByPiste ?? {}).length > 0 && (
+      {fast && Object.keys(stats.bestTimeByPiste ?? {}).length > 0 && (
         <Section title={t('Best times', 'Beste tijden')}>
           <div className="card tight">
             {resort.pistes

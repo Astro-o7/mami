@@ -357,7 +357,7 @@ export const KICKER_TODO = () =>
 function remindKicker() {
   const s = store.get();
   const key = 'mami.kickerReminded';
-  if (!s.settings.kickerReminder || ls.get(key) === dateKey()) return;
+  if (!s.settings.kickerReminder || !speedOn(s) || ls.get(key) === dateKey()) return;
   ls.set(key, dateKey());
   const title = t('At the Speeltuin: measure the kicker', 'In de Speeltuin: meet de schans op');
   toast('park', title, KICKER_TODO(), 20_000);
@@ -541,12 +541,12 @@ export async function recordJump(j: DayJump, opts: { share?: boolean } = {}) {
   store.set((st) => ({ air: { ...st.air, [date]: [...(st.air[date] ?? []), j].sort((a, b) => a.t - b.t) } }));
   if (opts.share !== false && j.src === 'auto' && s.me && s.backend)
     void s.backend.addJump({ t: j.t, date, airMs: j.ms, v: j.v ?? 0, deg: 0, kicker: '-', ...(j.lat != null ? { lat: j.lat, lng: j.lng } : {}) }).catch(() => {});
-  if (!isHidden()) {
+  if (!isHidden() && speedOn()) {
     const est = jumpEstimate(j.ms, j.v);
     const pb = before > 0 && j.ms > before;
     toast(pb ? 'trophy' : 'sparkle', pb ? t('Personal best jump', 'Persoonlijk record sprong') : t('Jump', 'Sprong'), `${(j.ms / 1000).toLocaleString(locale(), { maximumFractionDigits: 2, minimumFractionDigits: 2 })} s ${t('in the air', 'in de lucht')}${est.distance ? ` · ≈ ${Math.round(est.distance)} m` : ''}`, 5000, pb ? 'gold' : undefined);
   }
-  haptic(!isHidden() && before > 0 && j.ms > before ? 'record' : 'tick');
+  if (speedOn()) haptic(!isHidden() && before > 0 && j.ms > before ? 'record' : 'tick');
   await checkAchievements();
 }
 
@@ -838,7 +838,7 @@ async function persist(days = true) {
 /** A new personal top speed: told once, after the run, with the record pulse. */
 function checkSpeedRecord(day: DaySummary) {
   const s = store.get();
-  if (!ownSpeedOn(s)) return;
+  if (!speedOn(s)) return;
   const key = `mami.speedPb.${day.date}`;
   const news = speedRecordNews(day, s.days, Number(ls.get(key) ?? 0));
   if (!news) return;
@@ -1248,13 +1248,16 @@ async function checkAchievements() {
   const unlocked = { ...s.unlocked };
   for (const a of fresh) unlocked[a.id] = Date.now();
   // looking at the screen: a proper moment, one badge at a time; in a pocket: a toast for later
-  if (!isHidden()) store.set((st) => ({ unlocked, celebrate: [...(st.celebrate ?? []), ...fresh.map((a) => a.id)].slice(0, 4) }));
+  // earned all the same; only the moment is skipped for speed and jump badges in the parent view
+  const shown = new Set(achievementsFor(speedOn()).map((a) => a.id));
+  const toShow = fresh.filter((a) => shown.has(a.id));
+  if (!isHidden()) store.set((st) => ({ unlocked, celebrate: [...(st.celebrate ?? []), ...toShow.map((a) => a.id)].slice(0, 4) }));
   else {
-    if (fresh.length <= 2) for (const a of fresh) toast(a.icon, `${t('Achievement unlocked', 'Prestatie behaald')}: ${a.title}`, a.desc, 6000, 'gold');
-    else toast('trophy', t(`${fresh.length} achievements unlocked`, `${fresh.length} prestaties behaald`), fresh.map((a) => a.title).join(' · '), 7000, 'gold');
+    if (toShow.length <= 2) for (const a of toShow) toast(a.icon, `${t('Achievement unlocked', 'Prestatie behaald')}: ${a.title}`, a.desc, 6000, 'gold');
+    else toast('trophy', t(`${toShow.length} achievements unlocked`, `${toShow.length} prestaties behaald`), toShow.map((a) => a.title).join(' · '), 7000, 'gold');
     store.set({ unlocked });
   }
-  haptic('record');
+  if (toShow.length) haptic('record');
 }
 
 let lastStatsPublish = 0;
