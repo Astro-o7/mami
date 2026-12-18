@@ -226,10 +226,14 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
             <Row title={t('Fall detection', 'Valdetectie')} sub={t('Android and iPhone app: a hard knock while skiing and then not moving for 40 s, and Mami asks if you’re OK. No answer in 60 s: your crew gets an SOS with your location.', 'Android- en iPhone-app: een harde klap tijdens het skiën en daarna 40 s niet bewegen, dan vraagt Mami of je oké bent. Geen antwoord binnen 60 s: je crew krijgt een SOS met je locatie.')}>
               <Switch checked={settings.fallDetection !== false} onChange={(v) => set({ fallDetection: v })} />
             </Row>
+            {fast && (
+              <>
             <Row title={t('Remind me to measure the kicker', 'Herinner me de schans op te meten')} sub={t('A message the first time each day you’re at the Speeltuin, with what to measure: then the 3D jump arcs follow the real kicker.', 'Een melding de eerste keer per dag dat je in de Speeltuin bent, met wat je moet opmeten: dan volgen de 3D-sprongbogen de echte schans.')}>
               <Switch checked={!!settings.kickerReminder} onChange={(v) => set({ kickerReminder: v })} />
             </Row>
             {settings.kickerReminder && <div className="muted small" style={{ padding: '4px 2px 6px' }}>{KICKER_TODO()}</div>}
+              </>
+            )}
             <div className="muted small" style={{ padding: '10px 2px 2px' }}>
               {t(
                 'How Mami measures: GPS Doppler speed, corrected for the slope under you (GPS only sees speed over the map, so on a steep red most apps read up to 10% low). A reading that jumps faster than gravity allows is thrown out, and a top speed only counts if it held for two fixes in a row with a good signal.',
