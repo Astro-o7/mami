@@ -842,8 +842,12 @@ function checkSpeedRecord(day: DaySummary) {
   const news = speedRecordNews(day, s.days, Number(ls.get(key) ?? 0));
   if (!news) return;
   ls.set(key, String(news.kmh));
-  toast('bolt', t('New personal record', 'Nieuw persoonlijk record'), t(`${news.kmh} ${kmh()} · it was ${news.was}`, `${news.kmh} ${kmh()} · het was ${news.was}`), 7000, 'gold');
+  const title = t('New personal record', 'Nieuw persoonlijk record');
+  const body = t(`${news.kmh} ${kmh()} · it was ${news.was}`, `${news.kmh} ${kmh()} · het was ${news.was}`);
+  toast('bolt', title, body, 7000, 'gold');
   haptic('record');
+  // in a pocket nobody sees a toast: a quiet notification keeps it for the lift
+  if (isHidden()) void showNotification({ id: `speed-pb-${day.date}`, title, body });
 }
 
 async function finalizeToday() {
