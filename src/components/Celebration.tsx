@@ -20,13 +20,13 @@ export function Celebration() {
     <AnimatePresence>
       {a && (
         <m.div key={a.id} className="celebrate" role="dialog" aria-label={a.title} onClick={next} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.18 } }}>
-          <m.div className="celebrate-card" initial={{ y: 30, scale: 0.92 }} animate={{ y: 0, scale: 1 }} transition={{ type: 'spring', bounce: 0.35, visualDuration: 0.45 }}>
+          <m.div className="celebrate-card" initial={{ y: 30, scale: 0.92 }} animate={{ y: 0, scale: 1 }} transition={{ type: 'spring', bounce: 0, visualDuration: 0.3 }}>
             <div className="eyebrow">{t('Achievement unlocked', 'Prestatie behaald')}</div>
             <div className={`celebrate-medal tier-${a.tier}`}>
               {BURST.map((ang, i) => (
                 <m.i key={i} initial={{ x: 0, y: 0, opacity: 1, scale: 1 }} animate={{ x: Math.cos(ang) * 86, y: Math.sin(ang) * 86, opacity: 0, scale: 0.4 }} transition={{ duration: 0.9, ease: [0.2, 0.8, 0.3, 1], delay: 0.15 }} />
               ))}
-              <m.span initial={{ scale: 0.2, rotate: -25 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', bounce: 0.5, visualDuration: 0.55, delay: 0.08 }}>
+              <m.span initial={{ scale: 0.2, rotate: -25 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', bounce: 0, visualDuration: 0.3, delay: 0.08 }}>
                 <Icon name={a.icon} size={46} />
               </m.span>
             </div>

@@ -6,6 +6,11 @@ import { domMax, LazyMotion, MotionConfig } from 'motion/react';
 import { boot } from './lib/services';
 import { useStore } from './lib/store';
 import { isIosApp } from './lib/power';
+import '@fontsource-variable/inter-tight';
+import '@fontsource/barlow-condensed/latin-600.css';
+import '@fontsource/barlow-condensed/latin-ext-600.css';
+import '@fontsource/barlow-condensed/latin-700.css';
+import '@fontsource/barlow-condensed/latin-ext-700.css';
 import './styles.css';
 
 void boot();

@@ -33,7 +33,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'],
         // terrain tiles are cached as they're viewed instead of all up front
-        globIgnores: ['tiles/**'],
+        // the fonts' other alphabets are only fetched if ever needed; precache Latin only
+        globIgnores: ['tiles/**', 'assets/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         // the Android app and the keep-awake videos are files, never the page
         navigateFallbackDenylist: [/\.apk$/, /\.(mp4|webm)$/],

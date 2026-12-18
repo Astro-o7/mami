@@ -457,7 +457,7 @@ function FriendCard({ f, fav, following, onFollow, onFav, onClose, route, showRo
   const place = describePlace(f.lat, f.lng, f.activity);
   const old = freshness(f.t) !== 'live';
   return (
-    <m.div className="card friend-card" role="dialog" aria-label={f.name} initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', bounce: 0.15, visualDuration: 0.3 }}>
+    <m.div className="card friend-card" role="dialog" aria-label={f.name} initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', bounce: 0, visualDuration: 0.3 }}>
       <div className="flex" style={{ gap: 12, alignItems: 'flex-start' }}>
         <Avatar uid={f.uid} name={f.name} color={f.color} />
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -544,7 +544,7 @@ function MeetCard({ m: x, route, showRoute, onRoute, onClose }: { m: Meetup; rou
   const spare = need != null ? mins - need : null;
   const time = new Date(x.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return (
-    <m.div className="card friend-card" role="dialog" aria-label={x.title} initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', bounce: 0.15, visualDuration: 0.3 }}>
+    <m.div className="card friend-card" role="dialog" aria-label={x.title} initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', bounce: 0, visualDuration: 0.3 }}>
       <div className="flex" style={{ gap: 12, alignItems: 'flex-start' }}>
         <div className={`meet-pin ${sos ? 'sos' : ''}`} style={{ animation: 'none', flex: 'none' }} aria-hidden="true">
           <Icon name={sos ? 'alert' : 'users'} size={14} color={sos ? '#fff' : '#06162f'} />

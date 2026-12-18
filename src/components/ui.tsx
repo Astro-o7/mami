@@ -63,7 +63,7 @@ export function Section({ title, action, children }: { title: string; action?: R
 }
 
 /** A spring that settles without wobbling: for things that move in and out of view. */
-export const SHEET_SPRING = { type: 'spring', bounce: 0.12, visualDuration: 0.38 } as const;
+export const SHEET_SPRING = { type: 'spring', bounce: 0, visualDuration: 0.3 } as const;
 
 /**
  * A bottom sheet. It slides up on a spring, and closes by sliding down: from a tap on the
@@ -174,7 +174,7 @@ export function Toasts() {
           initial={{ opacity: 0, y: -24, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -16, scale: 0.96, transition: { duration: 0.18 } }}
-          transition={{ type: 'spring', bounce: 0.3, visualDuration: 0.35 }}
+          transition={{ type: 'spring', bounce: 0, visualDuration: 0.3 }}
           // tap or flick it up to make it go away
           drag="y"
           dragConstraints={{ top: 0, bottom: 0 }}

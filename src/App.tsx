@@ -108,7 +108,7 @@ export function App() {
         {TABS.map(({ id, label, Icon }) => (
           <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
             <span className="nav-ico">
-              {tab === id && <m.span className="nav-pill" layoutId="nav-pill" transition={{ type: 'spring', bounce: 0.25, visualDuration: 0.35 }} />}
+              {tab === id && <m.span className="nav-pill" layoutId="nav-pill" transition={{ type: 'spring', bounce: 0, visualDuration: 0.3 }} />}
               <Icon />
               {id === 'ski' && tracking && <i className="dot rec" />}
               {id === 'crew' && unread && <i className="dot" />}
