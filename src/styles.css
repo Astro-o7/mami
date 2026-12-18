@@ -1030,3 +1030,16 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 /* glove mode: the small Stop pill keeps its look but takes taps from a 48 px area around it */
 .rec-stop { position: relative; }
 .rec-stop::before { content: ''; position: absolute; inset: -10px -6px; }
+
+/* ---------- route as line and nodes ---------- */
+.route-line { list-style: none; margin: 10px 0 0; padding: 0; font-size: 13px; }
+.route-line li { position: relative; display: flex; align-items: center; gap: 8px; min-height: 32px; padding-left: 24px; }
+.route-line .leg { position: absolute; left: 7px; top: 50%; height: 100%; width: 4px; border-radius: 2px; background: var(--leg, var(--muted)); }
+.route-line li.lift .leg { background: repeating-linear-gradient(to bottom, var(--muted) 0 4px, transparent 4px 8px); width: 3px; left: 7.5px; }
+.route-line li.more .leg { background: repeating-linear-gradient(to bottom, var(--faint) 0 2px, transparent 2px 6px); top: -50%; height: 200%; }
+.route-line .node { position: absolute; left: 3px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: var(--surface); border: 3px solid var(--leg, var(--muted)); box-sizing: border-box; }
+.route-line li.lift .node { border-radius: 3px; border-color: var(--text); }
+.route-line li.end .node { left: 1px; width: 16px; height: 16px; margin-top: -8px; background: var(--glow-accent); border: 3px solid var(--surface); box-shadow: 0 0 0 2px var(--glow-accent); }
+.route-line .leg-min { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; }
+.my-way .route-line .node { background: var(--surface-2); }
+.my-way .route-line li.end .node { border-color: var(--surface-2); }

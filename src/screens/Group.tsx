@@ -4,14 +4,13 @@ import { Panel, Rolling, Seg, Swap, Words } from '../components/motion';
 import { t, kmh, locale } from '../lib/i18n';
 import { MeetupForm } from '../components/MeetupForm';
 import { Icon, type IconName } from '../components/icons';
-import { Avatar, EmptyState, PisteName, Rank, Section } from '../components/ui';
+import { Avatar, EmptyState, Rank, RouteLine, Section } from '../components/ui';
 import { difficultyColor, resort, pisteTitle, pisteById } from '../data/resort';
 import { SEG, SPRINT_M, sprintFor, sprintName, sprints } from '../lib/segments';
 import type { Meetup, MemberStats, ParkJump, Rsvp } from '../lib/backend/types';
 import { fmtKm, fmtRace, fmtTime, haversine } from '../lib/geo';
 import { AT_SPOT_M, travelMinutes } from '../lib/meetup';
 import { routeTo } from '../lib/route';
-import { liftById } from '../data/resort';
 import { cancelMeetup, rsvp } from '../lib/services';
 import { ls } from '../lib/safeStorage';
 import { liftBuddies } from '../lib/fun';
@@ -436,21 +435,7 @@ function MyWay({ m, startsIn }: { m: Meetup; startsIn: number }) {
           </span>
         )}
       </div>
-      <div className="route-steps small">
-        {r.steps.slice(0, 5).map((s, i) => (
-          <span key={i} className="route-step">
-            {i > 0 && <span className="muted" aria-hidden="true">›</span>}
-            {s.kind === 'lift' ? (
-              <span className="flex" style={{ gap: 4 }}>
-                <Icon name="lift" size={14} /> {liftById.get(s.id)?.name ?? ''}
-              </span>
-            ) : (
-              <PisteName id={s.id} size="sm" />
-            )}
-          </span>
-        ))}
-        {r.steps.length > 5 && <span className="muted">…</span>}
-      </div>
+      <RouteLine steps={r.steps} to={m.place} />
     </div>
   );
 }

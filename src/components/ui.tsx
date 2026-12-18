@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AnimatePresence, m, useDragControls } from 'motion/react';
 import { Rolling, Words } from './motion';
 import { locale, t, kmh } from '../lib/i18n';
@@ -47,6 +47,50 @@ export function PisteName({ id, size }: { id: string; size?: 'sm' | 'lg' }) {
     <span className={`piste-badge ${p.difficulty} ${size ?? ''}`} style={{ background: difficultyColor[p.difficulty] }} aria-label={pisteTitle(p)} title={pisteTitle(p)}>
       {p.label}
     </span>
+  );
+}
+
+/**
+ * A route as a line-and-node diagram: each leg is a stretch of rail in its own colour (pistes
+ * in their difficulty colour, lifts dotted), with a node where you change, ending at the place.
+ */
+export function RouteLine({ steps, to, max = 5 }: { steps: { kind: 'ski' | 'lift'; id: string; seconds: number }[]; to?: string; max?: number }) {
+  const shown = steps.slice(0, max);
+  return (
+    <ol className="route-line" aria-label={t('The way there', 'De weg erheen')}>
+      {shown.map((s, i) => {
+        const p = s.kind === 'ski' ? pisteById.get(s.id) : undefined;
+        const min = Math.max(1, Math.round(s.seconds / 60));
+        return (
+          <li key={i} className={s.kind} style={p ? ({ '--leg': difficultyColor[p.difficulty] } as CSSProperties) : undefined}>
+            <span className="leg" aria-hidden="true" />
+            <span className="node" aria-hidden="true" />
+            {s.kind === 'lift' ? (
+              <span className="flex" style={{ gap: 6 }}>
+                <Icon name="lift" size={14} /> {liftById.get(s.id)?.name ?? ''}
+              </span>
+            ) : (
+              <span className="flex" style={{ gap: 6 }}>
+                <PisteName id={s.id} size="sm" /> {p ? <span className="muted">{p.nick ?? p.name}</span> : null}
+              </span>
+            )}
+            <span className="leg-min">{min} min</span>
+          </li>
+        );
+      })}
+      {steps.length > max && (
+        <li className="more">
+          <span className="leg" aria-hidden="true" />
+          <span className="muted">{t(`${steps.length - max} more`, `nog ${steps.length - max}`)}</span>
+        </li>
+      )}
+      {to && (
+        <li className="end">
+          <span className="node" aria-hidden="true" />
+          <b>{to}</b>
+        </li>
+      )}
+    </ol>
   );
 }
 

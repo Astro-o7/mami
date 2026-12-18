@@ -15,14 +15,13 @@ import { m } from 'motion/react';
 const Mountain3D = lazy(() => import('../components/Mountain3D').then((m) => ({ default: m.Mountain3D })));
 import { MeetupForm, SosModal } from '../components/MeetupForm';
 import { Icon } from '../components/icons';
-import { Avatar, PisteName } from '../components/ui';
+import { Avatar, PisteName, RouteLine } from '../components/ui';
 import { pisteById, resort } from '../data/resort';
 import { fmtKm, haversine } from '../lib/geo';
 import { ago, describePlace } from '../lib/place';
 import { freshness } from '../lib/live';
 import { etaMinutes } from '../lib/meetup';
 import { routeTo, type Route } from '../lib/route';
-import { liftById } from '../data/resort';
 import type { LiveLocation, Meetup } from '../lib/backend/types';
 import { speedOn, store, useStore } from '../lib/store';
 
@@ -478,7 +477,7 @@ function FriendCard({ f, fav, following, onFollow, onFav, onClose, route, showRo
               {f.dist <= 15_000 ? ` · ~${Math.max(1, route ? Math.round(route.seconds / 60) : etaMinutes(f.dist))} min` : ''}
             </div>
           )}
-          {route && route.steps.length > 0 && <RouteSteps route={route} />}
+          {route && route.steps.length > 0 && <RouteSteps route={route} to={f.name} />}
         </div>
         <button className="icon-btn" aria-label={t('Close', 'Sluiten')} onClick={onClose} style={{ width: 36, height: 36 }}>
           <Icon name="close" size={16} />
@@ -514,24 +513,8 @@ function FriendCard({ f, fav, following, onFollow, onFav, onClose, route, showRo
 }
 
 /** The way there as a row: piste badges and lift names. */
-function RouteSteps({ route }: { route: Route }) {
-  return (
-    <div className="route-steps small" aria-label={t('The way there', 'De weg erheen')}>
-      {route.steps.slice(0, 5).map((s, i) => (
-        <span key={i} className="route-step">
-          {i > 0 && <span className="muted" aria-hidden="true">›</span>}
-          {s.kind === 'lift' ? (
-            <span className="flex" style={{ gap: 4 }}>
-              <Icon name="lift" size={14} /> {liftById.get(s.id)?.name ?? ''}
-            </span>
-          ) : (
-            <PisteName id={s.id} size="sm" />
-          )}
-        </span>
-      ))}
-      {route.steps.length > 5 && <span className="muted">…</span>}
-    </div>
-  );
+function RouteSteps({ route, to }: { route: Route; to?: string }) {
+  return <RouteLine steps={route.steps} to={to} />;
 }
 
 /** Tapping a meetup pin: what, where, when, and the way there with when to leave. */
@@ -567,7 +550,7 @@ function MeetCard({ m: x, route, showRoute, onRoute, onClose }: { m: Meetup; rou
               )}
             </div>
           )}
-          {route && route.steps.length > 0 && <RouteSteps route={route} />}
+          {route && route.steps.length > 0 && <RouteSteps route={route} to={x.place} />}
         </div>
         <button className="icon-btn" aria-label={t('Close', 'Sluiten')} onClick={onClose} style={{ width: 36, height: 36 }}>
           <Icon name="close" size={16} />
