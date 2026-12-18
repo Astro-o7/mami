@@ -27,7 +27,7 @@ export async function reportSnow(piste: string, state: SnowState) {
   if (!backend) return;
   try {
     await backend.setSnow({ piste, date: dateKey(), state, t: Date.now() });
-    toast('check', t('Thanks!', 'Bedankt!'), t('The crew sees it in the feed.', 'De crew ziet het in de feed.'), 2500);
+    toast('check', t('Thanks', 'Bedankt'), t('The crew sees it in the feed.', 'De crew ziet het in de feed.'), 2500);
   } catch {
     toast('alert', t('Not sent', 'Niet verstuurd'), t('No connection? Try again.', 'Geen verbinding? Probeer het nog eens.'), 4000, 'bad');
   }

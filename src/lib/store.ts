@@ -60,6 +60,8 @@ export interface Toast {
   tone?: 'bad' | 'gold';
   title: string;
   body?: string;
+  /** one button in the toast, e.g. undo */
+  action?: { label: string; run: () => void };
 }
 
 export interface State {
@@ -213,6 +215,39 @@ export function toast(icon: IconName, title: string, body?: string, ms = 4500, t
   const t: Toast = { id: ++toastId, icon, title, body, tone };
   store.set((s) => ({ toasts: [...s.toasts, t] }));
   setTimeout(() => store.set((s) => ({ toasts: s.toasts.filter((x) => x.id !== t.id) })), ms);
+}
+
+/**
+ * Undo instead of "are you sure": the change shows at once, the toast offers to take it back,
+ * and only when the toast runs out (or the app goes away) is it made for real.
+ */
+export function undoable(o: { icon: IconName; title: string; body?: string; undoLabel: string; failBody: string; apply: () => void; revert: () => void; commit: () => void | Promise<unknown>; ms?: number }) {
+  const ms = o.ms ?? 6000;
+  let settled = false;
+  const id = ++toastId;
+  const commit = () => {
+    if (settled) return;
+    settled = true;
+    globalThis.removeEventListener?.('pagehide', commit);
+    void Promise.resolve(o.commit()).catch(() => {
+      o.revert();
+      toast('alert', o.title, o.failBody, 4500, 'bad');
+    });
+  };
+  const undo = () => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    globalThis.removeEventListener?.('pagehide', commit);
+    o.revert();
+    dismissToast(id);
+  };
+  o.apply();
+  globalThis.addEventListener?.('pagehide', commit);
+  const timer = setTimeout(commit, ms);
+  store.set((s) => ({ toasts: [...s.toasts, { id, icon: o.icon, title: o.title, body: o.body, action: { label: o.undoLabel, run: undo } }] }));
+  setTimeout(() => store.set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })), ms);
+  return undo;
 }
 
 export function dismissToast(id: number) {

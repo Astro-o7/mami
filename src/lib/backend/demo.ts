@@ -206,7 +206,7 @@ export function createDemoBackend(): Backend {
       lat: hut.pos[0],
       lng: hut.pos[1],
       at: at.getTime(),
-      note: t('Kaiserschmarrn for everyone who makes it on time!', 'Kaiserschmarrn voor iedereen die op tijd is!'),
+      note: t('Kaiserschmarrn for everyone who makes it on time.', 'Kaiserschmarrn voor iedereen die op tijd is.'),
       createdAt: Date.now(),
       rsvp: Object.fromEntries(friends.slice(0, 3).map((f, i) => [f.uid, i === 2 ? 'late' : 'yes']))
     });

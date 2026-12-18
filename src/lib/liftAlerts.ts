@@ -1,4 +1,5 @@
 import { showNotification } from './power';
+import { haptic } from './haptics';
 // Lift news from the crew: closed, stopped, a long queue. There's no live feed from the lift
 // company, so the crew is the feed: anyone can report a lift, and a phone notices by itself
 // when it hangs still in a chair or stood long at the bottom. Rare writes, always subscribed,
@@ -60,7 +61,7 @@ export function onLiftStatus(all: LiftStatus[]) {
   }
   for (const n of liftNews(last, next, s.me?.uid ?? '', watchedLifts())) {
     toast('lift', n.title, n.body, 9000, n.bad ? 'bad' : undefined);
-    navigator.vibrate?.(n.bad ? [200, 80, 200] : 120);
+    haptic(n.bad ? 'heads' : 'tick');
     if (s.settings.notifications && document.visibilityState !== 'visible') showNotification({ id: `lift-${n.lift}`, title: n.title, body: n.body });
   }
   last = next;
@@ -161,7 +162,7 @@ export function checkLastRides(now = new Date()) {
     const title = t(`Last ride at ${hhmm}`, `Laatste rit om ${hhmm}`);
     const body = t(`${list}: in ${mins} min`, `${list}: over ${mins} min`);
     toast('clock', title, body, 12000);
-    navigator.vibrate?.([200, 100, 200]);
+    haptic('heads');
     if (s.settings.notifications && document.visibilityState !== 'visible') showNotification({ id: `lastride-${hhmm}`, title, body });
   }
 }

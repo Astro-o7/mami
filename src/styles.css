@@ -1021,3 +1021,8 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .celebrate-dot { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--gold); background: color-mix(in srgb, var(--gold) 16%, transparent); }
 .celebrate-dot.tier-bronze { color: var(--tier-bronze); background: color-mix(in srgb, var(--tier-bronze) 16%, transparent); }
 .celebrate-dot.tier-silver { color: var(--tier-silver); background: color-mix(in srgb, var(--tier-silver) 18%, transparent); }
+
+/* a toast can carry one action, e.g. undo: big enough for a glove */
+.toast > div:nth-child(2) { flex: 1; min-width: 0; }
+.toast-act { flex: none; min-height: var(--tap); padding: 0 14px; margin: -6px -6px -6px 0; border-radius: var(--r-sm); background: transparent; color: var(--glow-accent); font: 700 14px/1 var(--font-ui); letter-spacing: 0.01em; }
+.toast-act:active { background: var(--glow-soft); }

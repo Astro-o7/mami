@@ -12,7 +12,7 @@ import { fmtKm, fmtRace, fmtTime, haversine } from '../lib/geo';
 import { AT_SPOT_M, travelMinutes } from '../lib/meetup';
 import { routeTo } from '../lib/route';
 import { liftById } from '../data/resort';
-import { rsvp } from '../lib/services';
+import { cancelMeetup, rsvp } from '../lib/services';
 import { ls } from '../lib/safeStorage';
 import { liftBuddies } from '../lib/fun';
 import { PhotoWall, VoteCard } from '../components/Games';
@@ -51,7 +51,6 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
   const meetups = useStore((s) => s.meetups);
   const photos = useStore((s) => s.photos);
   const extras = useStore((s) => !!s.settings.extras);
-  const backend = useStore((s) => s.backend)!;
   const [tab, setTabRaw] = useState<Tab>(() => (ls.get('mami.crewTab') as Tab) || 'together');
   const setTab = (x: Tab) => (ls.set('mami.crewTab', x), setTabRaw(x));
   const [scope, setScope] = useState<'today' | 'all'>('today');
@@ -150,7 +149,7 @@ export function Group({ onShowMap }: { onShowMap: () => void }) {
                 </div>
               )}
               {upcoming.map((m) => (
-                <MeetupCard key={m.id} m={m} me={me.uid} people={stats} onMap={() => (store.set({ mapMeet: m.id }), onShowMap())} onDelete={m.by === me.uid ? () => backend.deleteMeetup(m.id) : undefined} />
+                <MeetupCard key={m.id} m={m} me={me.uid} people={stats} onMap={() => (store.set({ mapMeet: m.id }), onShowMap())} onDelete={m.by === me.uid ? () => cancelMeetup(m) : undefined} />
               ))}
             </Section>
 

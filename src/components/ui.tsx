@@ -180,7 +180,7 @@ export function Toasts() {
           dragConstraints={{ top: 0, bottom: 0 }}
           dragElastic={{ top: 0.6, bottom: 0.05 }}
           onDragEnd={(_, i) => (i.offset.y < -24 || i.velocity.y < -300) && dismissToast(t.id)}
-          onTap={() => dismissToast(t.id)}
+          onTap={(e) => !(e.target as Element).closest?.('.toast-act') && dismissToast(t.id)}
         >
           <div className={`ico ${t.tone ?? ''}`}>
             <Icon name={t.icon} size={18} />
@@ -189,6 +189,11 @@ export function Toasts() {
             <b>{t.title}</b>
             {t.body && <span>{t.body}</span>}
           </div>
+          {t.action && (
+            <button className="toast-act" onClick={t.action.run}>
+              {t.action.label}
+            </button>
+          )}
         </m.div>
       ))}
       </AnimatePresence>

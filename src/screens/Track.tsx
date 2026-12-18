@@ -762,7 +762,7 @@ function LiftView() {
         </div>
       ) : (
         <div className="card muted small" style={{ marginTop: 10 }}>
-          {t('Your first run of the day starts at the top. Have fun!', 'Je eerste afdaling van de dag begint boven. Veel plezier!')}
+          {t('Your first run of the day starts at the top.', 'Je eerste afdaling van de dag begint boven.')}
         </div>
       )}
 

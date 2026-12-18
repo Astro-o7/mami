@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { haptic } from '../lib/haptics';
 import { AnimatePresence, m } from 'motion/react';
 import { t } from '../lib/i18n';
 import { ACHIEVEMENTS, rarity } from '../lib/achievements';
@@ -26,7 +27,7 @@ export function Celebration() {
   useEffect(() => {
     if (a && buzzed.current !== a.id) {
       buzzed.current = a.id;
-      navigator.vibrate?.([24, 70, 24]);
+      haptic('record');
     }
   }, [a?.id]);
   return (

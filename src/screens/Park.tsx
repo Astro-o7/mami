@@ -176,7 +176,7 @@ export function Park({ onBack }: { onBack: () => void }) {
             <>
               <span className={`park-dot ${inAir ? 'air' : ''}`} aria-hidden="true" />
               <div className="grow">
-                <b>{inAir ? t('In the air!', 'In de lucht!') : t('Ready. Go jump!', 'Klaar. Ga springen!')}</b>
+                <b>{inAir ? t('In the air', 'In de lucht') : t('Ready', 'Klaar om te springen')}</b>
                 <div className="sub">{t('Pocket screen: black, so nothing gets tapped.', 'Zakscherm: zwart, zodat er niets per ongeluk wordt aangetikt.')}</div>
               </div>
               <div className="park-actions">

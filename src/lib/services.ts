@@ -21,9 +21,10 @@ import { achievementsFor, progressFor } from './achievements';
 import { challengeFor } from './challenges';
 import { saverDayEnd, saverDayStart } from './saver';
 import { achievementsFrom, airFrom, daysFrom, setAchievementsFrom } from './achieveFrom';
-import { bumpFlag, dateKey, ownSpeedOn, speedOn, store, toast } from './store';
+import { bumpFlag, dateKey, ownSpeedOn, speedOn, store, toast, undoable } from './store';
 import { analyzeDay, currentActivity } from './tracker/analyze';
 import { Recorder, setTerrain } from './tracker/recorder';
+import { haptic } from './haptics';
 import { heightAt, loadDem } from './dem';
 import { noisyFix, rng, simulateFixes, skier, type SimState } from './tracker/sim';
 import { startFixSource, STILL_DISTANCE, type FixSource, type GpsMode } from './tracker/source';
@@ -237,6 +238,7 @@ export async function startTracking(opts: { demo?: boolean; standby?: boolean; r
   if (!opts.demo && !resuming) ls.set(TRACKING_KEY, `${opts.standby ? 'standby' : 'record'}:${dateKey()}:${Date.now()}`);
   store.set({ gpsStill: false, tracking: true, demo: !!opts.demo, standby: !!opts.standby && !opts.demo, trackingSince: Date.now(), gpsError: undefined });
   source = opts.demo ? demoSource(onPoint) : await startFixSource(feed, (msg) => store.set({ gpsError: msg }));
+  if (!opts.resume && !opts.standby) haptic('tick');
   if (s.settings.keepAwake) void requestWakeLock();
   void syncJumps();
   if (!opts.demo) void sampleBattery(0);
@@ -439,7 +441,7 @@ export function checkFalls(now = Date.now()) {
 
 function startFallAlarm(x: Impact, now: number) {
   store.set({ fall: { t: x.t, until: now + COUNTDOWN_MS } });
-  navigator.vibrate?.([600, 200, 600, 200, 600]);
+  haptic('alarm');
   void showNotification({ id: 'fall', title: t('Did you fall?', 'Ben je gevallen?'), body: t('Open Mami and tap “I’m OK”, or your crew gets an SOS with your location in 60 s.', 'Open Mami en tik op “Ik ben oké”, anders krijgt je crew over 60 s een SOS met je locatie.') });
   void speak(t('Did you fall? Tap I am OK, or your crew gets an alert in one minute.', 'Ben je gevallen? Tik op ik ben oké, anders waarschuw ik over een minuut je crew.'), store.get().settings.lang ?? 'nl');
   clearTimeout(fallTimer);
@@ -480,7 +482,7 @@ export function buddyRun(now = Date.now()) {
   for (const a of r.alerts) {
     const title = a.kind === 'far' ? t(`${a.name} is far away`, `${a.name} is ver weg`) : t(`No news from ${a.name}`, `Niets van ${a.name} gehoord`);
     const body = a.kind === 'far' ? t(`${fmtKm(a.dist ?? 0)} km from you. See where on the map.`, `${fmtKm(a.dist ?? 0)} km van je af. Kijk op de kaart waar.`) : t('Their phone hasn’t sent a position for 15 minutes.', 'Hun telefoon heeft al 15 minuten geen positie gestuurd.');
-    navigator.vibrate?.([200, 100, 200]);
+    haptic('heads');
     toast('users', title, body, 10000, 'bad');
   }
 }
@@ -540,9 +542,9 @@ export async function recordJump(j: DayJump, opts: { share?: boolean } = {}) {
   if (!isHidden()) {
     const est = jumpEstimate(j.ms, j.v);
     const pb = before > 0 && j.ms > before;
-    toast(pb ? 'trophy' : 'sparkle', pb ? t('Personal best jump!', 'Persoonlijk record sprong!') : t('Jump', 'Sprong'), `${(j.ms / 1000).toLocaleString(locale(), { maximumFractionDigits: 2, minimumFractionDigits: 2 })} s ${t('in the air', 'in de lucht')}${est.distance ? ` · ≈ ${Math.round(est.distance)} m` : ''}`, 5000, pb ? 'gold' : undefined);
+    toast(pb ? 'trophy' : 'sparkle', pb ? t('Personal best jump', 'Persoonlijk record sprong') : t('Jump', 'Sprong'), `${(j.ms / 1000).toLocaleString(locale(), { maximumFractionDigits: 2, minimumFractionDigits: 2 })} s ${t('in the air', 'in de lucht')}${est.distance ? ` · ≈ ${Math.round(est.distance)} m` : ''}`, 5000, pb ? 'gold' : undefined);
   }
-  navigator.vibrate?.(40);
+  haptic(!isHidden() && before > 0 && j.ms > before ? 'record' : 'tick');
   await checkAchievements();
 }
 
@@ -743,7 +745,7 @@ function checkChallenge(day: DaySummary) {
   ls.set(key, '1');
   bumpFlag('challenges');
   toast('trophy', `${t('Challenge done', 'Uitdaging gehaald')}: ${c.title}`, c.desc, 7000, 'gold');
-  navigator.vibrate?.([80, 40, 80, 40, 160]);
+  haptic('record');
   void publishStats();
 }
 
@@ -775,7 +777,7 @@ function onStandbyPoint(p: TrackPoint, now: number) {
   store.set({ standby: false, trackingSince: ride.start, todayPoints: s.todayPoints });
   void syncJumps();
   void saverDayStart(dateKey());
-  toast('lift', t('Ski day started', 'Skidag gestart'), t(`First lift: ${liftById.get(ride.liftId)?.name ?? 'a lift'}. Have fun!`, `Eerste lift: ${liftById.get(ride.liftId)?.name ?? 'een lift'}. Veel plezier!`));
+  toast('lift', t('Ski day started', 'Skidag gestart'), t(`First lift: ${liftById.get(ride.liftId)?.name ?? 'a lift'}. Enjoy the day.`, `Eerste lift: ${liftById.get(ride.liftId)?.name ?? 'een lift'}. Fijne dag.`));
 }
 
 /** Date changed while the app was open: close yesterday out. */
@@ -1145,7 +1147,7 @@ async function checkAchievements() {
     else toast('trophy', t(`${fresh.length} achievements unlocked`, `${fresh.length} prestaties behaald`), fresh.map((a) => a.title).join(' · '), 7000, 'gold');
     store.set({ unlocked });
   }
-  navigator.vibrate?.([60, 40, 60]);
+  haptic('record');
 }
 
 let lastStatsPublish = 0;
@@ -1200,11 +1202,39 @@ export async function sendVoice(r: { data: string; ms: number }) {
   const b = store.get().backend;
   if (!b) return;
   await b.addVoice({ t: Date.now(), ms: r.ms, data: r.data });
-  navigator.vibrate?.(30);
+  haptic('tick');
 }
 
-function onMeetups(meetups: Meetup[]) {
+/** meetups cancelled here whose undo window is still open: kept off screen whatever the server says */
+const cancelling = new Set<string>();
+
+/** Cancel at once, with a few seconds to take it back; the server only hears about it after. */
+export function cancelMeetup(m: Meetup) {
+  const sos = m.kind === 'sos';
+  undoable({
+    icon: sos ? 'check' : 'pin',
+    title: sos ? t('Marked as OK', 'Gemeld dat het weer gaat') : t(`${m.title} cancelled`, `${m.title} geannuleerd`),
+    undoLabel: t('Undo', 'Ongedaan maken'),
+    failBody: t('No connection. It is back in the list.', 'Geen verbinding. Hij staat weer in de lijst.'),
+    apply: () => {
+      cancelling.add(m.id);
+      store.set((st) => ({ meetups: st.meetups.filter((x) => x.id !== m.id) }));
+      haptic('tick');
+    },
+    revert: () => {
+      cancelling.delete(m.id);
+      store.set((st) => (st.meetups.some((x) => x.id === m.id) ? {} : { meetups: [...st.meetups, m].sort((a, b) => a.at - b.at) }));
+    },
+    commit: async () => {
+      await store.get().backend?.deleteMeetup(m.id);
+      cancelling.delete(m.id);
+    },
+  });
+}
+
+function onMeetups(all: Meetup[]) {
   const { me, settings } = store.get();
+  const meetups = cancelling.size ? all.filter((m) => !cancelling.has(m.id)) : all;
   store.set({ meetups });
   if (!seenMeetups) {
     seenMeetups = new Set(meetups.map((m) => m.id));
@@ -1218,14 +1248,14 @@ function onMeetups(meetups: Meetup[]) {
     const title = m.kind === 'sos' ? t(`${m.byName} needs help`, `${m.byName} heeft hulp nodig`) : `${m.byName}: ${m.title}`;
     const body = m.kind === 'sos' ? t(`${m.place} — open Mami to see where`, `${m.place} — open Mami om te zien waar`) : `${m.place} ${t('at', 'om')} ${when}`;
     toast(m.kind === 'sos' ? 'alert' : 'pin', title, body, 9000, m.kind === 'sos' ? 'bad' : undefined);
-    navigator.vibrate?.(m.kind === 'sos' ? [300, 100, 300, 100, 300] : [120, 60, 120]);
+    haptic(m.kind === 'sos' ? 'alarm' : 'heads');
     if (settings.notifications && document.visibilityState !== 'visible') showNotification({ id: m.id, title, body });
   }
 }
 
 export async function createMeetup(m: Parameters<NonNullable<ReturnType<typeof store.get>['backend']>['createMeetup']>[0]) {
   await store.get().backend!.createMeetup(m);
-  navigator.vibrate?.(30);
+  haptic('tick');
   if (m.kind === 'meetup') bumpFlag('hosted');
   await checkAchievements();
 }
@@ -1234,7 +1264,7 @@ export async function rsvp(id: string, r: Rsvp) {
   const s = store.get();
   const prev = s.meetups.find((m) => m.id === id)?.rsvp[s.me?.uid ?? ''];
   await s.backend!.rsvp(id, r);
-  navigator.vibrate?.(15);
+  haptic('tick');
   if (r === 'yes' && prev !== 'yes') bumpFlag('rsvp');
   await checkAchievements();
 }
@@ -1275,14 +1305,14 @@ function checkSchedule() {
         lateWarned.add(m.id);
         reminded.add(m.id);
         toast('clock', t(`Leave now for ${m.title}`, `Vertrek nu naar ${m.title}`), t(`${fmtKm(d)} km to ${m.place}, about ${eta} min. Starts in ${Math.ceil(mins)} min.`, `${fmtKm(d)} km naar ${m.place}, ongeveer ${eta} min. Begint over ${Math.ceil(mins)} min.`), 12000, 'bad');
-        navigator.vibrate?.([300, 120, 300]);
+        haptic('heads');
         continue;
       }
     }
     if (going && mins > 0 && mins <= 10 && !reminded.has(m.id)) {
       reminded.add(m.id);
       toast('clock', t(`${m.title} in ${Math.ceil(mins)} min`, `${m.title} over ${Math.ceil(mins)} min`), m.place, 9000);
-      navigator.vibrate?.([200, 100, 200]);
+      haptic('heads');
     }
   }
 }
@@ -1307,7 +1337,7 @@ export async function deleteMyData() {
 
 export async function castVote(date: string, picks: Vote['picks']) {
   await store.get().backend!.vote(date, picks);
-  navigator.vibrate?.(15);
+  haptic('tick');
 }
 
 /** Shares a downsampled day track (one point per 10 s) for the crew replay. */

@@ -76,7 +76,7 @@ export function JumpTest({ onClose }: { onClose: () => void }) {
         <>
           <div className="card" style={{ padding: 14 }}>
             <div className="between">
-              <b>{live.falling ? t('In the air!', 'In de lucht!') : t('On the ground', 'Op de grond')}</b>
+              <b>{live.falling ? t('In the air', 'In de lucht') : t('On the ground', 'Op de grond')}</b>
               <span className="num muted small">
                 {num(live.g, 1)} m/s² · {live.rate} Hz
               </span>
@@ -94,7 +94,7 @@ export function JumpTest({ onClose }: { onClose: () => void }) {
           <div className="sub" style={{ margin: '14px 0 6px' }}>
             {t('Jumps', 'Sprongen')}
           </div>
-          {!jumps.length && <div className="muted small">{t('None yet. Jump!', 'Nog geen. Spring!')}</div>}
+          {!jumps.length && <div className="muted small">{t('None yet', 'Nog geen sprongen')}</div>}
           {jumps.map((ms, i) => (
             <div key={jumps.length - i} className="between" style={{ padding: '6px 0', borderTop: i ? '1px solid var(--line)' : undefined }}>
               <b className="num">{num(ms / 1000, 2)} s</b>
