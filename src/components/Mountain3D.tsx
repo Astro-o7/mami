@@ -29,6 +29,8 @@ export interface Mountain3DApi {
   follow: (lat: number, lng: number) => void;
   /** like follow, but glides there over about a second (for someone who keeps moving) */
   glide: (lat: number, lng: number) => void;
+  /** keep the middle of the view clear of a card this many px high at the bottom */
+  setInset: (px: number) => void;
   /** called when you move the map yourself, dragging with two fingers (that lets go of following) */
   onUserPan: (cb: (() => void) | null) => void;
   /** called when someone's badge is tapped */
@@ -740,6 +742,15 @@ function build(
     fly(target, target.clone().add(dir));
   };
 
+  // a card over the bottom of the map: shift the picture up so what's in the middle of the
+  // view (who you tapped, where you fly to) stays above it
+  let inset = 0;
+  const applyInset = () => {
+    const w = host.clientWidth || 1;
+    const h = host.clientHeight || 1;
+    if (inset < 0.5) camera.clearViewOffset();
+    else camera.setViewOffset(w, h, 0, inset / 2, w, h);
+  };
   const resize = () => {
     const w = host.clientWidth || 1;
     const h = host.clientHeight || 1;
@@ -747,6 +758,7 @@ function build(
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     camera.aspect = w / h;
+    applyInset();
     camera.updateProjectionMatrix();
     redraw();
   };
@@ -971,6 +983,18 @@ function build(
   let routeMesh: THREE.Mesh | null = null;
   onReady?.({
     focus: (lat, lng) => flyTo(toWorld(lat, lng)),
+    setInset: (px) => {
+      const from = inset;
+      if (Math.abs(px - from) < 0.5) return;
+      tweensRef.current.push(
+        tween(320, (k) => {
+          inset = from + (px - from) * easeInOut(k);
+          applyInset();
+          camera.updateProjectionMatrix();
+        })
+      );
+      redraw();
+    },
     follow: (lat, lng) => {
       anim = null;
       controls.autoRotate = false;

@@ -79,6 +79,20 @@ export function MapScreen() {
   useEffect(() => {
     setShowRoute(false);
   }, [selected, meetSel]);
+  // 3D: keep the middle of the view above the open card (it covers the bottom half)
+  const screenRef = useRef<HTMLDivElement>(null);
+  const cardOpen = !!(selected || meet);
+  const fitInset = () => {
+    const card = screenRef.current?.querySelector('.friend-card');
+    const box = screenRef.current?.getBoundingClientRect();
+    mountain.current?.setInset(card && box ? Math.max(0, box.bottom - card.getBoundingClientRect().top) : 0);
+  };
+  useEffect(() => {
+    if (view !== '3d') return;
+    const id = requestAnimationFrame(fitInset);
+    return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardOpen, showRoute, view, selected, meetSel]);
   // "Show on map" on a meetup in Crew: open it here
   const mapMeet = useStore((s) => s.mapMeet);
   useEffect(() => {
@@ -159,7 +173,7 @@ export function MapScreen() {
     .sort((a, b) => (a.dist ?? 0) - (b.dist ?? 0) || a.name.localeCompare(b.name));
 
   return (
-    <div className="screen full">
+    <div className="screen full" ref={screenRef}>
       {view === '2d' ? (
         <MapView
         members={everyone}
@@ -199,6 +213,7 @@ export function MapScreen() {
               api.onMeet(selectMeet);
               lockedOnce.current = null;
               if (following) setFollowing(following);
+              fitInset();
               // the 3D map comes up after the switch: draw the way that was already shown
               const line = drawnRef.current;
               if (line) {
