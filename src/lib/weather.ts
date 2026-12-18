@@ -90,16 +90,24 @@ let cache: Weather | null = (() => {
 export function useWeather() {
   const [w, setW] = useState<Weather | null>(cache);
   useEffect(() => {
-    if (cache && Date.now() - cache.at < 20 * 60_000) return;
-    fetch(URL)
-      .then((r) => r.json())
-      .then((j) => {
-        const wx = parseWeather(j);
-        cache = wx;
-        ls.set(KEY, JSON.stringify(wx));
-        setW(wx);
-      })
-      .catch(() => {}); // no reception: keep the last real answer, never make one up
+    // stale-while-revalidate: show the last answer straight away, fetch a new one behind it,
+    // again every 20 minutes while on screen and as soon as the phone finds signal again
+    const refresh = () => {
+      if (cache && Date.now() - cache.at < 20 * 60_000) return;
+      fetch(URL)
+        .then((r) => r.json())
+        .then((j) => {
+          const wx = parseWeather(j);
+          cache = wx;
+          ls.set(KEY, JSON.stringify(wx));
+          setW(wx);
+        })
+        .catch(() => {}); // no reception: keep the last real answer, never make one up
+    };
+    refresh();
+    const iv = setInterval(refresh, 5 * 60_000);
+    addEventListener('online', refresh);
+    return () => (clearInterval(iv), removeEventListener('online', refresh));
   }, []);
   return w;
 }

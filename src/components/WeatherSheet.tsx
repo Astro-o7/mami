@@ -2,6 +2,9 @@ import { locale, t, kmh } from '../lib/i18n';
 import { weatherIcon, weatherWarnings, type Weather } from '../lib/weather';
 import { Icon } from './icons';
 import { Modal } from './ui';
+import { ago } from '../lib/place';
+
+const hhmm = (ts: number) => new Date(ts).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
 const vis = (m: number) => (m >= 10_000 ? t('clear', 'helder') : m >= 1000 ? `${Math.round(m / 1000)} km` : `${Math.round(m / 50) * 50} m`);
 
@@ -87,7 +90,13 @@ export function WeatherSheet({ w, onClose }: { w: Weather; onClose: () => void }
         ))}
       </div>
       <div className="muted small" style={{ marginTop: 14 }}>
-        {t('Forecast by Open-Meteo, updated', 'Verwachting van Open-Meteo, bijgewerkt om')} {new Date(w.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}
+        {t('Open-Meteo · updated', 'Open-Meteo · bijgewerkt')} {ago(w.at)}
+        {Date.now() - w.at > 60 * 60_000 && (
+          <span className="stale-note">
+            {' · '}
+            {t(`last known at ${hhmm(w.at)}, refreshes when there is signal`, `laatst bekend om ${hhmm(w.at)}, ververst zodra er bereik is`)}
+          </span>
+        )}
       </div>
     </Modal>
   );

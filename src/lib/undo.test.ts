@@ -21,7 +21,7 @@ describe('undo instead of confirm', () => {
   it('shows the change at once and only makes it real when the toast runs out', () => {
     const { log } = setup();
     expect(log).toEqual(['apply']);
-    expect(store.get().toasts.at(-1)?.action?.label).toBe('Undo');
+    expect(store.get().toasts.slice(-1)[0]?.action?.label).toBe('Undo');
     vi.advanceTimersByTime(5900);
     expect(log).toEqual(['apply']);
     vi.advanceTimersByTime(200);
