@@ -36,6 +36,7 @@
   --space-5: 24px;
   --space-6: 32px;
   --tap: 48px;
+  --contour-ink: rgba(148, 170, 205, 0.16);
   --bg: #0b1324;
   --bg-2: #080f1d;
   --surface: #111a2e;
@@ -111,6 +112,7 @@
   --glow-ink: #ffffff;
   --glow-soft: rgba(196, 68, 28, 0.1);
   --piste-black-ring: rgba(10, 18, 34, 0);
+  --contour-ink: rgba(10, 30, 60, 0.09);
   color-scheme: light;
 }
 
@@ -144,6 +146,21 @@ a { color: var(--accent); }
 }
 .screen.full { padding: 0; overflow: hidden; position: relative; }
 .bg-glow { position: fixed; inset: 0; pointer-events: none; z-index: -1; background: linear-gradient(180deg, var(--glow) 0%, var(--bg) 320px); }
+/* the real contour lines of Zettersfeld (scripts/contours.mjs) as quiet texture: behind the
+   headers, fading out before the content starts, and on empty states. A mask, so the theme
+   decides the colour */
+.bg-glow::before, .contour::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: -1;
+  background: var(--contour-ink);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 300px), url('/contours.svg');
+  mask-image: linear-gradient(180deg, #000 0%, transparent 300px), url('/contours.svg');
+  -webkit-mask-size: 100% 100%, cover; mask-size: 100% 100%, cover;
+  -webkit-mask-position: 0 0, 50% 0; mask-position: 0 0, 50% 0;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+.contour { position: relative; isolation: isolate; }
+.contour::before { -webkit-mask-image: radial-gradient(closest-side, #000, transparent), url('/contours.svg'); mask-image: radial-gradient(closest-side, #000, transparent), url('/contours.svg'); }
 
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 20px; }
 .topbar .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -364,8 +381,9 @@ textarea.input { height: 84px; padding: 12px 14px; resize: none; }
 .ach.locked .t { color: var(--muted); }
 .ring { position: absolute; inset: 0; }
 
-.empty { text-align: center; color: var(--muted); padding: 24px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.empty { position: relative; isolation: isolate; text-align: center; color: var(--muted); padding: 24px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .empty .ico-tile { width: 44px; height: 44px; }
+.empty::before { content: ''; position: absolute; inset: -8px 0; z-index: -1; pointer-events: none; background: var(--contour-ink); -webkit-mask-image: radial-gradient(closest-side, #000 30%, transparent), url('/contours.svg'); mask-image: radial-gradient(closest-side, #000 30%, transparent), url('/contours.svg'); -webkit-mask-size: 100% 100%, 640px auto; mask-size: 100% 100%, 640px auto; -webkit-mask-position: 0 0, 50% 40%; mask-position: 0 0, 50% 40%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-composite: source-in; mask-composite: intersect; }
 .muted { color: var(--muted); }
 .small { font-size: 12.5px; }
 .center { text-align: center; }
