@@ -594,7 +594,7 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .evening-hero { text-align: center; padding: 22px 16px; }
-.evening-total { font-size: 52px; font-weight: 600; line-height: 1.05; margin: 8px 0 4px; letter-spacing: -0.03em; }
+.evening-total { font: 700 64px/1 var(--font-display); font-variant-numeric: tabular-nums; margin: 8px 0 4px; letter-spacing: 0; }
 .evening-total > span:not(.count-up) { font-size: 17px; color: var(--muted); font-family: var(--font-ui); font-weight: 600; letter-spacing: 0; }
 .evening-faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 14px; }
 .evening-faces .avatar { width: 28px; height: 28px; font-size: 11px; }

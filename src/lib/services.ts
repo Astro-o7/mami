@@ -25,7 +25,7 @@ import { bumpFlag, dateKey, ownSpeedOn, speedOn, store, toast, undoable } from '
 import { analyzeDay, currentActivity } from './tracker/analyze';
 import { Recorder, setTerrain } from './tracker/recorder';
 import { haptic } from './haptics';
-import { speedRecordNews } from './speedRecord';
+import { crewTopNews, speedRecordNews } from './speedRecord';
 import { heightAt, loadDem } from './dem';
 import { noisyFix, rng, simulateFixes, skier, type SimState } from './tracker/sim';
 import { startFixSource, STILL_DISTANCE, type FixSource, type GpsMode } from './tracker/source';
@@ -106,7 +106,7 @@ export async function boot() {
     if (want && !screenSubs.length) {
       screenSubs = [
         backend.onLocations((locations) => store.set({ locations })),
-        backend.onStats((stats) => store.set({ stats })),
+        backend.onStats(onCrewStats),
         backend.onVotes((votes) => store.set({ votes })),
         backend.onPhotos((photos) => store.set({ photos })),
         backend.onSnow((snow) => store.set({ snow }))
@@ -848,6 +848,21 @@ function checkSpeedRecord(day: DaySummary) {
   haptic('record');
   // in a pocket nobody sees a toast: a quiet notification keeps it for the lift
   if (isHidden()) void showNotification({ id: `speed-pb-${day.date}`, title, body });
+}
+
+/** Crew stats from the server; a new crew top speed today is a quiet line, no buzz. */
+let lastStats: MemberStats[] | null = null;
+function onCrewStats(stats: MemberStats[]) {
+  const s = store.get();
+  const prev = lastStats;
+  lastStats = stats;
+  store.set({ stats });
+  if (!speedOn(s) || s.demo) return;
+  const key = `mami.crewTop.${s.todayKey}`;
+  const news = crewTopNews(prev, stats, s.me?.uid, s.todayKey, Number(ls.get(key) ?? 0));
+  if (!news) return;
+  ls.set(key, String(news.kmh));
+  toast('bolt', t(`${news.name} is fastest today`, `${news.name} is nu de snelste vandaag`), t(`${news.kmh} ${kmh()} · the top was ${news.was}`, `${news.kmh} ${kmh()} · de top was ${news.was}`), 5000);
 }
 
 async function finalizeToday() {

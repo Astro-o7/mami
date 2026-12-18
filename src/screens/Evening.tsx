@@ -113,7 +113,7 @@ export function Evening({ date, onBack }: { date: string; onBack: () => void }) 
         </button>
       }
     >
-      <div className="card evening-hero">
+      <div className="card evening-hero contour">
         <div className="eyebrow">{new Date(date).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
         <div className="evening-total num">
           <CountUp value={total.km} format={(v) => fmtKm(v)} />

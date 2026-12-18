@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { speedRecordNews } from './speedRecord';
+import { crewTopNews, speedRecordNews } from './speedRecord';
 import type { DaySummary } from './tracker/types';
 
 const day = (date: string, kmh: number, extra: Partial<DaySummary> = {}) => ({ date, maxSpeed: kmh / 3.6, ...extra }) as DaySummary;
@@ -27,5 +27,24 @@ describe('a new personal top speed', () => {
   it('later days do not count as before', () => {
     // replaying the 11th with a later, faster day already stored: only the 10th is "before"
     expect(speedRecordNews(day('2027-01-11', 66), { ...days, '2027-01-12': day('2027-01-12', 90) }, 0)).toEqual({ kmh: 66, was: 64 });
+  });
+});
+
+describe('a new crew top speed of the day', () => {
+  const D = '2027-01-12';
+  const m = (uid: string, kmh: number, date = D) => ({ uid, name: uid, today: { date, maxSpeed: kmh / 3.6 } });
+  const prev = [m('suze', 62), m('giel', 58), m('me', 60)];
+
+  it('is news when someone else goes a whole km/h past the top', () => {
+    expect(crewTopNews(prev, [m('suze', 62), m('giel', 64), m('me', 60)], 'me', D, 0)).toEqual({ name: 'giel', kmh: 64, was: 62 });
+  });
+  it('is not news on the first snapshot, about yourself, or for a fraction', () => {
+    expect(crewTopNews(null, prev, 'me', D, 0)).toBeNull();
+    expect(crewTopNews(prev, [m('suze', 62), m('giel', 58), m('me', 70)], 'me', D, 0)).toBeNull();
+    expect(crewTopNews(prev, [m('suze', 62.4), m('giel', 58), m('me', 60)], 'me', D, 0)).toBeNull();
+  });
+  it('is told once per number, and yesterday does not count', () => {
+    expect(crewTopNews(prev, [m('suze', 62), m('giel', 64)], 'me', D, 64)).toBeNull();
+    expect(crewTopNews(prev, [m('suze', 62), m('giel', 80, '2027-01-11')], 'me', D, 0)).toBeNull();
   });
 });
