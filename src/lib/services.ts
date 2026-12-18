@@ -974,6 +974,44 @@ export async function simulateDay() {
   return key;
 }
 
+/**
+ * Deletes one day: gone from your days and rankings at once, with a few seconds to take it back.
+ * After that its points, turns and jumps leave this phone and its shared track leaves the server.
+ * Achievements it already earned stay.
+ */
+export function deleteDay(date: string) {
+  const s0 = store.get();
+  const day = s0.days[date];
+  if (!day) return;
+  if (s0.tracking && date === s0.todayKey) return; // still being measured
+  undoable({
+    icon: 'calendar',
+    title: t('Day deleted', 'Dag verwijderd'),
+    body: new Date(date).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'short' }),
+    undoLabel: t('Undo', 'Ongedaan maken'),
+    failBody: t('No connection. The day is back.', 'Geen verbinding. De dag staat er weer.'),
+    apply: () => {
+      store.set((st) => {
+        const days = { ...st.days };
+        delete days[date];
+        return { days };
+      });
+      haptic('tick');
+    },
+    revert: () => store.set((st) => ({ days: { ...st.days, [date]: day } })),
+    commit: async () => {
+      const drop = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== date));
+      store.set((st) => ({ air: drop(st.air), turns: drop(st.turns), ...(date === st.todayKey ? { todayPoints: [] } : {}) }));
+      await deletePoints(date);
+      await set('turns', store.get().turns);
+      await set('days', store.get().days);
+      await persist();
+      await store.get().backend?.deleteTrack(date).catch(() => {});
+      await publishStats();
+    },
+  });
+}
+
 /** Removes simulated days (and the achievements only they earned) before the real trip. */
 export async function clearSimulated() {
   const s = store.get();

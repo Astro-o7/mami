@@ -449,6 +449,9 @@ export function createDemoBackend(): Backend {
     async publishTrack(tr) {
       myTracks.set(tr.date, tr);
     },
+    async deleteTrack(date) {
+      myTracks.delete(date);
+    },
     async getTracks(date) {
       const mine = myTracks.get(date);
       return [...friends.map((f, i) => ({ uid: f.uid, name: f.name, color: f.color, date, flat: friendDay(i, date).flat })), ...(mine ? [mine] : [])];

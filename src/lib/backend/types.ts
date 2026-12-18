@@ -247,6 +247,8 @@ export interface Backend {
 
   publishTrack(tr: SharedTrack): Promise<void>;
   getTracks(date: string): Promise<SharedTrack[]>;
+  /** removes your own shared track of a day */
+  deleteTrack(date: string): Promise<void>;
 
   /**
    * Removes everything you put into the group (position, stats, tracks, jumps, photos, votes,

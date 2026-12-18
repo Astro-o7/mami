@@ -10,7 +10,7 @@ import { DayPass } from '../components/DayPass';
 import { Page, PisteName, Stat } from '../components/ui';
 import { liftById } from '../data/resort';
 import { fmtDuration, fmtKm, fmtRace, fmtTime } from '../lib/geo';
-import { loadPoints } from '../lib/services';
+import { loadPoints, deleteDay } from '../lib/services';
 import { speedOn, store, useStore } from '../lib/store';
 import { signalOf } from '../lib/signal';
 import type { DaySummary, TrackPoint } from '../lib/tracker/types';
@@ -26,6 +26,7 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
   const fast = useStore(speedOn);
   const dayTurns = useStore((s) => s.turns[date]);
   const me = useStore((s) => s.me);
+  const measuring = useStore((s) => s.tracking && s.todayKey === date);
 
   useEffect(() => {
     let alive = true;
@@ -180,6 +181,11 @@ export function DayDetail({ date: initial, onBack }: { date: string; onBack: () 
             )}
           </div>
         </>
+      )}
+      {day && !measuring && (
+        <button className="btn ghost block day-delete" onClick={() => (deleteDay(date), onBack())}>
+          <Icon name="trash" size={17} /> {t('Delete this day', 'Deze dag verwijderen')}
+        </button>
       )}
     </Page>
   );

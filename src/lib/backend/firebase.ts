@@ -355,6 +355,9 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
     async publishTrack(tr) {
       await setDoc(doc(db, 'tracks', `${tr.date}_${requireMe().uid}`), tr);
     },
+    async deleteTrack(date) {
+      await deleteDoc(doc(db, 'tracks', `${date}_${requireMe().uid}`));
+    },
     async getTracks(date) {
       const s = await getDocs(query(collection(db, 'tracks'), where('date', '==', date)));
       return s.docs.map((d) => d.data() as SharedTrack);
