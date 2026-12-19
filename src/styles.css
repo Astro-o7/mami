@@ -1090,3 +1090,6 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .voice-play { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: var(--tap); padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
 .voice-del { flex: none; color: var(--muted); }
 .btn.ghost.day-delete { margin-top: 20px; color: var(--bad); }
+.route-test .title { display: flex; align-items: center; gap: 8px; }
+.route-test .chip.on { background: var(--accent); color: #fff; }
+.route-test { margin-bottom: 12px; }

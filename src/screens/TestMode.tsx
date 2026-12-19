@@ -3,6 +3,7 @@ import { locale, t } from '../lib/i18n';
 import { Avatar, Page, Stat } from '../components/ui';
 import { Seg } from '../components/motion';
 import { TestMap } from '../components/TestMap';
+import { RouteTest } from '../components/RouteTest';
 import { PocketScreen } from '../components/PocketMode';
 import { clearSimulated, keepScreenOn, publishStats, screenChanged, simulateDay, startTracking, stopTracking } from '../lib/services';
 import { showNotification } from '../lib/power';
@@ -23,7 +24,7 @@ import {
   type Device
 } from '../lib/testmode';
 
-type Tab = 'loc' | 'battery' | 'crew' | 'more';
+type Tab = 'loc' | 'battery' | 'crew' | 'route' | 'more';
 
 const ago = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000));
@@ -48,6 +49,7 @@ export function TestMode({ onBack }: { onBack: () => void }) {
             ['loc', t('Location', 'Locatie')],
             ['battery', t('Battery', 'Batterij')],
             ['crew', t('Crew', 'Crew')],
+            ['route', t('Route', 'Route')],
             ['more', t('More', 'Meer')]
           ] as [Tab, string][]
         ).map(([id, label]) => (
@@ -59,6 +61,7 @@ export function TestMode({ onBack }: { onBack: () => void }) {
       {tab === 'loc' && <LocationTest />}
       {tab === 'battery' && <BatteryTestCard />}
       {tab === 'crew' && <CrewCheck />}
+      {tab === 'route' && <RouteTest />}
       {tab === 'more' && <More onBack={onBack} />}
     </Page>
   );
