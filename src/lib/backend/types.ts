@@ -1,3 +1,4 @@
+import type { Pace } from '../pace';
 import type { Activity } from '../tracker/types';
 
 export interface Member {
@@ -40,6 +41,8 @@ export interface MemberStats {
   /** jumps measured by the motion sensors: count and longest airtime in ms */
   air?: { count: number; best: number };
   /** carve score (0–100) of the best day, from the turn analysis in the phone apps */
+  /** route times this person measured: pace per piste, ride and queue per lift (medians) */
+  pace?: Pace;
   carve?: number;
   /** most kilometres skied in a single day */
   bestDay?: number;

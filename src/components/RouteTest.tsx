@@ -1,11 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MapView } from './MapView';
 import { RouteLine } from './ui';
 import { Icon } from './icons';
 import { Seg } from './motion';
 import { t } from '../lib/i18n';
 import { resort, pisteById, liftById } from '../data/resort';
-import { routeTo } from '../lib/route';
+import { routePace, routeTo } from '../lib/route';
+import { paceSamples } from '../lib/pace';
+import { updateRoutePace } from '../lib/services';
+import { useStore } from '../lib/store';
 import { fmtKm, haversine } from '../lib/geo';
 import type { TrackPoint } from '../lib/tracker/types';
 
@@ -31,7 +34,13 @@ export function RouteTest() {
     return h ? { lat: h.pos[0], lng: h.pos[1], name: h.name } : null;
   });
   const [tap, setTap] = useState<'start' | 'goal'>('goal');
-  const route = useMemo(() => (goal ? routeTo(start, goal) : null), [start, goal]);
+  const stats = useStore((s) => s.stats);
+  const days = useStore((s) => s.days);
+  useEffect(() => updateRoutePace(), [stats, days]);
+  const pace = routePace();
+  const route = useMemo(() => (goal ? routeTo(start, goal) : null), [start, goal, pace]);
+  const got = pace ? paceSamples(pace) : null;
+  const measured = (s: { kind: string; id: string }) => (s.kind === 'lift' ? !!pace?.lift[s.id] : !!pace?.piste[s.id]);
   const scrub = { t: 0, lat: start.lat, lng: start.lng, alt: start.alt ?? 0, v: 0, acc: 5 } as TrackPoint;
   const dist = goal ? haversine(start.lat, start.lng, goal.lat, goal.lng) : 0;
   const meters = route?.steps.reduce((a, s) => a + s.meters, 0) ?? 0;
@@ -75,6 +84,11 @@ export function RouteTest() {
           </button>
         ))}
       </div>
+      <div className="muted small" style={{ marginTop: 10 }}>
+        {got && (got.runs || got.rides)
+          ? t(`Times measured by the crew: ${got.runs} runs on ${got.pistes} pistes, ${got.rides} lift rides on ${got.lifts} lifts. The rest is estimated.`, `Tijden gemeten door de crew: ${got.runs} afdalingen op ${got.pistes} pistes, ${got.rides} liftritten op ${got.lifts} liften. De rest is geschat.`)
+          : t('No measured times yet: estimated from the piste colour and lift type. After a ski day the crew’s real times take over.', 'Nog geen gemeten tijden: geschat op pistekleur en type lift. Na een skidag nemen de echte tijden van de crew het over.')}
+      </div>
       <div style={{ marginTop: 12 }}>
         <div className="small">
           <b>{start.name ?? t('Start', 'Start')}</b> → <b>{goal?.name ?? '…'}</b>
@@ -94,6 +108,10 @@ export function RouteTest() {
               {route.steps.map((s) => (s.kind === 'lift' ? liftById.get(s.id)?.name ?? s.id : pisteById.get(s.id)?.label ?? s.id)).join(' → ')}
             </div>
             <RouteLine steps={route.steps} to={goal.name} max={12} />
+            <div className="muted small" style={{ marginTop: 6 }}>
+              {t('Measured', 'Gemeten')}: {route.steps.filter(measured).length} / {route.steps.length} {t('steps', 'stappen')}
+              {route.steps.some((s) => !measured(s)) && <> · {t('estimated', 'geschat')}: {route.steps.filter((s) => !measured(s)).map((s) => (s.kind === 'lift' ? liftById.get(s.id)?.name ?? s.id : pisteById.get(s.id)?.label ?? s.id)).join(', ')}</>}
+            </div>
           </>
         )}
       </div>

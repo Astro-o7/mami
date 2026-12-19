@@ -27,6 +27,8 @@ import { Recorder, setTerrain } from './tracker/recorder';
 import { haptic } from './haptics';
 import { crewTopNews, speedRecordNews } from './speedRecord';
 import { crownNews } from './crowns';
+import { crewPace, learnPace } from './pace';
+import { setRoutePace } from './route';
 import { heightAt, loadDem } from './dem';
 import { noisyFix, rng, simulateFixes, skier, type SimState } from './tracker/sim';
 import { startFixSource, STILL_DISTANCE, type FixSource, type GpsMode } from './tracker/source';
@@ -710,6 +712,7 @@ function onPoint(fix: RawFix) {
     store.set((st) => ({ days: { ...st.days, [st.todayKey]: day } }));
     checkChallenge(day);
     if (s.activity !== 'ski' && !s.demo) checkSpeedRecord(day);
+    if (s.activity !== 'ski') updateRoutePace();
     // a ride that just started: a long queue (or a short one after a long one) is news
     const newest = day.lifts[day.lifts.length - 1];
     if (newest && newest.start !== lastRideStart && !s.demo) {
@@ -851,6 +854,17 @@ function checkSpeedRecord(day: DaySummary) {
   if (isHidden()) void showNotification({ id: `speed-pb-${day.date}`, title, body });
 }
 
+/**
+ * The route planner's times: the crew's medians (everyone's shared pace plus your own, simulated
+ * days left out with the real group), over the rough defaults where nobody measured yet.
+ */
+export function updateRoutePace() {
+  const s = store.get();
+  const real = s.backend?.mode !== 'demo';
+  const mine = learnPace(Object.values(s.days).filter((d) => !(real && d.simulated)));
+  setRoutePace(crewPace([...s.stats.filter((x) => x.uid !== s.me?.uid).map((x) => x.pace), mine]));
+}
+
 /** Crew stats from the server; a new crew top speed today is a quiet line, no buzz. */
 let lastStats: MemberStats[] | null = null;
 function onCrewStats(stats: MemberStats[]) {
@@ -858,6 +872,7 @@ function onCrewStats(stats: MemberStats[]) {
   const prev = lastStats;
   lastStats = stats;
   store.set({ stats });
+  updateRoutePace();
   if (!speedOn(s) || s.demo) return;
   checkCrowns(stats, s.me?.uid);
   const key = `mami.crewTop.${s.todayKey}`;
@@ -1193,6 +1208,7 @@ export function lifetime(src?: { days: Record<string, DaySummary>; air: Record<s
   // carve score per day, only from days with enough turns to mean something, and only with turn analysis on
   const carveOf = (date: string) => (s.settings.turns !== false && (s.turns[date]?.length ?? 0) >= MIN_CARVE_TURNS ? turnStats(s.turns[date])?.score ?? 0 : 0);
   for (const d of days) out.carve = Math.max(out.carve ?? 0, carveOf(d.date));
+  out.pace = learnPace(days);
   if (!out.carve) delete out.carve;
   const today = allDays[s.todayKey];
   if (today)
@@ -1505,6 +1521,8 @@ function withoutSpeed(s: MemberStats): MemberStats {
     skiTime: 0,
     bestByPiste: {},
     bestTimeByPiste: {},
+    // lift times stay (they help everyone's routes); how fast you ski a piste doesn't leave the phone
+    pace: s.pace && { piste: {}, lift: s.pace.lift },
     today: s.today && { ...s.today, maxSpeed: 0, avgSpeed: undefined }
   };
 }

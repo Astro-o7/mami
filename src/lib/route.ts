@@ -5,12 +5,15 @@
 // enough to say "about 12 min: lift 1, then piste 4".
 import { resort, type Difficulty, type Lift, type Piste, pisteLines } from '../data/resort';
 import { haversine } from './geo';
+import type { Pace } from './pace';
 
 /** an easy pace including stops, m/s, by piste colour */
 const SKI_V: Record<Difficulty, number> = { green: 5, blue: 6.5, red: 7, black: 7, route: 5.5 };
 const LIFT_V: Record<Lift['kind'], number> = { gondola: 5, chair6: 5, chair4: 4.5, tbar: 3, button: 2.5 };
 /** queue and getting on */
 const BOARD_S = 90;
+/** getting on, on top of a measured queue */
+const ON_S = 20;
 /** points along a piste at most this far apart, so a junction halfway down is found */
 const STEP_M = 35;
 /** pistes this close touch: you can glide over */
@@ -47,6 +50,18 @@ export interface Route {
 }
 
 let graph: Graph | null = null;
+let pace: Pace | undefined;
+let paceKey = '';
+
+/** Route times measured by the crew; the graph is rebuilt only when they really changed. */
+export function setRoutePace(p: Pace | undefined) {
+  const key = p ? JSON.stringify(p) : '';
+  if (key === paceKey) return;
+  paceKey = key;
+  pace = p;
+  graph = null;
+}
+export const routePace = () => pace;
 
 function densify(line: readonly (readonly number[])[]): [number, number, number][] {
   const out: [number, number, number][] = [];
@@ -69,7 +84,7 @@ function densify(line: readonly (readonly number[])[]): [number, number, number]
 /** gliding over is cheap when it doesn't climb; climbing on foot is slow */
 const crossS = (d: number, climb: number) => (climb <= 3 ? d / 3 : d / 1.2 + climb * 8);
 
-export function buildGraph(pistes: Piste[] = resort.pistes, lifts: Lift[] = resort.lifts): Graph {
+export function buildGraph(pistes: Piste[] = resort.pistes, lifts: Lift[] = resort.lifts, pace?: Pace): Graph {
   const pts: [number, number, number][] = [];
   const out: Edge[][] = [];
   const line: number[] = []; // which line a point belongs to
@@ -81,7 +96,7 @@ export function buildGraph(pistes: Piste[] = resort.pistes, lifts: Lift[] = reso
       lineNo++;
       for (let i = 1; i < ids.length; i++) {
         const d = haversine(pts[ids[i - 1]][0], pts[ids[i - 1]][1], pts[ids[i]][0], pts[ids[i]][1]);
-        out[ids[i - 1]].push({ to: ids[i], s: d / SKI_V[p.difficulty], kind: 'ski', ref: p.id });
+        out[ids[i - 1]].push({ to: ids[i], s: d / (pace?.piste[p.id]?.v ?? SKI_V[p.difficulty]), kind: 'ski', ref: p.id });
       }
     }
   }
@@ -104,7 +119,10 @@ export function buildGraph(pistes: Piste[] = resort.pistes, lifts: Lift[] = reso
     const t = add([top[0], top[1], top[2] ?? 0], lineNo++);
     let len = 0;
     for (let i = 1; i < l.path.length; i++) len += haversine(l.path[i - 1][0], l.path[i - 1][1], l.path[i][0], l.path[i][1]);
-    out[b].push({ to: t, s: BOARD_S + (l.rideMinutes ? l.rideMinutes * 60 : len / LIFT_V[l.kind]), kind: 'lift', ref: l.id });
+    const m = pace?.lift[l.id];
+    const board = m?.w != null ? m.w + ON_S : BOARD_S;
+    const ride = m?.s ?? (l.rideMinutes ? l.rideMinutes * 60 : len / LIFT_V[l.kind]);
+    out[b].push({ to: t, s: board + ride, kind: 'lift', ref: l.id });
     for (let i = 0; i < pisteCount; i++) {
       for (const st of [b, t]) {
         const d = haversine(pts[st][0], pts[st][1], pts[i][0], pts[i][1]);
@@ -169,7 +187,7 @@ class Heap {
  * The fastest way from one spot to another on the mountain, or null when either is off the
  * network (in the valley, far off piste) or the way doesn't exist.
  */
-export function routeTo(from: { lat: number; lng: number; alt?: number }, to: { lat: number; lng: number }, g: Graph = (graph ??= buildGraph())): Route | null {
+export function routeTo(from: { lat: number; lng: number; alt?: number }, to: { lat: number; lng: number }, g: Graph = (graph ??= buildGraph(resort.pistes, resort.lifts, pace))): Route | null {
   const starts = near(g, from.lat, from.lng, from.alt);
   const goals = new Map(near(g, to.lat, to.lng).map((x) => [x.i, x]));
   if (!starts.length || !goals.size) return null;
