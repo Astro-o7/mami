@@ -864,7 +864,22 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .chip.fav-filter.on { color: var(--bad); border-color: currentColor; }
 
 /* ---------- achievements: collections, tiers, rarity ---------- */
-:root { --tier-bronze: #c9834a; --tier-silver: #9aa7b8; --tier-gold: var(--gold); }
+:root { --tier-bronze: #c9834a; --tier-silver: #9aa7b8; --tier-gold: var(--gold); --tier-platinum: #5fb8c9; }
+/* tiers at a glance: four chips that count and filter, a tag on every medal */
+.tier-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+.tier-chip { --c: var(--tier-bronze); display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: var(--tap); padding: 6px 4px; border-radius: var(--r-sm, 10px); border: 1.5px solid color-mix(in srgb, var(--c) 35%, transparent); background: color-mix(in srgb, var(--c) 8%, transparent); color: var(--text); font: inherit; }
+.tier-chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.tier-chip b { font-size: 12px; font-weight: 700; }
+.tier-chip span { font-size: 12px; color: var(--muted); }
+.tier-chip.on { background: color-mix(in srgb, var(--c) 24%, transparent); border-color: var(--c); }
+.tier-chip.silver, .tier-tag.silver { --c: var(--tier-silver); }
+.tier-chip.gold, .tier-tag.gold { --c: var(--tier-gold); }
+.tier-chip.platinum, .tier-tag.platinum { --c: var(--tier-platinum); }
+.tier-tag { --c: var(--tier-bronze); display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: color-mix(in srgb, var(--c) 75%, var(--text)); background: color-mix(in srgb, var(--c) 16%, transparent); }
+.ach.locked.tier-bronze .medal { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tier-bronze) 30%, transparent); }
+.ach.locked.tier-silver .medal { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tier-silver) 35%, transparent); }
+.ach.locked.tier-gold .medal { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tier-gold) 35%, transparent); }
+.ach.locked.tier-platinum .medal { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tier-platinum) 40%, transparent); }
 .ach-collection { margin-bottom: 16px; }
 .ach-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--tap); margin: 0; padding: 0 2px; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
 .ach-collection.open .ach-head { margin-bottom: 8px; }
@@ -877,9 +892,12 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .ach.unlocked.tier-silver .medal { color: var(--tier-silver); background: color-mix(in srgb, var(--tier-silver) 16%, transparent); }
 .ach.unlocked.tier-bronze { border-color: color-mix(in srgb, var(--tier-bronze) 40%, transparent); }
 .ach.unlocked.tier-silver { border-color: color-mix(in srgb, var(--tier-silver) 45%, transparent); }
+.ach.unlocked.tier-platinum .medal { color: var(--tier-platinum); background: color-mix(in srgb, var(--tier-platinum) 16%, transparent); }
+.ach.unlocked.tier-platinum { border-color: color-mix(in srgb, var(--tier-platinum) 50%, transparent); }
 .tier-pill, .rarity-pill { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
 .tier-pill.bronze { background: color-mix(in srgb, var(--tier-bronze) 18%, transparent); color: var(--tier-bronze); }
 .tier-pill.silver { background: color-mix(in srgb, var(--tier-silver) 20%, transparent); color: var(--text); }
+.tier-pill.platinum { background: color-mix(in srgb, var(--tier-platinum) 20%, transparent); color: color-mix(in srgb, var(--tier-platinum) 70%, var(--text)); }
 .tier-pill.gold { background: color-mix(in srgb, var(--gold) 20%, transparent); color: color-mix(in srgb, var(--gold) 70%, var(--text)); }
 .rarity-pill { background: var(--bg-2); color: var(--muted); }
 .rarity-pill.epic { color: #8e4ec6; background: color-mix(in srgb, #8e4ec6 14%, transparent); }
@@ -892,6 +910,7 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .celebrate-medal { position: relative; width: 104px; height: 104px; margin: 14px auto 0; border-radius: 50%; display: grid; place-items: center; color: var(--gold); background: radial-gradient(circle, color-mix(in srgb, var(--gold) 30%, transparent), color-mix(in srgb, var(--gold) 8%, transparent)); box-shadow: 0 0 0 6px color-mix(in srgb, var(--gold) 20%, transparent); }
 .celebrate-medal.tier-bronze { color: var(--tier-bronze); background: radial-gradient(circle, color-mix(in srgb, var(--tier-bronze) 30%, transparent), color-mix(in srgb, var(--tier-bronze) 8%, transparent)); box-shadow: 0 0 0 6px color-mix(in srgb, var(--tier-bronze) 20%, transparent); }
 .celebrate-medal.tier-silver { color: var(--tier-silver); background: radial-gradient(circle, color-mix(in srgb, var(--tier-silver) 32%, transparent), color-mix(in srgb, var(--tier-silver) 10%, transparent)); box-shadow: 0 0 0 6px color-mix(in srgb, var(--tier-silver) 22%, transparent); }
+.celebrate-medal.tier-platinum { color: var(--tier-platinum); background: radial-gradient(circle, color-mix(in srgb, var(--tier-platinum) 32%, transparent), color-mix(in srgb, var(--tier-platinum) 10%, transparent)); box-shadow: 0 0 0 6px color-mix(in srgb, var(--tier-platinum) 22%, transparent); }
 .celebrate-medal i { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: currentColor; }
 
 /* ---------- rankings: a category opens to the whole crew ---------- */
@@ -1029,6 +1048,7 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .celebrate-dot { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--gold); background: color-mix(in srgb, var(--gold) 16%, transparent); }
 .celebrate-dot.tier-bronze { color: var(--tier-bronze); background: color-mix(in srgb, var(--tier-bronze) 16%, transparent); }
 .celebrate-dot.tier-silver { color: var(--tier-silver); background: color-mix(in srgb, var(--tier-silver) 18%, transparent); }
+.celebrate-dot.tier-platinum { color: var(--tier-platinum); background: color-mix(in srgb, var(--tier-platinum) 18%, transparent); }
 
 /* a toast can carry one action, e.g. undo: big enough for a glove */
 .toast > div:nth-child(2) { flex: 1; min-width: 0; }

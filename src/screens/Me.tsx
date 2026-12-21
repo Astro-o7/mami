@@ -6,7 +6,7 @@ import { EditProfile } from '../components/EditProfile';
 import { Avatar, Modal, Section } from '../components/ui';
 import { Icon } from '../components/icons';
 import { MyTrip } from './MyTrip';
-import { achievementsFor, COLLECTIONS, rarity, type Achievement } from '../lib/achievements';
+import { achievementsFor, COLLECTIONS, rarity, tierLabel, TIERS, type Achievement, type Tier } from '../lib/achievements';
 import { achievementProgress } from '../lib/services';
 import { speedOn, store, useStore } from '../lib/store';
 
@@ -20,8 +20,10 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
   const progress = useMemo(() => achievementProgress(), [days, flags, unlocked, air, crew]);
   const [edit, setEdit] = useState(false);
   const [detail, setDetail] = useState<Achievement | null>(null);
-  // one collection open at a time; 37 medals at once buried everything under them
+  // one collection open at a time; 60 medals at once buried everything under them
   const [openSet, setOpenSet] = useState<string | null>(null);
+  // or one tier across all collections: "which bronze ones are left?"
+  const [tier, setTier] = useState<Tier | null>(null);
   const fast = useStore(speedOn);
   const achs = useMemo(() => achievementsFor(fast), [fast]);
   const count = achs.filter((a) => unlocked[a.id]).length;
@@ -75,7 +77,30 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
       <MyTrip openDay={openDay} />
 
       <Section title={t('Achievements', 'Prestaties')} action={<span className="muted small num">{count} / {achs.length}</span>}>
-        {COLLECTIONS.map((c) => {
+        <div className="tier-row" role="group" aria-label={t('Filter by tier', 'Filter op niveau')}>
+          {TIERS.map((x) => {
+            const all = achs.filter((a) => a.tier === x);
+            return (
+              <button key={x} className={`tier-chip ${x} ${tier === x ? 'on' : ''}`} aria-pressed={tier === x} onClick={() => setTier(tier === x ? null : x)}>
+                <i aria-hidden="true" />
+                <b>{tierLabel(x)}</b>
+                <span className="num">
+                  {all.filter((a) => unlocked[a.id]).length}/{all.length}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {tier ? (
+          <div className="ach-grid">
+            {achs
+              .filter((a) => a.tier === tier)
+              .sort((x, y) => Number(!!unlocked[x.id]) - Number(!!unlocked[y.id]) || (progress[y.id] ?? 0) - (progress[x.id] ?? 0))
+              .map((a) => (
+                <Medal key={a.id} a={a} p={unlocked[a.id] ? 1 : progress[a.id] ?? 0} onClick={() => setDetail(a)} />
+              ))}
+          </div>
+        ) : COLLECTIONS.map((c) => {
           const list = achs.filter((a) => a.group === c.id);
           if (!list.length) return null;
           const got = list.filter((a) => unlocked[a.id]).length;
@@ -96,7 +121,7 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
               <div className="ach-grid">
                 {list
                   .slice()
-                  .sort((x, y) => Number(!!unlocked[y.id]) - Number(!!unlocked[x.id]) || (progress[y.id] ?? 0) - (progress[x.id] ?? 0))
+                  .sort((x, y) => TIERS.indexOf(x.tier) - TIERS.indexOf(y.tier) || Number(!!unlocked[y.id]) - Number(!!unlocked[x.id]))
                   .map((a) => (
                     <Medal key={a.id} a={a} p={unlocked[a.id] ? 1 : progress[a.id] ?? 0} onClick={() => setDetail(a)} />
                   ))}
@@ -149,7 +174,7 @@ export function Me({ openDay }: { openDay: (d: string) => void }) {
             <h3 style={{ marginBottom: 4 }}>{detail.title}</h3>
             <div className="muted">{detail.desc}</div>
             <div className="flex" style={{ justifyContent: 'center', gap: 8, marginTop: 10 }}>
-              <span className={`tier-pill ${detail.tier}`}>{{ bronze: t('Bronze', 'Brons'), silver: t('Silver', 'Zilver'), gold: t('Gold', 'Goud') }[detail.tier]}</span>
+              <span className={`tier-pill ${detail.tier}`}>{tierLabel(detail.tier)}</span>
               {(() => {
                 const r = rarity(detail.id, crew);
                 const label = { common: t('Common', 'Gewoon'), rare: t('Rare', 'Zeldzaam'), epic: t('Epic', 'Episch'), legendary: t('Legendary', 'Legendarisch') }[r.rarity];
@@ -199,6 +224,7 @@ function Medal({ a, p, onClick }: { a: Achievement; p: number; onClick: () => vo
       </div>
       <div className="t">{a.title}</div>
       <div className="d">{done ? a.desc : `${Math.floor(p * 100)}%`}</div>
+      <span className={`tier-tag ${a.tier}`}>{tierLabel(a.tier)}</span>
     </button>
   );
 }

@@ -2,11 +2,11 @@ import { useEffect, useRef } from 'react';
 import { haptic } from '../lib/haptics';
 import { AnimatePresence, m } from 'motion/react';
 import { t } from '../lib/i18n';
-import { ACHIEVEMENTS, rarity } from '../lib/achievements';
+import { ACHIEVEMENTS, rarity, tierLabel } from '../lib/achievements';
 import { store, useStore } from '../lib/store';
 import { Icon } from './icons';
 
-const TIER = { bronze: 0, silver: 1, gold: 2 } as const;
+const TIER = { bronze: 0, silver: 1, gold: 2, platinum: 3 } as const;
 
 /**
  * Badges just unlocked: one quiet card, once. The best one large with its tier and how rare it is
@@ -44,7 +44,7 @@ export function Celebration() {
             <h2>{a.title}</h2>
             <div className="muted">{a.desc}</div>
             <div className="flex" style={{ justifyContent: 'center', gap: 8, marginTop: 12 }}>
-              <span className={`tier-pill ${a.tier}`}>{{ bronze: t('Bronze', 'Brons'), silver: t('Silver', 'Zilver'), gold: t('Gold', 'Goud') }[a.tier]}</span>
+              <span className={`tier-pill ${a.tier}`}>{tierLabel(a.tier)}</span>
               {r && r.of > 1 && <span className={`rarity-pill ${r.rarity}`}>{r.have <= 1 ? t('First in the crew', 'Als eerste van de crew') : `${r.have} ${t('of', 'van')} ${r.of} ${t('in the crew', 'in de crew')}`}</span>}
             </div>
             {rest.length > 0 && (
@@ -55,7 +55,7 @@ export function Celebration() {
                       <Icon name={x.icon} size={16} />
                     </span>
                     <b>{x.title}</b>
-                    <span className="muted small">{{ bronze: t('Bronze', 'Brons'), silver: t('Silver', 'Zilver'), gold: t('Gold', 'Goud') }[x.tier]}</span>
+                    <span className="muted small">{tierLabel(x.tier)}</span>
                   </li>
                 ))}
               </ul>

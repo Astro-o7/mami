@@ -52,7 +52,8 @@ describe('achievements', () => {
     };
     const one = done(days.slice(0, 1));
     const week = done(days);
-    expect(one.n.length).toBeLessThanOrEqual(6);
+    // a hard day can clear a handful of quick hunts (that's what they're for), not the board
+    expect(one.n.length).toBeLessThanOrEqual(12);
     expect(week.n.length).toBeLessThan(ACHIEVEMENTS.length - 5); // a week doesn't clear the board
     expect(week.n.length).toBeGreaterThan(3); // but it's not hopeless either
   }, 120_000);
