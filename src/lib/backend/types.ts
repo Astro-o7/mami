@@ -109,8 +109,7 @@ export interface Meetup {
   notified?: boolean;
 }
 
-/** 'clip' picks a clip (its photo id), the rest pick a person */
-export type VoteCat = 'crash' | 'style' | 'mvp' | 'clip';
+export type VoteCat = 'crash' | 'style' | 'mvp';
 
 /** One person's evening vote for a day. */
 export interface Vote {
@@ -129,18 +128,6 @@ export interface Photo {
   lng?: number;
   caption?: string;
   /** small JPEG as a data URL (~50 kB), so no separate file storage is needed */
-  data: string;
-  /** a short video: this photo is its poster, the video itself sits in clips/{id}, loaded on tap */
-  clip?: { id: string; ms: number };
-}
-
-/** The video of a clip (≤ 5 s, ~360p, no sound), inline like the walkie-talkie audio. */
-export interface Clip {
-  id: string;
-  by: string;
-  t: number;
-  ms: number;
-  /** data:video/webm or data:video/mp4 */
   data: string;
 }
 
@@ -242,12 +229,7 @@ export interface Backend {
   onVotes(cb: (v: Vote[]) => void): Unsub;
 
   addPhoto(p: Omit<Photo, 'id' | 'by' | 'byName' | 'color'>): Promise<void>;
-  /** deletes its clip too, when it has one */
   deletePhoto(id: string): Promise<void>;
-  /** posts a clip: the video in clips/, its poster on the photo wall */
-  addClip(video: { ms: number; data: string }, poster: Omit<Photo, 'id' | 'by' | 'byName' | 'color' | 'clip'>): Promise<void>;
-  /** a clip's video, fetched once when someone taps it */
-  getClip(id: string): Promise<string | null>;
   onPhotos(cb: (p: Photo[]) => void): Unsub;
 
   addVoice(v: Omit<VoiceMsg, 'id' | 'by' | 'byName' | 'color'>): Promise<void>;

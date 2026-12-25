@@ -192,31 +192,6 @@ run('Firebase backend with the real security rules', () => {
     expect(await denied(addDoc(collection(db(a.app), 'voice'), { by: b.me.uid, byName: 'Bea', color: '#7CC4FF', t: Date.now(), ms: 2000, data: 'data:audio/wav;base64,AA' }))).toBe(true);
   }, 20_000); // about a megabyte of audio through the emulator: 5 s is tight on a CI runner
 
-  it('clips: a short silent video, its poster on the wall, deleted together', async () => {
-    const a = await person('Joep');
-    const b = await person('Fem');
-    const webm = `data:video/webm;base64,GkXf${'A'.repeat(300_000)}`;
-    await a.b.addClip({ ms: 4200, data: webm }, { t: Date.now(), data: 'data:image/jpeg;base64,AAAA' });
-    const poster = await new Promise<import('./types').Photo>((ok) => {
-      const off = b.b.onPhotos((ps) => {
-        const p = ps.find((x) => x.by === a.me.uid && x.clip);
-        if (p) (off(), ok(p));
-      });
-    });
-    expect(poster.clip!.ms).toBe(4200);
-    expect(await b.b.getClip(poster.clip!.id)).toBe(webm); // the crew can play it
-    await a.b.addClip({ ms: 3000, data: 'data:video/mp4;base64,AAAAHGZ0eXA=' }, { t: Date.now(), data: 'data:image/jpeg;base64,AAAA' });
-    expect(await denied(a.b.addClip({ ms: 3000, data: 'data:text/html;base64,AAAA' }, { t: Date.now(), data: 'data:image/jpeg;base64,AAAA' }))).toBe(true);
-    expect(await denied(a.b.addClip({ ms: 3000, data: `data:video/webm;base64,${'A'.repeat(620_000)}` }, { t: Date.now(), data: 'data:image/jpeg;base64,AAAA' }))).toBe(true);
-    expect(await denied(a.b.addClip({ ms: 30_000, data: webm }, { t: Date.now(), data: 'data:image/jpeg;base64,AAAA' }))).toBe(true);
-    const { addDoc, collection } = await import('firebase/firestore');
-    expect(await denied(addDoc(collection(db(a.app), 'clips'), { by: b.me.uid, t: Date.now(), ms: 2000, data: 'data:video/mp4;base64,AA' }))).toBe(true);
-    // only the owner deletes, and the video goes with the poster
-    expect(await denied(b.b.deletePhoto(poster.id))).toBe(true);
-    await a.b.deletePhoto(poster.id);
-    expect(await b.b.getClip(poster.clip!.id)).toBe(null);
-  }, 20_000);
-
   it('piste reports: in your own name, known states only, heard by the crew', async () => {
     const a = await person('Pim');
     const b = await person('Lot');
@@ -291,9 +266,8 @@ run('Firebase backend with the real security rules', () => {
     await a.b.publishLocation(loc(a.me));
     await a.b.publishStats(stats(a.me));
     await a.b.addPhoto({ t: Date.now(), data: 'data:image/jpeg;base64,AAAA' });
-    await a.b.addClip({ ms: 1000, data: 'data:video/mp4;base64,AAAA' }, { t: Date.now(), data: 'data:image/jpeg;base64,AAAA' });
     await a.b.addJump({ t: Date.now(), date: '2027-01-12', airMs: 500, v: 9, deg: 0, kicker: 'M' });
-    await a.b.vote('2027-01-12', { mvp: bo.me.uid, clip: 'some-clip' });
+    await a.b.vote('2027-01-12', { mvp: bo.me.uid });
     await a.b.addVoice({ t: Date.now(), ms: 1000, data: 'data:audio/wav;base64,UklGRg==' });
     await a.b.publishTrack({ uid: a.me.uid, name: a.me.name, color: a.me.color, date: '2027-01-12', flat: [1, 46.87, 12.79, 3] });
     await a.b.createMeetup({ kind: 'meetup', title: 'Koffie', place: 'Alm', lat: 46.86, lng: 12.79, at: Date.now() + 600_000 });
@@ -306,7 +280,6 @@ run('Firebase backend with the real security rules', () => {
     expect(await rhas(bo.app, `stats/${uid}`)).toBe(false);
     expect(await left('photos', 'by')).toBe(0);
     expect(await left('voice', 'by')).toBe(0);
-    expect(await left('clips', 'by')).toBe(0);
     expect(await left('jumps', 'by')).toBe(0);
     expect(await left('votes', 'voter')).toBe(0);
     expect(await left('tracks', 'uid')).toBe(0);

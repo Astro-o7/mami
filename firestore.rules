@@ -19,7 +19,6 @@ service cloud.firestore {
     function color(v) { return v is string && v.matches('^#[0-9A-Fa-f]{6}$'); }
     function image(v, max) { return v is string && v.size() < max && v.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]*$'); }
     function audio(v, max) { return v is string && v.size() < max && v.matches('^data:audio/(wav|webm|ogg|mp4|aac);base64,[A-Za-z0-9+/=]*$'); }
-    function video(v, max) { return v is string && v.size() < max && v.matches('^data:video/(webm|mp4);base64,[A-Za-z0-9+/=]*$'); }
     function optImage(d, k, max) { return !(k in d) || d[k] == null || image(d[k], max); }
     function num(v, lo, hi) { return v is number && v >= lo && v <= hi; }
     function optNum(d, k, lo, hi) { return !(k in d) || d[k] == null || num(d[k], lo, hi); }
@@ -135,7 +134,7 @@ service cloud.firestore {
         && day(data().date)
         && id == data().date + '_' + me()
         && data().picks is map
-        && data().picks.keys().hasOnly(['crash', 'style', 'mvp', 'clip']);
+        && data().picks.keys().hasOnly(['crash', 'style', 'mvp']);
       allow delete: if isMember() && resource.data.voter == me();
     }
 
@@ -150,21 +149,7 @@ service cloud.firestore {
         && optText(data(), 'caption', 200)
         && notFuture(data().t)
         && optNum(data(), 'lat', -90, 90)
-        && optNum(data(), 'lng', -180, 180)
-        // a clip's poster points at its video
-        && (!('clip' in data()) || (data().clip is map && data().clip.keys().hasOnly(['id', 'ms']) && text(data().clip.id, 40) && num(data().clip.ms, 300, 5500)));
-      allow delete: if isMember() && resource.data.by == me();
-    }
-
-    // ---- clips: up to 5 s of small, silent video inline; read once when tapped ----
-    match /clips/{id} {
-      allow read: if isMember();
-      allow create: if isMember()
-        && data().keys().hasOnly(['by', 't', 'ms', 'data'])
-        && data().by == me()
-        && num(data().ms, 300, 5500)
-        && video(data().data, 620000)
-        && notFuture(data().t);
+        && optNum(data(), 'lng', -180, 180);
       allow delete: if isMember() && resource.data.by == me();
     }
 
