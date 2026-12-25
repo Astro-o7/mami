@@ -4,6 +4,7 @@ import { compareRows, headToHeadTimes, score, sharedRides, type CompareRow } fro
 import { fmtKm, fmtRace } from '../lib/geo';
 import { lifetime } from '../lib/services';
 import { speedOn, useStore } from '../lib/store';
+import { DuelWith } from '../components/Duels';
 
 const fmt = (r: CompareRow, v: number) => {
   if (!v) return '–'; // no data is not the same as zero
@@ -86,6 +87,8 @@ export function Compare({ uid, onBack }: { uid: string; onBack: () => void }) {
           );
         })}
       </div>
+
+      {fast && <DuelWith them={them} mine={mine.pisteCounts} />}
 
       {times.length > 0 && (
         <>

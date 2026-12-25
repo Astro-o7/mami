@@ -15,7 +15,8 @@ import { SEG, isSprint, sprintName } from './segments';
 import { judgeTurn, turnStats, type DayTurn, type Turn } from './turns';
 import { AT_SPOT_M, etaMinutes } from './meetup';
 import { checkLastRides, onLiftStatus, reportMyQueue, watchMyLift } from './liftAlerts';
-import { liftById, pisteById, resort } from '../data/resort';
+import { liftById, pisteById, pisteLabel, resort } from '../data/resort';
+import { duelNews, duelsFor, MAX_DUELS_A_DAY, type Duel } from './duels';
 import type { Meetup, MemberStats, Rsvp, SharedTrack, Vote, VoiceMsg } from './backend/types';
 import { achievementsFor, progressFor } from './achievements';
 import { challengeFor } from './challenges';
@@ -873,7 +874,9 @@ function onCrewStats(stats: MemberStats[]) {
   lastStats = stats;
   store.set({ stats });
   updateRoutePace();
-  if (!speedOn(s) || s.demo) return;
+  if (!speedOn(s)) return;
+  checkDuels(stats, s.me?.uid);
+  if (s.demo) return;
   checkCrowns(stats, s.me?.uid);
   const key = `mami.crewTop.${s.todayKey}`;
   const news = crewTopNews(prev, stats, s.me?.uid, s.todayKey, Number(ls.get(key) ?? 0));
@@ -906,6 +909,77 @@ function checkCrowns(stats: MemberStats[], me: string | undefined) {
     const names = news.won.map(label).join(', ');
     toast('crown', t(`Crown on ${names}`, `Kroon op ${names}`), t('Fastest of the crew top to bottom', 'Snelste van de crew van boven tot beneden'), 5000);
   }
+}
+
+// ---------- duels ----------
+
+const readJson = <T,>(key: string, fallback: T): T => {
+  try {
+    const raw = ls.get(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+/** the duels you threw (today's matter; older ones are dropped when you make a new one) */
+const myDuels = () => readJson<Duel[]>('mami.duels', []);
+export const declinedDuels = () => new Set(readJson<string[]>('mami.duelsNo', []));
+
+/** Today's duels you're in, both sides, with your own just-made ones even before the server echoes them. */
+export function todaysDuels(): Duel[] {
+  const s = store.get();
+  if (!s.me) return [];
+  const mine = myDuels().filter((d) => d.date === s.todayKey);
+  const all = duelsFor(s.stats.filter((x) => x.uid !== s.me!.uid), s.me.uid, s.todayKey, declinedDuels());
+  return [...mine, ...all].sort((a, b) => b.t - a.t);
+}
+
+export const duelsLeftToday = () => MAX_DUELS_A_DAY - myDuels().filter((d) => d.date === store.get().todayKey).length;
+
+/** Throws a duel at someone on a piste, for today. */
+export function challenge(to: string, piste: string) {
+  const s = store.get();
+  if (!s.me || duelsLeftToday() <= 0) return;
+  const d: Duel = { id: `${s.me.uid.slice(0, 6)}-${Date.now().toString(36)}`, from: s.me.uid, to, piste, date: s.todayKey, t: Date.now() };
+  ls.set('mami.duels', JSON.stringify([...myDuels().filter((x) => x.date === s.todayKey), d]));
+  store.set((st) => ({ duelTick: (st.duelTick ?? 0) + 1 }));
+  haptic('tick');
+  const who = s.stats.find((x) => x.uid === to)?.name.split(' ')[0] ?? '';
+  toast('bolt', t(`Duel sent to ${who}`, `Duel gestuurd naar ${who}`), t(`Fastest on ${pisteLabel(piste)} today wins`, `Wie vandaag het snelst is op ${pisteLabel(piste)} wint`), 4000);
+  void publishStats();
+}
+
+/** Turns down a duel thrown at you: it's gone from your list, the other one isn't told. */
+export function declineDuel(id: string) {
+  ls.set('mami.duelsNo', JSON.stringify([...declinedDuels(), id].slice(-40)));
+  store.set((st) => ({ duelTick: (st.duelTick ?? 0) + 1 }));
+}
+
+function checkDuels(stats: MemberStats[], me: string | undefined) {
+  if (!me) return;
+  const s = store.get();
+  const key = `mami.duelsSeen.${s.todayKey}`;
+  const seen = new Set(readJson<string[]>(key, []));
+  const duels = duelsFor(stats, me, s.todayKey, declinedDuels()).concat(myDuels().filter((d) => d.date === s.todayKey));
+  const news = duelNews(duels, stats, me, seen);
+  const name = (uid: string) => stats.find((x) => x.uid === uid)?.name.split(' ')[0] ?? '?';
+  for (const d of news.incoming.slice(0, 2)) {
+    seen.add(d.id);
+    const title = t(`${name(d.from)} challenges you`, `${name(d.from)} daagt je uit`);
+    const body = t(`Duel on ${pisteLabel(d.piste)}: fastest today wins`, `Duel op ${pisteLabel(d.piste)}: wie vandaag het snelst is wint`);
+    toast('bolt', title, body, 6000);
+    if (isHidden()) void showNotification({ id: `duel-${d.id}`, title, body });
+  }
+  for (const { duel: d, s: st } of news.overtaken.slice(0, 2)) {
+    seen.add(`${d.id}:them:${st.theirs}`);
+    const other = d.from === me ? d.to : d.from;
+    const title = t(`${name(other)} is ahead in your duel`, `${name(other)} staat voor in jullie duel`);
+    const body = `${pisteLabel(d.piste)}: ${fmtRace(st.theirs!)} ${t('vs your', 'tegen jouw')} ${fmtRace(st.mine!)}`;
+    toast('bolt', title, body, 6000);
+    if (isHidden()) void showNotification({ id: `duel-${d.id}-lead`, title, body });
+  }
+  for (const d of news.incoming.slice(2)) seen.add(d.id);
+  ls.set(key, JSON.stringify([...seen]));
 }
 
 async function finalizeToday() {
@@ -1210,6 +1284,8 @@ export function lifetime(src?: { days: Record<string, DaySummary>; air: Record<s
   for (const d of days) out.carve = Math.max(out.carve ?? 0, carveOf(d.date));
   out.pace = learnPace(days);
   if (!out.carve) delete out.carve;
+  const duels = myDuels().filter((d) => d.date === s.todayKey);
+  if (duels.length) out.duels = duels;
   const today = allDays[s.todayKey];
   if (today)
     out.today = {
@@ -1229,6 +1305,7 @@ export function lifetime(src?: { days: Record<string, DaySummary>; air: Record<s
       huts: (today.huts ?? []).map((h) => h.id),
       ...(carveOf(today.date) ? { carve: carveOf(today.date) } : {}),
       air: { count: (s.air[today.date] ?? []).length, best: Math.max(0, ...(s.air[today.date] ?? []).map((j) => j.ms)) },
+      times: Object.fromEntries(Object.entries(today.bestTimeByPiste ?? {}).filter(([k]) => !isSprint(k)).map(([k, v]) => [k, v.ms])),
       waits: today.lifts.filter((l) => l.wait != null).slice(-4).map((l) => ({ l: l.liftId, t: l.start, s: Math.round(l.wait! / 1000) }))
     };
   return out;
@@ -1523,6 +1600,7 @@ function withoutSpeed(s: MemberStats): MemberStats {
     bestTimeByPiste: {},
     // lift times stay (they help everyone's routes); how fast you ski a piste doesn't leave the phone
     pace: s.pace && { piste: {}, lift: s.pace.lift },
-    today: s.today && { ...s.today, maxSpeed: 0, avgSpeed: undefined }
+    today: s.today && { ...s.today, maxSpeed: 0, avgSpeed: undefined, times: undefined },
+    duels: undefined
   };
 }

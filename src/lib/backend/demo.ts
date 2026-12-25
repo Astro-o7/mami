@@ -1,4 +1,4 @@
-import { SPRINT_M, sprintFor } from '../segments';
+import { SPRINT_M, isSprint, sprintFor } from '../segments';
 import { askNotifications, hasNativePower } from '../power';
 import { resort } from '../../data/resort';
 import { rng, skier, type SimState } from '../tracker/sim';
@@ -140,6 +140,13 @@ function fakeStats(i: number, name: string, color: string): MemberStats {
   s.today!.lifts = today.rides.length;
   s.today!.huts = Object.keys(s.huts).slice(0, 1);
   s.today!.air = s.air;
+  // today's race times: a bit slower than their best, on about half the pistes
+  s.today!.times = Object.fromEntries(Object.entries(bestTimeByPiste).filter(([k]) => !isSprint(k) && r() < 0.55).map(([k, v]) => [k, Math.round(v.ms * (1.02 + r() * 0.12))]));
+  // one friend has thrown you a duel this morning, so the duel list has something to show
+  if (i === 2) {
+    const piste = Object.keys(s.today!.times)[0] ?? 'faschingalm';
+    s.duels = [{ id: `demo-duel-${dateKey()}`, from: s.uid, to: 'me', piste, date: dateKey(), t: new Date().setHours(10, 5, 0, 0) }];
+  }
   // a queue a while ago at a couple of lifts, so the queue card has something to show
   const ago = (m: number) => Date.now() - m * 60_000;
   s.today!.waits = [

@@ -68,10 +68,14 @@ export interface MemberStats {
     /** today's carve score (0–100), from the turn analysis */
     carve?: number;
     air?: { count: number; best: number };
+    /** today's best top-to-bottom time per piste, ms (duels are decided on these) */
+    times?: Record<string, number>;
     /** recent lift queues: lift, boarding time, seconds waited */
     waits?: { l: string; t: number; s: number }[];
   };
   updatedAt: number;
+  /** today's duels this person threw at someone (see duels.ts) */
+  duels?: import('../duels').Duel[];
   /** what the app runs on (android-app, iphone-home, …) and its build: for the crew-check */
   dev?: string;
   ver?: string;

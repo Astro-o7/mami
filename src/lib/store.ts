@@ -124,6 +124,8 @@ export interface State {
   /** ski turns per day (phone apps) */
   turns: Record<string, DayTurn[]>;
   /** full-screen story pages */
+  /** bumped when your duels change here (they live in localStorage) */
+  duelTick?: number;
   overlay?: { kind: 'recap'; date: string } | { kind: 'wrapped' } | { kind: 'replay'; date: string } | { kind: 'settings' } | { kind: 'park' } | { kind: 'evening'; date: string } | { kind: 'jumps' } | { kind: 'compare'; uid: string } | { kind: 'test' };
   /** photo open in the full-screen viewer (on top of any page) */
   viewPhoto?: string;

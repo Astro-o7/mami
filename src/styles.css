@@ -1113,3 +1113,11 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .route-test .title { display: flex; align-items: center; gap: 8px; }
 .route-test .chip.on { background: var(--accent); color: #fff; }
 .route-test { margin-bottom: 12px; }
+
+/* duels: one row each, who's ahead on the right */
+.duel-mid { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; }
+.duel-lead { flex: none; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--bg-2); color: var(--muted); }
+.duel-lead.me { background: color-mix(in srgb, var(--good, #2f9e44) 16%, transparent); color: var(--good, #2f9e44); }
+.duel-lead.them { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+.duel-pistes { display: flex; flex-wrap: wrap; gap: 6px; }
+.duel-pistes .chip { padding: 4px 6px; }

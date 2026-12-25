@@ -16,6 +16,7 @@ import { cancelMeetup, rsvp } from '../lib/services';
 import { useOnline } from '../lib/offline';
 import { liftBuddies } from '../lib/fun';
 import { PhotoWall, VoteCard } from '../components/Games';
+import { DuelList } from '../components/Duels';
 import { crewFeed } from '../lib/feed';
 import { dateKey, extraOn, speedOn, store, useStore } from '../lib/store';
 
@@ -172,6 +173,7 @@ export function Group({ onShowMap, view }: { onShowMap: () => void; view: Tab })
 
         {tab === 'ranks' && (
           <>
+            {fast && <DuelList />}
             <Section title={t('Podium', 'Podium')} action={scopeToggle}>
               <div className="card tight">
                 {(allMetrics ? metrics : metrics.slice(0, 4)).map((m) => {
