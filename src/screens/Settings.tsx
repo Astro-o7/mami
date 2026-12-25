@@ -343,7 +343,7 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
             <Row title={t('Piste reports', 'Piste-meldingen')} sub={t('On the lift after a run: “How was it?” (icy, slushy, moguls…). The crew sees it in the feed.', 'In de lift na een afdaling: “Hoe was het?” (ijzig, papsneeuw, bulten…). De crew ziet het in de feed.')}>
               <Switch checked={extraOn(store.get(), 'snow')} onChange={(v) => setExtra('snow', v)} />
             </Row>
-            <Row title={t('Evening vote', 'Stemming van de avond')} sub={t('Vote for the crash, the style and the MVP of the day.', 'Stem op de crash, de stijl en de MVP van de dag.')}>
+            <Row title={t('Evening vote', 'Stemming van de avond')} sub={t('Vote for the crash, the style and the MVP of the day, and the clip of the day when photos are on.', 'Stem op de crash, de stijl en de MVP van de dag, en met foto’s aan ook op de clip van de dag.')}>
               <Switch checked={extraOn(store.get(), 'vote')} onChange={(v) => setExtra('vote', v)} />
             </Row>
             <Row title={t('Warn me if far away', 'Waarschuw als ver weg')} sub={t('On a friend’s card on the map: a warning when they’re more than 800 m away or their phone goes quiet.', 'Op de kaart van een vriend: een melding als die meer dan 800 m weg is of de telefoon stil valt.')}>

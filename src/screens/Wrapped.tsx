@@ -45,10 +45,10 @@ export function Wrapped({ onClose }: { onClose: () => void }) {
   const titles = useMemo(() => {
     const won: Record<string, number> = {};
     for (const d of new Set(votes.map((v) => v.date))) {
-      for (const [cat, w] of Object.entries(voteWinners(votes, d))) if (w?.uid === me.uid) won[cat] = (won[cat] ?? 0) + 1;
+      for (const [cat, w] of Object.entries(voteWinners(votes, d, photos))) if (w?.uid === me.uid) won[cat] = (won[cat] ?? 0) + 1;
     }
     return won;
-  }, [votes]);
+  }, [votes, photos]);
   const buddy = useMemo(() => {
     const top = [...liftBuddies(crew).entries()].filter(([k]) => k.split('|').includes(me.uid)).sort((a, b) => b[1] - a[1])[0];
     return top && { name: crew.find((c) => c.uid === top[0].split('|').find((u) => u !== me.uid))?.name.split(' ')[0], n: top[1] };

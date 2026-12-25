@@ -32,5 +32,7 @@ export function liftBuddies(stats: MemberStats[], since = 0): Map<string, number
 export const VOTE_CATS: { id: VoteCat; title: [string, string]; icon: IconName }[] = [
   { id: 'crash', title: ['Crash of the day', 'Valpartij van de dag'], icon: 'alert' },
   { id: 'style', title: ['Style of the day', 'Stijl van de dag'], icon: 'sparkle' },
-  { id: 'mvp', title: ['MVP of the day', 'MVP van de dag'], icon: 'trophy' }
+  { id: 'mvp', title: ['MVP of the day', 'MVP van de dag'], icon: 'trophy' },
+  // picks a clip, not a person; only there with the photos switched on and a clip that day
+  { id: 'clip', title: ['Clip of the day', 'Clip van de dag'], icon: 'play' }
 ];

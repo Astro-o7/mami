@@ -1121,3 +1121,7 @@ button.piste-badge.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--badg
 .route-test .title { display: flex; align-items: center; gap: 8px; }
 .route-test .chip.on { background: var(--accent); color: #fff; }
 .route-test { margin-bottom: 12px; }
+
+/* clip of the day: the leading clip under the bars, the one you're watching in the picker */
+.vote-clip-lead { padding: 4px 4px 10px; display: flex; justify-content: center; }
+.photo-tile.picked { outline: 3px solid var(--accent); outline-offset: -3px; }
