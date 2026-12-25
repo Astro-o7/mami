@@ -37,7 +37,7 @@ import {
 } from 'firebase/firestore';
 import { connectDatabaseEmulator, getDatabase, onValue, ref, remove, set as rtSet, update as rtUpdate } from 'firebase/database';
 import { WRONG_CODE } from './codes';
-import { AVATAR_COLORS, type Backend, type LiveLocation, type Meetup, type LiftStatus, type Member, type SnowReport, type MemberStats, type ParkJump, type Photo, type SharedTrack, type VoiceMsg, type Vote } from './types';
+import { AVATAR_COLORS, type Backend, type LiveLocation, type Meetup, type LiftStatus, type Member, type SnowReport, type MemberStats, type ParkJump, type Photo, type Clip, type SharedTrack, type VoiceMsg, type Vote } from './types';
 
 // Firestore layout (see firestore.rules):
 //   members/{uid}   profile + FCM tokens
@@ -45,7 +45,8 @@ import { AVATAR_COLORS, type Backend, type LiveLocation, type Meetup, type LiftS
 //   stats/{uid}     lifetime + today stats for leaderboards
 //   meetups/{id}    meetup / SOS broadcasts, RSVPs in a map
 //   votes/{date_uid}  evening vote (crash / style / MVP of the day)
-//   photos/{id}     crew photo wall, small JPEGs inline
+//   photos/{id}     crew photo wall, small JPEGs inline (a clip's poster too)
+//   clips/{id}      a clip's video (≤ 5 s, ~360p), fetched only when tapped
 //   voice/{id}      walkie-talkie messages, 8 kHz WAV inline
 //   tracks/{date_uid} downsampled day track for the 3D crew replay
 //   jumps/{id}      fun park jumps (airtime, speed, rotation)
@@ -316,7 +317,19 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
       await addDoc(collection(db, 'photos'), { ...p, by: u.uid, byName: u.name, color: u.color });
     },
     async deletePhoto(id) {
+      const p = await getDoc(doc(db, 'photos', id));
+      const clip = (p.data() as Photo | undefined)?.clip;
       await deleteDoc(doc(db, 'photos', id));
+      if (clip) await deleteDoc(doc(db, 'clips', clip.id)).catch(() => {});
+    },
+    async addClip(video, poster) {
+      const u = requireMe();
+      const c = await addDoc(collection(db, 'clips'), { by: u.uid, t: poster.t, ms: video.ms, data: video.data });
+      await addDoc(collection(db, 'photos'), { ...poster, clip: { id: c.id, ms: video.ms }, by: u.uid, byName: u.name, color: u.color });
+    },
+    async getClip(id) {
+      const c = await getDoc(doc(db, 'clips', id));
+      return (c.data() as Clip | undefined)?.data ?? null;
     },
     onPhotos(cb) {
       return onSnapshot(collection(db, 'photos'), (s) => cb(s.docs.map((d) => ({ ...(d.data() as Omit<Photo, 'id'>), id: d.id })).sort((a, b) => b.t - a.t)), logErr('photos'));
@@ -370,7 +383,7 @@ export function createFirebaseBackend(opts: FirebaseOptions = {}): Backend {
       await remove(ref(rtdb, `stats/${u.uid}`)).catch(() => {});
       await remove(ref(rtdb, `members/${u.uid}`)).catch(() => {});
       sentStats = null;
-      const refs = [doc(db, 'live', u.uid), doc(db, 'stats', u.uid), ...(await mine('tracks', 'uid')), ...(await mine('jumps', 'by')), ...(await mine('photos', 'by')), ...(await mine('voice', 'by')), ...(await mine('votes', 'voter')), ...(await mine('meetups', 'by'))];
+      const refs = [doc(db, 'live', u.uid), doc(db, 'stats', u.uid), ...(await mine('tracks', 'uid')), ...(await mine('jumps', 'by')), ...(await mine('photos', 'by')), ...(await mine('clips', 'by')), ...(await mine('voice', 'by')), ...(await mine('votes', 'voter')), ...(await mine('meetups', 'by'))];
       for (const r of refs) await deleteDoc(r);
       await deleteDoc(memberRef(u.uid));
       me = null;

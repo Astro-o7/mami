@@ -16,7 +16,7 @@ import { judgeTurn, turnStats, type DayTurn, type Turn } from './turns';
 import { AT_SPOT_M, etaMinutes } from './meetup';
 import { checkLastRides, onLiftStatus, reportMyQueue, watchMyLift } from './liftAlerts';
 import { liftById, pisteById, resort } from '../data/resort';
-import type { Meetup, MemberStats, Rsvp, SharedTrack, Vote, VoiceMsg } from './backend/types';
+import type { Meetup, MemberStats, Photo, Rsvp, SharedTrack, Vote, VoiceMsg } from './backend/types';
 import { achievementsFor, progressFor } from './achievements';
 import { challengeFor } from './challenges';
 import { saverDayEnd, saverDayStart } from './saver';
@@ -111,7 +111,7 @@ export async function boot() {
         backend.onLocations((locations) => store.set({ locations })),
         backend.onStats(onCrewStats),
         backend.onVotes((votes) => store.set({ votes })),
-        backend.onPhotos((photos) => store.set({ photos })),
+        backend.onPhotos((photos) => store.set({ photos: unposting.size ? photos.filter((p) => !unposting.has(p.id)) : photos })),
         backend.onSnow((snow) => store.set({ snow }))
       ];
     } else if (!want && screenSubs.length) {
@@ -1356,6 +1356,33 @@ export function deleteVoice(v: VoiceMsg) {
       await store.get().backend?.deleteVoice(v.id);
       unsaying.delete(v.id);
     },
+  });
+}
+
+/** photos and clips deleted here whose undo window is still open: kept off the wall meanwhile */
+const unposting = new Set<string>();
+
+/** Deletes a photo or clip of yours for everyone, with a few seconds to take it back. */
+export function deletePhoto(p: Photo) {
+  undoable({
+    icon: 'camera',
+    title: p.clip ? t('Clip deleted', 'Clip verwijderd') : t('Photo deleted', 'Foto verwijderd'),
+    body: t('Gone for the whole crew', 'Weg voor de hele crew'),
+    undoLabel: t('Undo', 'Ongedaan maken'),
+    failBody: t('No connection. It is back on the wall.', 'Geen verbinding. Hij staat weer op de muur.'),
+    apply: () => {
+      unposting.add(p.id);
+      store.set((st) => ({ photos: st.photos.filter((x) => x.id !== p.id) }));
+      haptic('tick');
+    },
+    revert: () => {
+      unposting.delete(p.id);
+      store.set((st) => (st.photos.some((x) => x.id === p.id) ? {} : { photos: [...st.photos, p].sort((a, b) => b.t - a.t) }));
+    },
+    commit: async () => {
+      await store.get().backend?.deletePhoto(p.id);
+      unposting.delete(p.id);
+    }
   });
 }
 

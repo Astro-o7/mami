@@ -223,17 +223,6 @@ export function createDemoBackend(): Backend {
   let votes: Vote[] = [];
   const voteCbs = new Set<(v: Vote[]) => void>();
   const emitVotes = () => voteCbs.forEach((cb) => cb(votes));
-  const friendVotes = (date: string) => {
-    const r = rng(hash(date));
-    const pool = [...friends.map((f) => f.uid), 'me'];
-    for (const f of friends.slice(0, 4)) {
-      const picks = Object.fromEntries(VOTE_CATS.map((c) => [c.id, pool.filter((u) => u !== f.uid)[Math.floor(r() * (pool.length - 1))]]));
-      votes = votes.filter((v) => !(v.date === date && v.voter === f.uid));
-      votes.push({ date, voter: f.uid, picks });
-    }
-  };
-  friendVotes(dateKey());
-
   // ---- photos live in this browser (IndexedDB) ----
   let photos: Photo[] = [];
   const photoCbs = new Set<(p: Photo[]) => void>();
@@ -245,6 +234,27 @@ export function createDemoBackend(): Backend {
     emitPhotos();
   });
   const savePhotos = () => void set('demo.photos', photos);
+  // clips' videos, by id, in this browser too
+  let clipData: Record<string, string> = {};
+  void get<Record<string, string>>('demo.clips').then((c) => (clipData = c ?? {}));
+  const saveClips = () => void set('demo.clips', clipData);
+
+  /** a friend's clip vote: one of that day's clips, if there are any */
+  const clipPick = (date: string, r: () => number) => {
+    const clips = photos.filter((p) => p.clip && dateKey(p.t) === date);
+    return clips.length ? clips[Math.floor(r() * clips.length)].id : undefined;
+  };
+  const friendVotes = (date: string) => {
+    const r = rng(hash(date));
+    const pool = [...friends.map((f) => f.uid), 'me'];
+    for (const f of friends.slice(0, 4)) {
+      const picks = Object.fromEntries(VOTE_CATS.map((c) => [c.id, c.id === 'clip' ? clipPick(date, r) : pool.filter((u) => u !== f.uid)[Math.floor(r() * (pool.length - 1))]]).filter(([, v]) => v));
+      votes = votes.filter((v) => !(v.date === date && v.voter === f.uid));
+      votes.push({ date, voter: f.uid, picks });
+    }
+  };
+  friendVotes(dateKey());
+
 
   // ---- lift status: one demo report so the lift card has something to show ----
   let liftStatus: LiftStatus[] = [{ lift: 'schoberkopfl', date: dateKey(), state: 'closed', by: friends[1].uid, byName: friends[1].name, how: 'report', t: Date.now() - 25 * 60_000 }];
@@ -370,7 +380,7 @@ export function createDemoBackend(): Backend {
         const r = rng(hash(date) + 5);
         const pool = [...friends.slice(0, 4).map((f) => f.uid), 'me'];
         votes = votes.filter((v) => !(v.date === date && v.voter === friends[4].uid));
-        votes.push({ date, voter: friends[4].uid, picks: Object.fromEntries(VOTE_CATS.map((c) => [c.id, pool[Math.floor(r() * pool.length)]])) });
+        votes.push({ date, voter: friends[4].uid, picks: Object.fromEntries(VOTE_CATS.map((c) => [c.id, c.id === 'clip' ? clipPick(date, r) : pool[Math.floor(r() * pool.length)]]).filter(([, v]) => v)) });
         emitVotes();
       }, 2500);
     },
@@ -387,9 +397,27 @@ export function createDemoBackend(): Backend {
       emitPhotos();
     },
     async deletePhoto(id) {
+      const clip = photos.find((p) => p.id === id)?.clip;
       photos = photos.filter((p) => p.id !== id);
+      if (clip) {
+        delete clipData[clip.id];
+        saveClips();
+      }
       savePhotos();
       emitPhotos();
+    },
+    async addClip(video, poster) {
+      const u = me();
+      if (!u) return;
+      const id = crypto.randomUUID();
+      clipData[id] = video.data;
+      saveClips();
+      photos = [{ ...poster, clip: { id, ms: video.ms }, id: crypto.randomUUID(), by: u.uid, byName: u.name, color: u.color }, ...photos];
+      savePhotos();
+      emitPhotos();
+    },
+    async getClip(id) {
+      return clipData[id] ?? null;
     },
     onPhotos(cb) {
       photoCbs.add(cb);
@@ -460,6 +488,8 @@ export function createDemoBackend(): Backend {
       myLoc = null;
       myTracks.clear();
       jumps = jumps.filter((j) => j.by !== 'me');
+      for (const p of photos) if (p.by === 'me' && p.clip) delete clipData[p.clip.id];
+      saveClips();
       photos = photos.filter((p) => p.by !== 'me');
       votes = votes.filter((v) => v.voter !== 'me');
       saved.meetups = saved.meetups.filter((m) => m.by !== 'me');

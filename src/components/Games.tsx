@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { t, locale } from '../lib/i18n';
 import { Icon } from './icons';
 import { Avatar, Modal } from './ui';
 import { PollBars } from './PollBars';
 import type { MemberStats, Photo, VoteCat } from '../lib/backend/types';
 import { VOTE_CATS } from '../lib/fun';
-import { castVote } from '../lib/services';
-import { pickPhoto } from '../lib/photos';
+import { castVote, deletePhoto } from '../lib/services';
+import { pickClip, pickPhoto } from '../lib/photos';
 import { store, useStore } from '../lib/store';
 import { fmtTime } from '../lib/geo';
 
@@ -16,14 +16,26 @@ export function PhotoWall({ photos, limit }: { photos: Photo[]; limit?: number }
   const shown = limit ? photos.slice(0, limit) : photos;
   return (
     <div className="photo-grid">
-      <button className="photo-tile add" onClick={pickPhoto} aria-label={t('Add a photo', 'Foto toevoegen')}>
-        <Icon name="plus" size={22} />
-        <span>{t('Photo', 'Foto')}</span>
-      </button>
+      <div className="photo-tile add-pair">
+        <button onClick={pickPhoto} aria-label={t('Add a photo', 'Foto toevoegen')}>
+          <Icon name="camera" size={18} />
+          <span>{t('Photo', 'Foto')}</span>
+        </button>
+        <button onClick={pickClip} aria-label={t('Add a clip of up to 5 seconds', 'Clip van max. 5 seconden toevoegen')}>
+          <Icon name="play" size={18} />
+          <span>{t('Clip', 'Clip')}</span>
+        </button>
+      </div>
       {shown.map((p) => (
-        <button key={p.id} className="photo-tile" onClick={() => store.set({ viewPhoto: p.id })}>
+        <button key={p.id} className="photo-tile" onClick={() => store.set({ viewPhoto: p.id })} aria-label={p.clip ? t(`Clip by ${p.byName}`, `Clip van ${p.byName}`) : undefined}>
           <img src={p.data} alt={p.caption ?? ''} loading="lazy" />
           <i style={{ background: p.color }} />
+          {p.clip && (
+            <b className="clip-badge">
+              <Icon name="play" size={11} />
+              {Math.round(p.clip.ms / 1000)}s
+            </b>
+          )}
         </button>
       ))}
     </div>
@@ -33,11 +45,10 @@ export function PhotoWall({ photos, limit }: { photos: Photo[]; limit?: number }
 export function PhotoViewer({ id, onClose, onMap }: { id: string; onClose: () => void; onMap?: (lat: number, lng: number) => void }) {
   const photo = useStore((s) => s.photos.find((p) => p.id === id));
   const me = useStore((s) => s.me)!;
-  const backend = useStore((s) => s.backend)!;
   if (!photo) return null;
   return (
     <div className="photo-viewer" onClick={onClose}>
-      <img src={photo.data} alt={photo.caption ?? ''} onClick={(e) => e.stopPropagation()} />
+      {photo.clip ? <ClipPlayer id={photo.clip.id} poster={photo.data} /> : <img src={photo.data} alt={photo.caption ?? ''} onClick={(e) => e.stopPropagation()} />}
       <div className="photo-meta" onClick={(e) => e.stopPropagation()}>
         <Avatar uid={photo.by} name={photo.byName} color={photo.color} />
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -53,7 +64,7 @@ export function PhotoViewer({ id, onClose, onMap }: { id: string; onClose: () =>
           </button>
         )}
         {photo.by === me.uid && (
-          <button className="btn sm ghost" style={{ color: 'var(--bad)' }} onClick={() => (onClose(), backend.deletePhoto(photo.id))}>
+          <button className="btn sm ghost" style={{ color: 'var(--bad)' }} onClick={() => (onClose(), deletePhoto(photo))}>
             {t('Delete', 'Verwijder')}
           </button>
         )}
@@ -61,6 +72,30 @@ export function PhotoViewer({ id, onClose, onMap }: { id: string; onClose: () =>
           <Icon name="close" size={15} />
         </button>
       </div>
+    </div>
+  );
+}
+
+/** A clip's video is only fetched when someone opens it, then it loops without sound. */
+export function ClipPlayer({ id, poster, small }: { id: string; poster: string; small?: boolean }) {
+  const backend = useStore((s) => s.backend);
+  const [src, setSrc] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let on = true;
+    setSrc(undefined);
+    void backend
+      ?.getClip(id)
+      .then((d) => on && setSrc(d))
+      .catch(() => on && setSrc(null));
+    return () => {
+      on = false;
+    };
+  }, [id, backend]);
+  return (
+    <div className={`clip-player ${small ? 'small' : ''}`} onClick={(e) => e.stopPropagation()}>
+      {src ? <video src={src} poster={poster} autoPlay loop muted playsInline /> : <img src={poster} alt="" />}
+      {src === undefined && <span className="clip-state">{t('Loading…', 'Laden…')}</span>}
+      {src === null && <span className="clip-state">{t('Clip not found', 'Clip niet gevonden')}</span>}
     </div>
   );
 }

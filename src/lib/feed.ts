@@ -31,7 +31,7 @@ export function crewFeed(o: { date: string; me: string; stats: MemberStats[]; ju
     for (const j of o.jumps) if (j.date === o.date && (!best.has(j.by) || j.airMs > best.get(j.by)!.airMs)) best.set(j.by, j);
     for (const j of best.values()) out.push({ t: j.t, icon: 'park', uid: j.by, name: j.byName, color: j.color, text: `${you(j.by, j.byName)} ${t('jumped', 'sprong')} ${secs(j.airMs)} s ${t('in the air', 'in de lucht')}${j.kicker !== '-' ? ' (Speeltuin)' : ''}` });
   }
-  for (const p of o.photos) if (p.t >= o.dayStart) out.push({ t: p.t, icon: 'camera', uid: p.by, name: p.byName, color: p.color, text: `${you(p.by, p.byName)} ${t('shared a photo', 'deelde een foto')}${p.caption ? `: “${p.caption}”` : ''}` });
+  for (const p of o.photos) if (p.t >= o.dayStart) out.push({ t: p.t, icon: p.clip ? 'play' : 'camera', uid: p.by, name: p.byName, color: p.color, text: `${you(p.by, p.byName)} ${p.clip ? t('shared a clip', 'deelde een clip') : t('shared a photo', 'deelde een foto')}${p.caption ? `: “${p.caption}”` : ''}` });
   for (const m of o.meetups)
     if (m.createdAt >= o.dayStart && m.id !== 'seed') {
       const s = who(m.by);
