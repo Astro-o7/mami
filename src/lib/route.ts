@@ -6,6 +6,7 @@
 import { resort, type Difficulty, type Lift, type Piste, pisteLines } from '../data/resort';
 import { haversine } from './geo';
 import type { Pace } from './pace';
+import type { LiftStatus } from './backend/types';
 
 /** an easy pace including stops, m/s, by piste colour */
 const SKI_V: Record<Difficulty, number> = { green: 5, blue: 6.5, red: 7, black: 7, route: 5.5 };
@@ -29,9 +30,13 @@ interface Edge {
   s: number;
   kind: Kind;
   ref?: string;
+  /** lifts: the part of s spent queueing and getting on */
+  board?: number;
 }
 interface Graph {
   pts: [number, number, number][];
+  /** the colour of the piste a point lies on; nothing for lift stations */
+  level: (Difficulty | undefined)[];
   out: Edge[][];
 }
 
@@ -41,7 +46,36 @@ export interface RouteStep {
   id: string;
   seconds: number;
   meters: number;
+  /** reported closed today, and there is no way around it */
+  closed?: boolean;
+  /** reported stopped a moment ago */
+  stopped?: boolean;
+  /** seconds in the queue someone just stood in; counted in `seconds` */
+  queue?: number;
+  /** harder than you asked for, and there is no way around it */
+  hard?: boolean;
 }
+
+/** the hardest piste the route may use; unset = anything */
+export type RouteMax = 'blue' | 'red';
+export interface RouteOpts {
+  /** today's lift reports */
+  lifts?: Map<string, LiftStatus>;
+  max?: RouteMax;
+  now?: number;
+}
+
+/** a queue or a stopped lift says something about now, not about an hour from now */
+export const FRESH_MS = 30 * 60_000;
+/** what a stopped lift costs: they usually start again within minutes */
+const STOPPED_S = 10 * 60;
+/** Penalties, only for choosing: so high that any way around wins, never part of the time shown. */
+const CLOSED_COST = 1e7;
+const HARD_COST_PER_M = 100;
+
+/** The ski route is ungroomed, so it counts as harder than red. */
+export const tooHard = (d: Difficulty, max?: RouteMax) => !!max && (d === 'black' || d === 'route' || (max === 'blue' && d === 'red'));
+
 export interface Route {
   seconds: number;
   steps: RouteStep[];
@@ -86,13 +120,14 @@ const crossS = (d: number, climb: number) => (climb <= 3 ? d / 3 : d / 1.2 + cli
 
 export function buildGraph(pistes: Piste[] = resort.pistes, lifts: Lift[] = resort.lifts, pace?: Pace): Graph {
   const pts: [number, number, number][] = [];
+  const level: (Difficulty | undefined)[] = [];
   const out: Edge[][] = [];
   const line: number[] = []; // which line a point belongs to
-  const add = (p: [number, number, number], l: number) => (pts.push(p), out.push([]), line.push(l), pts.length - 1);
+  const add = (p: [number, number, number], l: number, d?: Difficulty) => (pts.push(p), out.push([]), line.push(l), level.push(d), pts.length - 1);
   let lineNo = 0;
   for (const p of pistes) {
     for (const ln of pisteLines(p)) {
-      const ids = densify(ln).map((q) => add(q, lineNo));
+      const ids = densify(ln).map((q) => add(q, lineNo, p.difficulty));
       lineNo++;
       for (let i = 1; i < ids.length; i++) {
         const d = haversine(pts[ids[i - 1]][0], pts[ids[i - 1]][1], pts[ids[i]][0], pts[ids[i]][1]);
@@ -122,7 +157,7 @@ export function buildGraph(pistes: Piste[] = resort.pistes, lifts: Lift[] = reso
     const m = pace?.lift[l.id];
     const board = m?.w != null ? m.w + ON_S : BOARD_S;
     const ride = m?.s ?? (l.rideMinutes ? l.rideMinutes * 60 : len / LIFT_V[l.kind]);
-    out[b].push({ to: t, s: board + ride, kind: 'lift', ref: l.id });
+    out[b].push({ to: t, s: board + ride, board, kind: 'lift', ref: l.id });
     for (let i = 0; i < pisteCount; i++) {
       for (const st of [b, t]) {
         const d = haversine(pts[st][0], pts[st][1], pts[i][0], pts[i][1]);
@@ -132,7 +167,7 @@ export function buildGraph(pistes: Piste[] = resort.pistes, lifts: Lift[] = reso
       }
     }
   }
-  return { pts, out };
+  return { pts, out, level };
 }
 
 /** the nearest points of the network, with the time to get there on foot or skis */
@@ -186,14 +221,44 @@ class Heap {
 /**
  * The fastest way from one spot to another on the mountain, or null when either is off the
  * network (in the valley, far off piste) or the way doesn't exist.
+ *
+ * Lifts reported closed and pistes harder than `max` are avoided whenever there is another way,
+ * however long. When there is none you still get the way, with those steps marked.
  */
-export function routeTo(from: { lat: number; lng: number; alt?: number }, to: { lat: number; lng: number }, g: Graph = (graph ??= buildGraph(resort.pistes, resort.lifts, pace))): Route | null {
+export function routeTo(from: { lat: number; lng: number; alt?: number }, to: { lat: number; lng: number }, opts: RouteOpts = {}, g: Graph = (graph ??= buildGraph(resort.pistes, resort.lifts, pace))): Route | null {
   const starts = near(g, from.lat, from.lng, from.alt);
-  const goals = new Map(near(g, to.lat, to.lng).map((x) => [x.i, x]));
+  let ends = near(g, to.lat, to.lng);
+  // the goal is on a piste that's too hard: end there, not on an easier one 100 m to the side of it
+  const goalLevel = ends.length ? g.level[ends[0].i] : undefined;
+  if (goalLevel && tooHard(goalLevel, opts.max)) ends = ends.filter((x) => x.d <= ends[0].d + LINK_M);
+  const goals = new Map(ends.map((x) => [x.i, x]));
   if (!starts.length || !goals.size) return null;
   // close enough to just go there
   const direct = haversine(from.lat, from.lng, to.lat, to.lng);
+  const now = opts.now ?? Date.now();
+  /** what the crew says about a lift right now */
+  const news = (id: string) => {
+    const st = opts.lifts?.get(id);
+    return {
+      closed: st?.state === 'closed',
+      stopped: st?.state === 'stopped' && now - st.t < FRESH_MS,
+      queue: st?.queue && now - st.queue.t < FRESH_MS ? st.queue.s : undefined
+    };
+  };
+  /** real seconds: the queue someone just stood in replaces the usual one */
+  const time = (e: Edge) => {
+    if (e.kind !== 'lift' || !e.ref) return e.s;
+    const { queue, stopped } = news(e.ref);
+    return e.s + (queue != null ? queue + ON_S - (e.board ?? 0) : 0) + (stopped ? STOPPED_S : 0);
+  };
+  const penalty = (e: Edge, i: number) => {
+    if (e.kind === 'lift') return e.ref && news(e.ref).closed ? CLOSED_COST : 0;
+    const d = g.level[e.to];
+    if (!d || !tooHard(d, opts.max)) return 0;
+    return HARD_COST_PER_M * haversine(g.pts[i][0], g.pts[i][1], g.pts[e.to][0], g.pts[e.to][1]);
+  };
   const n = g.pts.length;
+  const secs = new Float64Array(n);
   const cost = new Float64Array(n).fill(Infinity);
   const prev = new Int32Array(n).fill(-1);
   const via: (Edge | null)[] = new Array(n).fill(null);
@@ -201,6 +266,7 @@ export function routeTo(from: { lat: number; lng: number; alt?: number }, to: { 
   for (const s of starts) {
     if (s.s < cost[s.i]) {
       cost[s.i] = s.s;
+      secs[s.i] = s.s;
       heap.push([s.s, s.i]);
     }
   }
@@ -216,9 +282,11 @@ export function routeTo(from: { lat: number; lng: number; alt?: number }, to: { 
       end = i;
     }
     for (const e of g.out[i]) {
-      const nc = c + e.s;
+      const s = time(e);
+      const nc = c + s + penalty(e, i);
       if (nc < cost[e.to]) {
         cost[e.to] = nc;
+        secs[e.to] = secs[i] + s;
         prev[e.to] = i;
         via[e.to] = e;
         heap.push([nc, e.to]);
@@ -239,12 +307,21 @@ export function routeTo(from: { lat: number; lng: number; alt?: number }, to: { 
     const m = haversine(a[0], a[1], b[0], b[1]);
     const last = steps[steps.length - 1];
     if (last && last.kind === e.kind && last.id === e.ref) {
-      last.seconds += e.s;
+      last.seconds += time(e);
       last.meters += m;
-    } else steps.push({ kind: e.kind as 'ski' | 'lift', id: e.ref, seconds: e.s, meters: m });
+    } else {
+      const step: RouteStep = { kind: e.kind as 'ski' | 'lift', id: e.ref, seconds: time(e), meters: m };
+      if (e.kind === 'lift') {
+        const { closed, stopped, queue } = news(e.ref);
+        if (closed) step.closed = true;
+        else if (stopped) step.stopped = true;
+        if (queue != null) step.queue = queue;
+      } else if (tooHard(g.level[path[k]]!, opts.max)) step.hard = true;
+      steps.push(step);
+    }
   }
   return {
-    seconds: best,
+    seconds: secs[end] + goals.get(end)!.d / 1.5,
     // a few metres over a piste corner isn't a step anyone needs to hear about
     steps: steps.filter((s) => s.kind === 'lift' || s.meters >= 80),
     line: [[from.lat, from.lng], ...path.map((i) => [g.pts[i][0], g.pts[i][1]] as [number, number]), [to.lat, to.lng]]

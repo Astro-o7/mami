@@ -29,10 +29,10 @@ describe('route times learned from the days', () => {
     const red: Piste = { id: 'r', number: 1, name: 'Red', difficulty: 'red', path: [[47.0101, 13.0, 1500], [47.005, 13.002, 1250], [47.0001, 13.0, 1000]] };
     const from = { lat: 47.0, lng: 13.0005, alt: 1000 };
     const to = { lat: 47.0101, lng: 13.0 };
-    const guess = routeTo(from, to, buildGraph([red], [lift]))!;
-    const slow = routeTo(from, to, buildGraph([red], [lift], { piste: {}, lift: { up: { s: 600, w: 300, n: 5 } } }))!;
+    const guess = routeTo(from, to, {}, buildGraph([red], [lift]))!;
+    const slow = routeTo(from, to, {}, buildGraph([red], [lift], { piste: {}, lift: { up: { s: 600, w: 300, n: 5 } } }))!;
     expect(slow.seconds).toBeGreaterThan(guess.seconds + 500);
-    const down = (v: number) => routeTo({ lat: 47.0101, lng: 13.0, alt: 1500 }, { lat: 47.0001, lng: 13.0 }, buildGraph([red], [lift], { piste: { r: { v, n: 3 } }, lift: {} }))!.seconds;
+    const down = (v: number) => routeTo({ lat: 47.0101, lng: 13.0, alt: 1500 }, { lat: 47.0001, lng: 13.0 }, {}, buildGraph([red], [lift], { piste: { r: { v, n: 3 } }, lift: {} }))!.seconds;
     expect(down(3)).toBeGreaterThan(down(12) * 3);
   });
 });

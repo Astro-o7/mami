@@ -10,6 +10,7 @@ import { difficultyColor, resort, pisteTitle, pisteById } from '../data/resort';
 import { SEG, SPRINT_M, sprintFor, sprintName, sprints } from '../lib/segments';
 import type { Meetup, MemberStats, ParkJump, Rsvp } from '../lib/backend/types';
 import { fmtKm, fmtRace, fmtTime, haversine } from '../lib/geo';
+import { useRouteOpts } from '../lib/routeNow';
 import { AT_SPOT_M, travelMinutes } from '../lib/meetup';
 import { routeTo } from '../lib/route';
 import { cancelMeetup, rsvp } from '../lib/services';
@@ -391,6 +392,7 @@ function OnMountain({ onMap }: { onMap: () => void }) {
 function Arrivals({ m, me }: { m: Meetup; me: string }) {
   const locations = useStore((s) => s.locations);
   const live = useStore((s) => s.live);
+  const opts = useRouteOpts();
   const going = Object.entries(m.rsvp).filter(([, r]) => r !== 'no').map(([uid]) => uid);
   const pos = (uid: string) => (uid === me && live ? { lat: live.lat, lng: live.lng, name: t('You', 'Jij') } : locations.find((l) => l.uid === uid));
   const rows = going
@@ -398,7 +400,7 @@ function Arrivals({ m, me }: { m: Meetup; me: string }) {
       const p = pos(uid);
       if (!p) return null;
       const d = haversine(p.lat, p.lng, m.lat, m.lng);
-      return { uid, name: uid === me ? t('You', 'Jij') : p.name.split(' ')[0], d, min: d > AT_SPOT_M ? travelMinutes(p, m, d) : 0 };
+      return { uid, name: uid === me ? t('You', 'Jij') : p.name.split(' ')[0], d, min: d > AT_SPOT_M ? travelMinutes(p, m, d, uid === me ? opts : { ...opts, max: undefined }) : 0 };
     })
     .filter((x): x is { uid: string; name: string; d: number; min: number } => !!x);
   if (!rows.length) return null;
@@ -434,10 +436,11 @@ function Arrivals({ m, me }: { m: Meetup; me: string }) {
 function MyWay({ m, startsIn }: { m: Meetup; startsIn: number }) {
   const live = useStore((s) => s.live);
   const q = (x?: number) => (x == null ? null : Math.round(x * 3000));
+  const opts = useRouteOpts();
   const r = useMemo(
-    () => (live && haversine(live.lat, live.lng, m.lat, m.lng) > AT_SPOT_M ? routeTo({ lat: live.lat, lng: live.lng, alt: live.alt }, m) : null),
+    () => (live && haversine(live.lat, live.lng, m.lat, m.lng) > AT_SPOT_M ? routeTo({ lat: live.lat, lng: live.lng, alt: live.alt }, m, opts) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [q(live?.lat), q(live?.lng), m.lat, m.lng]
+    [q(live?.lat), q(live?.lng), m.lat, m.lng, opts]
   );
   if (!r || !r.steps.length) return null;
   const need = Math.max(1, Math.round(r.seconds / 60));

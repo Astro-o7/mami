@@ -4,6 +4,7 @@ import { Rolling, Words } from './motion';
 import { locale, t, kmh } from '../lib/i18n';
 import { difficultyColor, pisteById, liftById, pisteTitle } from '../data/resort';
 import { dismissToast, speedOn, useStore } from '../lib/store';
+import type { RouteStep } from '../lib/route';
 import { photoOf } from '../lib/avatar';
 import { Icon, IconBack, type IconName } from './icons';
 
@@ -50,11 +51,25 @@ export function PisteName({ id, size }: { id: string; size?: 'sm' | 'lg' }) {
   );
 }
 
+/** What you should know before taking this leg: closed, stopped, a queue right now, or too hard. */
+function LegNews({ s }: { s: RouteStep }) {
+  const [text, tone] = s.closed
+    ? [t('closed, no other way', 'dicht, geen andere weg'), 'bad']
+    : s.stopped
+      ? [t('stopped', 'staat stil'), 'warn']
+      : s.queue != null && s.queue >= 60
+        ? [t(`${Math.round(s.queue / 60)} min queue`, `${Math.round(s.queue / 60)} min rij`), s.queue >= 480 ? 'warn' : '']
+        : s.hard
+          ? [t('no easier way', 'geen makkelijkere weg'), 'warn']
+          : [];
+  return text ? <span className={`pill ${tone}`}>{text}</span> : null;
+}
+
 /**
  * A route as a line-and-node diagram: each leg is a stretch of rail in its own colour (pistes
  * in their difficulty colour, lifts dotted), with a node where you change, ending at the place.
  */
-export function RouteLine({ steps, to, max = 5 }: { steps: { kind: 'ski' | 'lift'; id: string; seconds: number }[]; to?: string; max?: number }) {
+export function RouteLine({ steps, to, max = 5 }: { steps: RouteStep[]; to?: string; max?: number }) {
   const shown = steps.slice(0, max);
   return (
     <ol className="route-line" aria-label={t('The way there', 'De weg erheen')}>
@@ -74,6 +89,7 @@ export function RouteLine({ steps, to, max = 5 }: { steps: { kind: 'ski' | 'lift
                 <PisteName id={s.id} size="sm" /> {p ? <span className="muted">{p.nick ?? p.name}</span> : null}
               </span>
             )}
+            <LegNews s={s} />
             <span className="leg-min">{min} min</span>
           </li>
         );

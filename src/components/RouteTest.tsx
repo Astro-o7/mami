@@ -7,8 +7,10 @@ import { t } from '../lib/i18n';
 import { resort, pisteById, liftById } from '../data/resort';
 import { routePace, routeTo } from '../lib/route';
 import { paceSamples } from '../lib/pace';
+import { useRouteOpts } from '../lib/routeNow';
 import { updateRoutePace } from '../lib/services';
 import { useStore } from '../lib/store';
+import { RouteLevel } from './RouteLevel';
 import { fmtKm, haversine } from '../lib/geo';
 import type { TrackPoint } from '../lib/tracker/types';
 
@@ -38,7 +40,8 @@ export function RouteTest() {
   const days = useStore((s) => s.days);
   useEffect(() => updateRoutePace(), [stats, days]);
   const pace = routePace();
-  const route = useMemo(() => (goal ? routeTo(start, goal) : null), [start, goal, pace]);
+  const opts = useRouteOpts();
+  const route = useMemo(() => (goal ? routeTo(start, goal, opts) : null), [start, goal, pace, opts]);
   const got = pace ? paceSamples(pace) : null;
   const measured = (s: { kind: string; id: string }) => (s.kind === 'lift' ? !!pace?.lift[s.id] : !!pace?.piste[s.id]);
   const scrub = { t: 0, lat: start.lat, lng: start.lng, alt: start.alt ?? 0, v: 0, acc: 5 } as TrackPoint;
@@ -68,6 +71,9 @@ export function RouteTest() {
           route={route?.line ?? null}
           onPick={(lat, lng) => (tap === 'start' ? setStart({ lat, lng, name: t('Your tap', 'Jouw tik') }) : setGoal({ lat, lng, name: t('Your tap', 'Jouw tik') }))}
         />
+      </div>
+      <div style={{ marginTop: 10 }}>
+        <RouteLevel />
       </div>
       <div className="flex" style={{ gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
         <button className="btn sm" onClick={() => setStart(randomSpot())}>

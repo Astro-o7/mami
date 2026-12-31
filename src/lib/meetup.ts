@@ -3,7 +3,7 @@
 import { resort } from '../data/resort';
 import { t } from './i18n';
 import { haversine } from './geo';
-import { routeTo } from './route';
+import { routeTo, type RouteOpts } from './route';
 
 export const AT_SPOT_M = 90;
 
@@ -12,8 +12,8 @@ export function etaMinutes(distM: number) {
 }
 
 /** Minutes to get somewhere: over pistes and lifts when both ends are on the mountain, else the rough guess. */
-export function travelMinutes(from: { lat: number; lng: number; alt?: number }, to: { lat: number; lng: number }, dist = haversine(from.lat, from.lng, to.lat, to.lng)) {
-  const r = dist > AT_SPOT_M ? routeTo(from, to) : null;
+export function travelMinutes(from: { lat: number; lng: number; alt?: number }, to: { lat: number; lng: number }, dist = haversine(from.lat, from.lng, to.lat, to.lng), opts?: RouteOpts) {
+  const r = dist > AT_SPOT_M ? routeTo(from, to, opts) : null;
   return Math.max(1, r ? Math.round(r.seconds / 60) : etaMinutes(dist));
 }
 

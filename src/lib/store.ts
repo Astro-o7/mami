@@ -26,6 +26,8 @@ export interface Settings {
   lastRides?: Record<string, string>;
   /** minutes before the last ride to warn; 0 = off */
   lastRideWarn?: number;
+  /** the hardest piste the route planner may use; unset = all of them */
+  routeMax?: RouteMax;
   /** crew members you keep an eye on: first in the list, and the map can show only them */
   favs?: string[];
   /** jumps measured all day by the background detector (Android app); unset = on */
@@ -51,6 +53,7 @@ export interface Settings {
 }
 
 export type { DayJump as Jump } from './jumps';
+import type { RouteMax } from './route';
 import type { DayJump } from './jumps';
 import type { DayTurn } from './turns';
 import type { VoiceMsg } from './backend/types';

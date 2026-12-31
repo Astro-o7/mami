@@ -7,6 +7,7 @@ import { Icon, type IconName } from '../components/icons';
 import { EditProfile } from '../components/EditProfile';
 import { LogoMark, MOTTO, Wordmark } from '../brand/Logo';
 import { resort } from '../data/resort';
+import { RouteLevel } from '../components/RouteLevel';
 import { DEFAULT_LAST_RIDE, DEFAULT_LAST_RIDE_WARN, DEFAULT_LIFT_ALERTS } from '../lib/liftAlerts';
 import { downloadStyle, offlineSince, tileList, TILE_STYLES } from '../lib/offline';
 import { MAP_STYLES } from '../components/MapView';
@@ -179,6 +180,11 @@ export function Settings({ onBack, openDay }: { onBack: () => void; openDay: (d:
             <Row title={t('Stop at', 'Stoppen om')} sub={t('Our hotel is on the mountain', 'Ons hotel ligt op de berg')}>
               <input className="input" type="time" value={settings.autoStop} onChange={(e) => set({ autoStop: e.target.value })} style={{ width: 118, height: 40, padding: '0 8px' }} aria-label={t('Stop at', 'Stoppen om')} />
             </Row>
+            <div className="sub" style={{ margin: '14px 0 2px', fontWeight: 700, color: 'var(--text)' }}>{t('The way there', 'Route erheen')}</div>
+            <div className="sub" style={{ marginBottom: 8 }}>
+              {t('Which pistes Mami may send you over. The ungroomed ski route counts as harder than red.', 'Over welke pistes Mami je mag sturen. De ongeprepareerde skiroute telt als zwaarder dan rood.')}
+            </div>
+            <RouteLevel />
             {hasNativePower() && (
               <Row title={t('Battery saver reminders', 'Herinnering batterijbesparing')} sub={t('Off when your ski day starts (it makes the GPS unreliable), back on when it ends', 'Uit als je skidag begint (die maakt de GPS onbetrouwbaar), weer aan als hij stopt')}>
                 <Switch checked={settings.saverReminder !== false} onChange={(v) => set({ saverReminder: v })} />

@@ -15,6 +15,7 @@ import { m } from 'motion/react';
 const Mountain3D = lazy(() => import('../components/Mountain3D').then((m) => ({ default: m.Mountain3D })));
 import { MeetupForm, SosModal } from '../components/MeetupForm';
 import { Icon } from '../components/icons';
+import { useRouteOpts } from '../lib/routeNow';
 import { Avatar, PisteName, MapSkeleton, RouteLine } from '../components/ui';
 import { pisteById, resort } from '../data/resort';
 import { fmtKm, haversine } from '../lib/geo';
@@ -70,10 +71,11 @@ export function MapScreen() {
   // the way to whoever or wherever is selected, over pistes and lifts (recomputed only when someone moved ~30 m)
   const routeGoal = selected ? locations.find((l) => l.uid === selected) : meet;
   const q = (x?: number) => (x == null ? null : Math.round(x * 3000));
+  const routeOpts = useRouteOpts();
   const route = useMemo(
-    () => (live && routeGoal ? routeTo({ lat: live.lat, lng: live.lng, alt: live.alt }, { lat: routeGoal.lat, lng: routeGoal.lng }) : null),
+    () => (live && routeGoal ? routeTo({ lat: live.lat, lng: live.lng, alt: live.alt }, { lat: routeGoal.lat, lng: routeGoal.lng }, routeOpts) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [q(live?.lat), q(live?.lng), q(routeGoal?.lat), q(routeGoal?.lng), selected, meetSel]
+    [q(live?.lat), q(live?.lng), q(routeGoal?.lat), q(routeGoal?.lng), selected, meetSel, routeOpts]
   );
   const drawn = showRoute && route ? route.line : null;
   const drawnRef = useRef(drawn);
